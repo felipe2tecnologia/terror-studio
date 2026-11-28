@@ -86,7 +86,12 @@ export async function identifyVerified(bytes) {
   return { id, sha };
 }
 
-function log(s) { const l = $('fw-log'); l.textContent += s + '\n'; l.scrollTop = l.scrollHeight; }
+// One element per line, so the interface language translates each line (i18n leaves a <pre> as written).
+function log(s) {
+  const l = $('fw-log');
+  for (const line of String(s).split('\n')) l.append(Object.assign(document.createElement('div'), { textContent: line }));
+  l.scrollTop = l.scrollHeight;
+}
 async function install(name, bytes, skipPresets, warning = '') {
   if (busy) return;
   const blocked = hooks.blocked?.();
