@@ -372,7 +372,7 @@ export class ControllerView {
       const [plate, sub, own] = on ? this.plate(i) : ['—', ''];
       b.querySelector('.ctlplate').textContent = plate; keepName(b.querySelector('.ctlsub'), !!own).textContent = sub;
       b.setAttribute('aria-pressed', String(i === this.sel));
-      b.setAttribute('aria-label', `Footswitch ${SWITCH_NAMES[i]}: ${plate}${sub ? ' (' + sub + ')' : ''}`);
+      b.setAttribute('aria-label', `Footswitch ${SWITCH_NAMES[i]}: ${plate}${!sub ? '' : own ? ` · "${sub}"` : ` (${sub})`}`);   // a preset name is quoted
       b.classList.toggle('lit', this.lit[i] || this.toggled[i]);
       b.classList.toggle('changed', on && !same(recordOfSetup(this.setups[i]), this.saved[i]));
     });

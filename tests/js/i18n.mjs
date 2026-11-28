@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
-const { makeTranslator, translate, keepName, languages } = await import(new URL(`i18n.js?v=${version}`, root));
+const { makeTranslator, translate, keepName, languages, holesOf } = await import(new URL(`i18n.js?v=${version}`, root));
 const { LANGUAGES } = await import(new URL(`lang/index.js?v=${version}`, root));
 
 // The language menu: English first and needing no file; every other language is one file in lang/ that loads.
@@ -34,7 +34,8 @@ assert.equal(translate('Connect GP-5'), null);
 
 // Every pattern's translation uses each value it captures, and no value it does not capture (in every language).
 for (const [code, table] of Object.entries(TABLES)) for (const [en, out] of Object.entries(table.patterns)) {
-  const holes = en.split('{}').length - 1;
+  const holes = holesOf(en).length;
+  assert.equal(en.replace(/\{(text)?\}/g, '').includes('{'), false, `${code}: only {} and {text} are holes: ${en}`);
   const used = [...out.matchAll(/\{(\d+)\}/g)].map(m => +m[1]);
   assert.ok(holes > 0, `pattern without {}: ${en}`);
   assert.deepEqual([...new Set(used)].sort(), [...Array(holes).keys()], `${code}: ${en} -> ${out}`);
@@ -59,6 +60,34 @@ assert.equal(pt('Block 1 becomes empty. Like every live edit, this is not saved 
   'O bloco 1 fica vazio. Como toda edição ao vivo, isso não é salvo até você salvar um preset no pedal.');
 assert.equal(pt('Remove MODEL 03?'), 'Remover o MODEL 03?');
 assert.equal(pt('Song library · 96 / 3964 song bytes. Connect the pedal to read or save.'), 'Biblioteca de músicas · 96 / 3964 bytes de músicas. Conecte o pedal para ler ou salvar.');
+
+// A name inside a sentence stays as written, even when it is also interface text ("Language" is "Idioma"):
+// a preset, model or cabinet called "Language" keeps that name in every message, list and dialog.
+assert.equal(pt('Language'), 'Idioma');
+assert.equal(pt('"Language" is deleted from the pedal. This cannot be undone unless you have a backup.'), '"Language" é apagado do pedal. Não dá para desfazer, a não ser que você tenha um backup.');
+assert.equal(pt('01 · Language (replace)'), '01 · Language (substituir)');
+assert.equal(pt('The current sound is saved on the pedal as "Editor".'), 'O som atual é salvo no pedal como "Editor".');
+assert.equal(pt('The current sound is saved on the pedal as "Editor", replacing "Language".'), 'O som atual é salvo no pedal como "Editor", substituindo "Language".');
+assert.equal(pt('"Presets" is now preset 04.'), '"Presets" agora é o preset 04.');
+assert.equal(pt('MODEL 05 — replaces Language'), 'MODEL 05 — substitui Language');
+assert.equal(pt('No preset matches "Language".'), 'Nenhum preset corresponde a "Language".');
+assert.equal(pt('23 of 23 presets match · click to load'), '23 de 23 presets encontrados · clique para carregar');
+// When two patterns match, the reading the table explains best wins, not just the longer fixed text.
+const two = makeTranslator({ text: { 'Reading a preset': 'Lendo um preset', 'the preset could not be read': 'não foi possível ler o preset' },
+  patterns: { '{text} failed: {text}': '{0} falhou: {1}', '{text} could not be read': 'Não foi possível ler {0}' } });
+assert.equal(two('Reading a preset failed: the preset could not be read'), 'Lendo um preset falhou: não foi possível ler o preset');
+assert.equal(two('MODEL 03 could not be read'), 'Não foi possível ler MODEL 03');
+assert.equal(pt('Downloading a preset failed: the preset could not be read'), 'Baixando um preset falhou: não foi possível ler o preset');
+// Every pattern, in every language: a name in any {} hole comes out exactly as written. Each {text} hole
+// gets the page's own wording, which is translated.
+for (const [code, table] of Object.entries(TABLES)) {
+  const tr = makeTranslator(table), name = 'Language', mine = tr(name);
+  for (const en of Object.keys(table.patterns)) {
+    const sample = en.replace(/\{(text)?\}/g, (_, t) => t ? 'Saving a preset' : name);
+    const out = tr(sample) ?? sample;
+    assert.equal(out.split(name).length - 1 >= holesOf(en).filter(h => h === 'value').length && !out.includes(mine), true, `${code}: "${sample}" -> "${out}"`);
+  }
+}
 
 // Text without letters, unknown text and the pedal's own words stay as they are.
 for (const keep of ['42', '→', 'Something brand new', 'PRESETS', 'SAVE', 'PRESETS → SAVE', 'DSP LIMIT', 'CHAIN TOO BIG', 'REMOVE AN EFFECT', 'GLOBAL SETTINGS']) assert.equal(pt(keep), null, keep);
