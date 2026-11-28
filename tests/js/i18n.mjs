@@ -72,6 +72,12 @@ assert.equal(pt('"Presets" is now preset 04.'), '"Presets" agora é o preset 04.
 assert.equal(pt('MODEL 05 — replaces Language'), 'MODEL 05 — substitui Language');
 assert.equal(pt('No preset matches "Language".'), 'Nenhum preset corresponde a "Language".');
 assert.equal(pt('23 of 23 presets match · click to load'), '23 de 23 presets encontrados · clique para carregar');
+// When two patterns match, the reading the table explains best wins, not just the longer fixed text.
+const two = makeTranslator({ text: { 'Reading a preset': 'Lendo um preset', 'the preset could not be read': 'não foi possível ler o preset' },
+  patterns: { '{text} failed: {text}': '{0} falhou: {1}', '{text} could not be read': 'Não foi possível ler {0}' } });
+assert.equal(two('Reading a preset failed: the preset could not be read'), 'Lendo um preset falhou: não foi possível ler o preset');
+assert.equal(two('MODEL 03 could not be read'), 'Não foi possível ler MODEL 03');
+assert.equal(pt('Downloading a preset failed: the preset could not be read'), 'Baixando um preset falhou: não foi possível ler o preset');
 // Every pattern, in every language: a name in any {} hole comes out exactly as written. Each {text} hole
 // gets the page's own wording, which is translated.
 for (const [code, table] of Object.entries(TABLES)) {

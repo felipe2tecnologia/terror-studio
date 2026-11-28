@@ -41,32 +41,39 @@ export const holesOf = en => [...en.matchAll(/\{(text)?\}/g)].map(m => m[1] ? 't
  *  preset", a state such as "playing now"), is translated too. */
 export function makeTranslator(table) {
   const exact = new Map(Object.entries(table.text || {}));
-  // When several patterns match, the one with the most fixed text (the most specific) wins.
   const patterns = Object.entries(table.patterns || {}).map(([en, out]) =>
     [new RegExp('^' + en.split(/\{(?:text)?\}/).map(escapeRe).join('([\\s\\S]*?)') + '$'), out, en.replace(/\{(?:text)?\}/g, '').length, holesOf(en)]);
+  // -> { out, score } or null. The score is how much of the text the table explains: an exact entry
+  // explains all of it; a pattern, its fixed text plus what its {text} holes explain. When several
+  // patterns match, the highest score wins: usually the one with the most fixed text, but "Reading a
+  // preset failed: the preset could not be read" is read as "{text} failed: {text}", whose two pieces
+  // the table knows, rather than as "{text} could not be read".
   const lookup = (core, depth) => {
     const hit = exact.get(core);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) return { out: hit, score: core.length };
     if (depth > 1) return null;
     let best = null;
     for (const [re, out, fixed, holes] of patterns) {
-      if (best && fixed <= best.fixed) continue;
       const m = core.match(re);
-      if (m) best = { m, out, fixed, holes };
+      if (!m) continue;
+      let score = fixed;
+      const pieces = holes.map((kind, i) => {
+        const piece = m[i + 1] ?? '';
+        if (kind !== 'text' || !/[A-Za-z]/.test(piece)) return piece;
+        const inner = lookup(piece.trim(), depth + 1);
+        if (!inner) return piece;
+        score += inner.score;
+        return piece.match(/^\s*/)[0] + inner.out + piece.match(/\s*$/)[0];
+      });
+      if (!best || score > best.score) best = { score, out: out.replace(/\{(\d+)\}/g, (_, n) => pieces[+n] ?? '') };
     }
-    if (!best) return null;
-    return best.out.replace(/\{(\d+)\}/g, (_, n) => {
-      const piece = best.m[+n + 1] ?? '';
-      if (best.holes[+n] !== 'text' || !/[A-Za-z]/.test(piece)) return piece;
-      const inner = lookup(piece.trim(), depth + 1);
-      return inner === null ? piece : piece.match(/^\s*/)[0] + inner + piece.match(/\s*$/)[0];
-    });
+    return best;
   };
   return text => {
     if (typeof text !== 'string' || !/[A-Za-z]/.test(text)) return null;
     const lead = text.match(/^\s*/)[0], trail = text.match(/\s*$/)[0];
-    const out = lookup(text.slice(lead.length, text.length - trail.length).replace(/\s+/g, ' '), 0);
-    return out === null ? null : lead + out + trail;
+    const found = lookup(text.slice(lead.length, text.length - trail.length).replace(/\s+/g, ' '), 0);
+    return found === null ? null : lead + found.out + trail;
   };
 }
 
