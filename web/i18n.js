@@ -9,8 +9,9 @@
 //
 // The tables translate interface text only. Names that belong to the user (presets, songs, parts,
 // models, cabinets) and the pedal's own words (effect and knob names, menu words such as PRESETS or SAVE)
-// are not in them. Elements that show a user's name are marked with data-i18n-skip (see keepName), so a
-// song called "Intro" or "Clean" is never translated either.
+// are not in them. A name is never translated anywhere, even when it matches interface text (a preset
+// called "Language" or "Editor"): elements that show one are marked with data-i18n-skip (see keepName),
+// and inside a sentence a name fills a {} hole of a pattern, which is shown as written (see makeTranslator).
 import { LANGUAGES } from './lang/index.js?v=1.9.1';
 
 const LANGS = LANGUAGES.map(l => l.code);
@@ -28,30 +29,37 @@ const attrSource = new WeakMap();  // element -> { attribute: English written by
 
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** The holes of a pattern's English, in order: 'value' for {} and 'text' for {text}. */
+export const holesOf = en => [...en.matchAll(/\{(text)?\}/g)].map(m => m[1] ? 'text' : 'value');
+
 /** A translator for one table: (English text) -> translation, or null to leave the text as it is.
  *  Leading and trailing spaces are kept; spaces inside are normalized, as the browser shows them anyway.
  *  Patterns: "{} of {} used" matches /^(.+?) of (.+?) used$/; the translation says {0}, {1}, ... in its
- *  own order, and a captured piece that is itself interface text (an operation name) is translated too. */
+ *  own order. What fills a {} hole is a value (a number, or a name: a preset, song, model, file...) and
+ *  is shown exactly as the page wrote it, so a preset called "Language" stays "Language" inside any
+ *  sentence. Only a {text} hole, filled with the page's own wording (an operation such as "Saving a
+ *  preset", a state such as "playing now"), is translated too. */
 export function makeTranslator(table) {
   const exact = new Map(Object.entries(table.text || {}));
   // When several patterns match, the one with the most fixed text (the most specific) wins.
   const patterns = Object.entries(table.patterns || {}).map(([en, out]) =>
-    [new RegExp('^' + en.split('{}').map(escapeRe).join('([\\s\\S]*?)') + '$'), out, en.replace(/\{\}/g, '').length]);
+    [new RegExp('^' + en.split(/\{(?:text)?\}/).map(escapeRe).join('([\\s\\S]*?)') + '$'), out, en.replace(/\{(?:text)?\}/g, '').length, holesOf(en)]);
   const lookup = (core, depth) => {
     const hit = exact.get(core);
     if (hit !== undefined) return hit;
     if (depth > 1) return null;
     let best = null;
-    for (const [re, out, fixed] of patterns) {
+    for (const [re, out, fixed, holes] of patterns) {
       if (best && fixed <= best.fixed) continue;
       const m = core.match(re);
-      if (m) best = { m, out, fixed };
+      if (m) best = { m, out, fixed, holes };
     }
     if (!best) return null;
     return best.out.replace(/\{(\d+)\}/g, (_, n) => {
       const piece = best.m[+n + 1] ?? '';
-      const inner = /[A-Za-z]/.test(piece) ? lookup(piece, depth + 1) : null;
-      return inner === null ? piece : inner;
+      if (best.holes[+n] !== 'text' || !/[A-Za-z]/.test(piece)) return piece;
+      const inner = lookup(piece.trim(), depth + 1);
+      return inner === null ? piece : piece.match(/^\s*/)[0] + inner + piece.match(/\s*$/)[0];
     });
   };
   return text => {
