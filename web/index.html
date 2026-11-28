@@ -159,11 +159,13 @@
       <section id="models-amps" class="model-pane" aria-labelledby="models-tab-amps">
         <div class="library-toolbar">
           <label class="search"><span class="sr">Search amp models</span><input id="amp-search" type="search" placeholder="Search by name or number" autocomplete="off"></label>
+          <button class="btn t3kbtn" id="amp-t3k" type="button" aria-label="Find on TONE3000" title="Find amp captures on TONE3000"><span>Find on</span><img src="t3k.svg" alt="" class="t3klogo"></button>
           <button class="btn primary" id="amp-add" aria-expanded="false" aria-controls="amp-import">Add model</button>
         </div>
         <section class="panel pad import-panel" id="amp-import" aria-labelledby="amp-import-title" hidden>
           <div class="panelhead flat"><h2 id="amp-import-title">Add a model</h2><button class="btn ghost small" id="amp-close" aria-label="Close model import">Close</button></div>
           <label class="drop" id="amp-drop"><input id="amp-file" type="file" accept=".nam,.fcm,.wav"><span class="symbol" aria-hidden="true">⇧</span><b id="amp-dropname">Drop a .nam or .fcm file</b><small>NAM A2 capture, or a ready-made Frost model · or click to choose</small></label>
+          <p class="t3kmore-line">No file yet? <button class="linkbtn" id="amp-t3k-more" type="button">Find a capture on TONE3000</button></p>
           <p id="amp-info" class="hint" hidden></p>
           <div class="inputrow">
             <label><span class="inputlabel">Name</span><input id="amp-name" maxlength="15" placeholder="e.g. MY CRUNCH" autocomplete="off"></label>
@@ -196,11 +198,13 @@
       <section id="models-cabs" class="model-pane" aria-labelledby="models-tab-cabs" hidden>
         <div class="library-toolbar">
           <label class="search"><span class="sr">Search cabinet IRs</span><input id="cab-search" type="search" placeholder="Search by name or number" autocomplete="off"></label>
+          <button class="btn t3kbtn" id="cab-t3k" type="button" aria-label="Find on TONE3000" title="Find cabinet IRs on TONE3000"><span>Find on</span><img src="t3k.svg" alt="" class="t3klogo"></button>
           <button class="btn primary" id="cab-add" aria-expanded="false" aria-controls="cab-import">Add cabinet</button>
         </div>
         <section class="panel pad import-panel" id="cab-import" aria-labelledby="cab-import-title" hidden>
           <div class="panelhead flat"><h2 id="cab-import-title">Add a cabinet</h2><button class="btn ghost small" id="cab-close" aria-label="Close cabinet import">Close</button></div>
           <label class="drop" id="cab-drop"><input id="cab-file" type="file" accept=".nam,.fcm,.wav"><span class="symbol" aria-hidden="true">≋</span><b id="cab-dropname">Drop a .wav impulse response</b><small>Any sample rate, mono or stereo · or click to choose</small></label>
+          <p class="t3kmore-line">No file yet? <button class="linkbtn" id="cab-t3k-more" type="button">Find an IR on TONE3000</button></p>
           <p id="cab-info" class="hint" hidden></p>
           <div class="inputrow">
             <label><span class="inputlabel">Name</span><input id="cab-name" maxlength="15" placeholder="e.g. V30 4X12" autocomplete="off"></label>

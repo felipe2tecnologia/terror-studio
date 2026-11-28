@@ -381,6 +381,7 @@ export class LiveView {
     sel.setAttribute('aria-label','MODEL');
     for(let i=0;i<=63;i++)sel.add(new Option('',i));
     if(this.ui.addFile)sel.add(new Option('Add a model…','add'));
+    if(this.ui.findOnline)sel.add(new Option('Find on TONE3000…','t3k'));
     const show=()=>{
       const models=this.ui.models?.() || {}, options=sel.options || sel.children;
       for(let i=0;i<=63;i++){options[i].text=`${String(i).padStart(2,'0')} · ${models[i]?.label || (i===0?'Built-in default':'Empty — default fallback')}`;keepName(options[i],!!models[i]?.label);}
@@ -389,6 +390,7 @@ export class LiveView {
     sel.addEventListener('sync',()=>{value=Number(sel.value);show();});
     sel.addEventListener('change',()=>{
       if(sel.value==='add'){sel.value=value;this.ui.addFile('amps',s);return;}
+      if(sel.value==='t3k'){sel.value=value;this.ui.findOnline('amps',s);return;}
       value=Number(sel.value);this.queue(s,0,value);
     });
     return row;
@@ -400,6 +402,7 @@ export class LiveView {
     sel.add(new Option('00 · Built in',0));const cabs=this.ui.cabs?.() || {};
     for(let i=1;i<=63;i++)sel.add(keepName(new Option(`${String(i).padStart(2,'0')} · ${cabs[i-1]?.label || (cab.number===i && cab.exists?cab.name:'Empty — built-in fallback')}`,i),!!(cabs[i-1]?.label || (cab.number===i && cab.exists))));
     if(this.ui.addFile)sel.add(new Option('Add a cabinet…','add'));
+    if(this.ui.findOnline)sel.add(new Option('Find on TONE3000…','t3k'));
     const show=c=>{
       const latest=this.ui.cabs?.() || {}, options=sel.options || sel.children;
       for(let i=1;i<=63;i++){options[i].text=`${String(i).padStart(2,'0')} · ${latest[i-1]?.label || (c.number===i && c.exists?c.name:'Empty — built-in fallback')}`;keepName(options[i],!!(latest[i-1]?.label || (c.number===i && c.exists)));}
@@ -408,6 +411,7 @@ export class LiveView {
     show(cab);this.cabSync=show;
     sel.onchange=()=>{
       if(sel.value==='add'){sel.value=cab.number;this.ui.addFile('cabs',s);return;}
+      if(sel.value==='t3k'){sel.value=cab.number;this.ui.findOnline('cabs',s);return;}
       return this.act(()=>this.live.setCab(s,Number(sel.value)),'cabinet',true);
     };
     return row;

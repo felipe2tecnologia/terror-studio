@@ -14,6 +14,8 @@ import { ControllerView } from './controller_view.js?v=1.9.1';
 import { LooperView } from './looper_view.js?v=1.9.1';
 import { CommunityView } from './community_view.js?v=1.9.1';
 import { startWelcome } from './welcome.js?v=1.9.1';
+import { Tone3000View } from './tone3000_view.js?v=1.9.1';
+import { clientId as tone3000Key } from './tone3000.js?v=1.9.1';
 import { detectFrost } from './onboarding.js?v=1.9.1';
 
 export const VERSION = '1.9.1';
@@ -124,6 +126,7 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   models: () => state.models,
   cabs: () => state.cabs,
   addFile: (kind, slot) => openImport(kind, slot),
+  ...(tone3000Key() ? { findOnline: (kind, slot) => { importTargets[kind] = captureImportTarget(kind, slot); tone3000.open(kind); } } : {}),
   state: t => { $('live-state').textContent = t; },
   edited: () => { if (!state.dirty) { state.dirty = true; renderDirty(); } },
   refused: t => toast(t, 'bad'),
@@ -188,6 +191,13 @@ community = new CommunityView($('community'), {
   },
 });
 if (!$('view-community').hidden) community.shown();
+// TONE3000: a capture or IR chosen there arrives here as a file, with its creator and license kept beside it.
+const tone3000 = new Tone3000View({ toast: (text, kind) => toast(text, kind), take: (kind, file, credit, name) => takeFromTone3000(kind, file, credit, name) });
+// The TONE3000 entries appear once the site has its TONE3000 key (tone3000.js), so nobody meets a dead end.
+for (const [id, kind] of [['amp-t3k', 'amps'], ['amp-t3k-more', 'amps'], ['cab-t3k', 'cabs'], ['cab-t3k-more', 'cabs']]) {
+  $(id).onclick = () => tone3000.open(kind);
+  (id.endsWith('-more') ? $(id).parentElement : $(id)).hidden = !tone3000Key();
+}
 startWelcome(go);   // first visit: what Frost and OpenGP5 are, and the tour of the site
 async function connect() {
   if (state.checking || state.mode === 'connecting') return;
@@ -345,7 +355,39 @@ function openImport(kind, slot) {
   $(prefix + '-import').hidden = false; $(prefix + '-add').setAttribute('aria-expanded', 'true');
   $(prefix + '-file').focus();
 }
+const CREDITS = 'frost.t3k.credits', pendingCredit = {};
+let fromTone3000 = false;
+const credits = () => { try { return JSON.parse(localStorage.getItem(CREDITS) || '{}'); } catch { return {}; } };
+/** The TONE3000 credit of a stored model or cabinet, while it still carries the name it was written with. */
+function creditOf(kind, number, label) { const c = credits()[`${kind}:${number}`]; return c && c.label === label ? c : null; }
+function showCredit(kind) {
+  const prefix = libraryPrefix(kind), c = pendingCredit[kind];
+  let p = $(prefix + '-credit');
+  if (!p) { p = document.createElement('p'); p.id = prefix + '-credit'; p.className = 't3kcredit'; $(prefix + '-info').before(p); }
+  p.hidden = !c; if (!c) return;
+  const a = document.createElement('a'); a.href = c.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = c.title; a.dataset.i18nSkip = '';
+  const who = document.createElement('span'); who.textContent = c.creator; who.dataset.i18nSkip = '';
+  const logo = document.createElement('img'); logo.src = 't3k.svg'; logo.alt = 'TONE3000'; logo.className = 't3klogo';
+  const lic = document.createElement('span'); lic.textContent = c.license || '';
+  p.replaceChildren(logo, a, document.createTextNode(' · '), who, ...(c.license ? [document.createTextNode(' · '), lic] : []));
+}
+async function takeFromTone3000(kind, file, credit, name) {
+  pendingCredit[kind] = credit; fromTone3000 = true;
+  try { await takeLibraryFile(file); } finally { fromTone3000 = false; }
+  const prefix = libraryPrefix(kind);
+  $(prefix + '-name').value = name;
+  if (kind === 'cabs') { if (cabSource) processCab(); }
+  showCredit(kind);
+  if (kind === 'amps' && state.nam && !state.worker) { $('amp-convert').click(); toast(`"${credit.title}" came from TONE3000. Converting it for the GP-5…`, 'ok'); }
+  else if (kind === 'cabs' && state.cab) toast(`"${credit.title}" came from TONE3000. Ready to write to the pedal.`, 'ok');
+  $(prefix + '-import').scrollIntoView({ block: 'nearest' });
+}
 function uploaded(kind, number, label) {
+  if (pendingCredit[kind]) {
+    const all = credits(); all[`${kind}:${number}`] = { ...pendingCredit[kind], label };
+    try { localStorage.setItem(CREDITS, JSON.stringify(all)); } catch { /* private mode */ }
+    delete pendingCredit[kind]; showCredit(kind);
+  }
   const prefix = libraryPrefix(kind), target = importTargets[kind] || captureImportTarget(kind);
   uploadedTargets[kind] = { target, number };
   $(prefix + '-result').hidden = false;
@@ -424,7 +466,7 @@ async function renameStored(kind, index) {
 }
 function renderAmps() {
   const all = Object.keys(state.models), idx = matchingSlots(state.models, $('amp-search').value);
-  list($('amp-list'), idx.map(i => ({ tag: pad2(i), name: state.models[i].label || '(no name)', own: !!state.models[i].label, sub: `MODEL ${pad2(i)}`, buttons: [
+  list($('amp-list'), idx.map(i => ({ tag: pad2(i), name: state.models[i].label || '(no name)', own: !!state.models[i].label, sub: `MODEL ${pad2(i)}` + (creditOf('amps', i, state.models[i].label) ? ` · ${creditOf('amps', i, state.models[i].label).creator} via TONE3000` : ''), buttons: [
     ['Rename', 'ghost', () => renameStored('amp', i), `Rename MODEL ${pad2(i)}`],
     ['Download', 'ghost', () => downloadStored(`MODEL ${pad2(i)}`, () => state.store.ampGet(i), r => r, l => `model-${pad2(i)}-${slug(l, 'amp')}.fcm`), `Download MODEL ${pad2(i)} as an .fcm file`],
     ['Share', 'ghost', () => shareModel(i), `Share MODEL ${pad2(i)} with the community`],
@@ -451,6 +493,7 @@ function dropZone(zone, input, take) {
   input.onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) take(f); };
 }
 async function takeAmpFile(f) {
+  if (!fromTone3000) { delete pendingCredit.amps; showCredit('amps'); }
   if (state.worker) { toast('A conversion is running. Cancel it first.', 'bad'); return; }
   state.record = null; state.nam = null; state.converted = false; $('amp-quality').hidden = true; $('amp-progress').hidden = true;
   $('amp-dropname').textContent = f.name;
@@ -530,7 +573,7 @@ $('amp-write').onclick = async () => {
 // ---------- cabinets ----------
 function renderCabs() {
   const all = Object.keys(state.cabs), idx = matchingSlots(state.cabs, $('cab-search').value, 1);
-  list($('cab-list'), idx.map(i => ({ tag: pad2(i + 1), name: state.cabs[i].label, own: true, sub: `CAB ${pad2(i + 1)}`, buttons: [
+  list($('cab-list'), idx.map(i => ({ tag: pad2(i + 1), name: state.cabs[i].label, own: true, sub: `CAB ${pad2(i + 1)}` + (creditOf('cabs', i + 1, state.cabs[i].label) ? ` · ${creditOf('cabs', i + 1, state.cabs[i].label).creator} via TONE3000` : ''), buttons: [
     ['Rename', 'ghost', () => renameStored('ir', i), `Rename CAB ${pad2(i + 1)}`],
     ['Download', 'ghost', () => downloadStored(`CAB ${pad2(i + 1)}`, () => state.store.irGet(i), irWav, l => `cab-${pad2(i + 1)}-${slug(l, 'cab')}.wav`), `Download CAB ${pad2(i + 1)} as a .wav file`],
     ['Share', 'ghost', () => shareCab(i), `Share CAB ${pad2(i + 1)} with the community`],
@@ -547,6 +590,7 @@ function processCab() {
   $('cab-info').hidden = false; updateButtons();
 }
 async function takeCabFile(f) {
+  if (!fromTone3000) { delete pendingCredit.cabs; showCredit('cabs'); }
   $('cab-dropname').textContent = f.name;
   cabSource = new Uint8Array(await f.arrayBuffer()); $('cab-name').value = f.name.replace(/\.wav$/i, '').slice(0, 15).toUpperCase(); processCab();
   if (!state.cab) toast('That file is not a usable impulse response.', 'bad');

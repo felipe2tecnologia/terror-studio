@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TONE3000</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b0f14; color: #d8e1ea; font: 15px/1.5 system-ui, sans-serif; text-align: center; }
+  p { max-width: 320px; padding: 0 20px; }
+</style>
+</head>
+<body>
+<p id="msg">Returning to the studio…</p>
+<script>
+// TONE3000 sends the Select flow back here (tone3000.js, redirectUri). This page only hands the result to the studio
+// window that opened it, then closes: the studio keeps its connection to the pedal the whole time.
+(function () {
+  var q = new URLSearchParams(location.search);
+  var m = { type: 't3k_callback', code: q.get('code'), state: q.get('state'), error: q.get('error'), tone_id: q.get('tone_id'), canceled: q.get('canceled') === 'true' };
+  try { if (window.parent !== window) window.parent.postMessage(m, location.origin); } catch (e) { /* not embedded */ }
+  try { if (window.opener) window.opener.postMessage(m, location.origin); } catch (e) { /* the opener went away */ }
+  try { var bc = new BroadcastChannel('frost_t3k'); bc.postMessage(m); bc.close(); } catch (e) { /* older browser */ }
+  setTimeout(function () { window.close(); }, 150);
+  setTimeout(function () { document.getElementById('msg').textContent = 'You can close this window and go back to the studio.'; }, 1500);
+})();
+</script>
+</body>
+</html>

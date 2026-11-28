@@ -178,6 +178,26 @@ IRs. Training audio is chosen separately inside the NAM conversion form.
 Older links to the separate AMP models and Cabinet IRs pages still open the
 matching library view.
 
+### Find captures and IRs on TONE3000
+
+With a TONE3000 key set up (below), **Find on TONE3000** beside Add model / Add
+cabinet, and **Find on TONE3000…** in the Editor's MODEL and CAB selectors, open
+the [TONE3000](https://www.tone3000.com) library inside the studio. Connect the
+account once in a small TONE3000 window (email and a 6-digit code, no password);
+then Trending (by amp + cab, amp head or pedal), New, Favorites and Downloaded
+appear as cards in the studio's own panel, showing only what the GP-5 can load:
+NAM A2 captures and IRs. Open a tone to see its creator, license and models, and
+choose **Use this capture** or **Use this IR**: the file goes through the same
+import as a dropped file, named for the pedal, and a capture starts converting at
+once. The creator's name stays beside the written model or cabinet. Text search
+over the whole catalog opens TONE3000's own picker in a small window.
+
+To enable it, create a key at tone3000.com → Settings → API Keys, register the
+site's address followed by `t3k-callback.html` as a redirect URI (`localhost` is
+always accepted), and set the publishable key (`t3k_pub_…`, never the secret one)
+as `CLIENT_ID` in `web/tone3000.js`. Without a key the TONE3000 buttons stay
+hidden.
+
 ### Rename a stored model or cabinet
 
 1. Choose **Amp models** or **Cabinet IRs**, then find the stored file by name
