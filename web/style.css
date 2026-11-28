@@ -988,6 +988,7 @@ label {
   transition: width 0.2s;
 }
 .log {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   max-height: 220px;
   overflow: auto;
   margin: 10px 0 0;
