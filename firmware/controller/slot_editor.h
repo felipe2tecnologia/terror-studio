@@ -953,14 +953,14 @@ unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsi
         }
         return 3;
     }
-    /* Terror: 7E 22 i [w] reads the MIDI log (midi_control.h) from entry i (0 = oldest kept), up to 8 entries; w = 1:
+    /* 7E 22 i [w] reads the MIDI log (midi_control.h) from entry i (0 = oldest kept), up to 8 entries; w = 1:
      * the copy kept when the website connected (what came before it). -> 7E 22 1 total(u32) clock(u32) kept first n w
      * sysex(u32) copied_at(u32, ms; 0 = no copy yet), then n x (ms u32, packet 4). Read-only. */
     if((bytes==3u || bytes==4u) && request[0]==0x7e && request[1]==0x22 && max>=23u){
         unsigned w=bytes==4u && request[3]==1u,first=request[2],n,k,o=23;
         uint32_t total=w?midi_before_total:midi_log_total,oldest;
         const FrostMidiLog *log=w?midi_before:midi_log;
-        unsigned kept=total<FROST_MIDI_LOG?(unsigned)total:FROST_MIDI_LOG;
+        unsigned kept=w?midi_before_kept:total<FROST_MIDI_LOG?(unsigned)total:FROST_MIDI_LOG;
         oldest=total-kept;
         n=first<kept?kept-first:0u;if(n>8u)n=8u;if(o+8u*n>max)n=(max-o)/8u;
         reply[0]=0x7e;reply[1]=0x22;reply[2]=1;

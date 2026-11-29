@@ -1,5 +1,5 @@
 // The diagnostic report: what the website and the pedal can tell about a problem, shown to the player to copy into a
-// GitHub issue (nothing leaves the page by itself). Nothing personal is in it: the site and browser, the pedal's
+// GitHub issue (nothing leaves the page by itself). No personal data beyond the browser version: the site and browser, the pedal's
 // firmware, status, chain and the last MIDI messages it received (7E 22: what a controller on its USB HOST port really
 // sends), the controller's setup, the looper's mode and the errors this page met.
 
@@ -40,14 +40,13 @@ async function pedalPart(pedal) {
   out.chain = c?.length >= 28 ? { types: Array.from(c.slice(3, 9)), order: Array.from(c.slice(9, 15)), enabled: Array.from(c.slice(15, 21)), refused: c[26], why: c[27] } : c;
   // The MIDI log, 8 messages a request, oldest first. 7E 22 i w: w 0 the live log, 1 the
   // copy the pedal kept when this website connected, i.e. what came before it (a controller on the USB HOST port),
-  // which the website's own traffic cannot push out. The first version of the log answered only 7E 22 i, with a shorter header: still read.
-  const readLog = async (which, legacy) => {
-    const log = { entries: [] }, head = legacy ? 15 : 23;
+  // which the website's own traffic cannot push out.
+  const readLog = async which => {
+    const log = { entries: [] }, head = 23;
     for (let first = 0; first < 64;) {
-      const r = await ask(legacy ? [0x7e, 0x22, first] : [0x7e, 0x22, first, which]);
+      const r = await ask([0x7e, 0x22, first, which]);
       if (!(r?.length >= head) || r[2] !== 1) { if (!first) log.unsupported = r?.error || 'no answer'; break; }
-      log.total = u32(r, 3); log.clock = u32(r, 7); log.kept = r[11];
-      if (!legacy) { log.sysex = u32(r, 15); log.copiedAt = u32(r, 19); }
+      log.total = u32(r, 3); log.clock = u32(r, 7); log.kept = r[11]; log.sysex = u32(r, 15); log.copiedAt = u32(r, 19);
       const n = r[13];
       for (let k = 0; k < n; k++) {
         const o = head + 8 * k, ms = u32(r, o), p = Array.from(r.slice(o + 4, o + 8));
@@ -57,10 +56,10 @@ async function pedalPart(pedal) {
     }
     return log;
   };
-  out.midi = await readLog(0, false);
-  if (out.midi.unsupported) { out.midi = await readLog(0, true); if (out.midi.unsupported) out.midi.unsupported = 'this firmware has no MIDI log'; }
+  out.midi = await readLog(0);
+  if (out.midi.unsupported) out.midi.unsupported = 'this firmware has no MIDI log';
   else if (out.midi.copiedAt) {
-    out.midiBeforeSite = await readLog(1, false);
+    out.midiBeforeSite = await readLog(1);
     out.midiBeforeSite.note = 'what reached the pedal before this website connected (kept by the pedal at that moment)';
   }
   const media = await ask([0x7e, 0x21]);   // the 2-byte form only reads
@@ -71,7 +70,7 @@ async function pedalPart(pedal) {
 /** The report; hooks give what the page knows: pedal() the connected pedal or null, mode(), controller(), looper(). */
 export async function collect(hooks, note = '') {
   const report = {
-    format: 'terror-diagnostic', version: 1, at: new Date().toISOString(), note: String(note).slice(0, 2000),
+    format: 'frost-diagnostic', version: 1, at: new Date().toISOString(), note: String(note).slice(0, 2000),
     site: { version: new URL(import.meta.url).searchParams.get('v'), origin: location.origin, page: location.hash, lang: document.documentElement.lang,
       skin: document.documentElement.dataset.skin || null, browser: navigator.userAgent, midi: !!navigator.requestMIDIAccess },
     connection: hooks.mode?.() || 'off',
@@ -102,12 +101,16 @@ export function openDiagnostic(hooks, toast) {
   }
   const q = r => dlg.querySelector(`[data-role="${r}"]`);
   let report = null;
+  // One read at a time: pedal.ask matches replies by their first two bytes, so two reads at once could swap 7E 22 replies.
   const read = async () => {
-    q('state').textContent = 'Reading the pedal…'; q('copy').disabled = true;
-    report = await collect(hooks, q('note').value);
-    q('text').textContent = JSON.stringify(report, null, 2);
-    q('state').textContent = report.pedal.connected === false ? 'No pedal connected: only the website part is in the report.' : `${report.pedal.midi?.entries?.length || 0} MIDI messages from the pedal.`;
-    q('copy').disabled = false;
+    if (q('read').disabled) return;
+    q('state').textContent = 'Reading the pedal…'; q('copy').disabled = true; q('read').disabled = true;
+    try {
+      report = await collect(hooks, q('note').value);
+      q('text').textContent = JSON.stringify(report, null, 2);
+      q('state').textContent = report.pedal.connected === false ? 'No pedal connected: only the website part is in the report.' : `${report.pedal.midi?.entries?.length || 0} MIDI messages from the pedal.`;
+      q('copy').disabled = false;
+    } finally { q('read').disabled = false; }
   };
   q('read').onclick = read;
   q('note').oninput = () => { if (report) { report.note = q('note').value.slice(0, 2000); q('text').textContent = JSON.stringify(report, null, 2); } };

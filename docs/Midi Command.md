@@ -620,6 +620,23 @@ not raw MIDI bytes to send directly. `web/pedal.js` builds the outer frame;
 | `7E 1F o0 … o5` | `7E 1F accepted`; reorders the live chain, `o[position]` = slot (a permutation of 0–5); settings stay with their blocks (Frost 32p+) |
 | `7E 20 index [name]` | `7E 20 accepted`; saves the live sound as preset index 0–59, with an optional name of 1–16 ASCII characters (Frost 32p+) |
 | `7E 20` | `7E 20 01 busy error current reason retries`; save status: poll until busy is zero; error non-zero means the save failed. Reason: 2 busy, 3 revision, 4 checksum (the sound changed while it was read back), 5 storage, 1 other; the read-back restarts up to 4 times before failing |
+| `7E 22 i [w]` | Read-only. `7E 22 01 total(4) clock(4) kept first n w sysex(4) copied_at(4)`, then `n` entries of `ms(4) packet(4)`: the MIDI log (see below) |
+
+The MIDI log is for the website's diagnostic report: the last 64 MIDI messages
+that reached Frost before any filtering (USB from a computer or from a
+controller on the USB HOST port, BLE), kept in RAM until the pedal is switched
+off. `i` is the first entry to read (0 = the oldest kept); the reply carries up
+to 8. `w` = 1 reads the copy the pedal keeps when the website sends its first
+command after 10 seconds without one, i.e. what came before the website
+connected; `w` = 0 or absent reads the live log. Multi-byte numbers are
+little-endian: `total` counts every message logged so far, `kept` how many of
+them can be read, `clock` the timing clock and other real-time bytes, which are
+only counted, and `sysex` the SysEx packets, of which only the start of a
+message that is not the website's is logged. `copied_at` is the time of the
+copy in milliseconds, 0 before there is one. Each entry is the time in
+milliseconds (bit 31 set: a footswitch action Frost ran itself) and the 4-byte
+USB-MIDI packet as it arrived. The website's own command that made the copy is
+not in it.
 
 In status, current/queued are zero-based preset numbers; `FF` means none.
 Busy covers preset recall and IR asset work. Error is the preset client's

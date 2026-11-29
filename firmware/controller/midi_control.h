@@ -92,27 +92,33 @@ static FrostFsw fsw[FROST_FSW];
 static uint8_t fsw_def[16];
 static unsigned fsw_got;                           /* bit i: definition byte i received since the last press (bit 12: the pair) */
 void fw_midi_event(const uint8_t *packet);
-/* Terror: the last MIDI messages that reached Frost, before any filtering (USB from a computer or from a controller's
+/* The last MIDI messages that reached Frost, before any filtering (USB from a computer or from a controller's
  * USB HOST port, BLE), for the website's diagnostic report: what a controller really sends when the pedal does
  * something unexpected. Timing clock and other real-time bytes are only counted. A footswitch action that Frost runs
  * itself (fsw_fire) is logged too, marked. RAM only: a power-off clears it. Read by 7E 22 (slot_editor.h).
  * The website talks to the pedal in SysEx over the same USB port, about 17 packets a second (measured 29/11): only
  * the start of a SysEx message that is not the website's is logged, the rest counted. And the first website command
  * after 10 s without one keeps a copy of the log as it was (fw_site_command, from bank_host.inc): the report then
- * still shows what came before the website was connected, such as a controller on the USB HOST port. */
+ * still shows what came before the website was connected, such as a controller on the USB HOST port. That command's
+ * own SysEx start, logged just before it ran, is left out of the copy. */
 #define FROST_MIDI_LOG 64u
 #define FROST_SITE_QUIET_MS 10000u
 typedef struct { uint32_t ms; uint8_t p[4]; } FrostMidiLog;   /* ms bit 31: a footswitch action Frost ran itself */
 static FrostMidiLog midi_log[FROST_MIDI_LOG],midi_before[FROST_MIDI_LOG];
 static uint32_t midi_log_total,midi_log_clock,midi_log_sysex,midi_before_total,midi_before_at,midi_site_ms;
-static unsigned midi_log_self,midi_site_seen;
+static unsigned midi_log_self,midi_site_seen,midi_before_kept;
 void fw_site_command(void);
 void fw_site_command(void)
 {
     uint32_t now=gp5_ms();unsigned i;
     if(!midi_site_seen || now-midi_site_ms>FROST_SITE_QUIET_MS){
+        /* The website was quiet, so this command's SysEx start was logged a moment ago as the newest entry: not in the copy. */
+        const FrostMidiLog *e=&midi_log[(midi_log_total-1u)%FROST_MIDI_LOG];
+        unsigned cin=e->p[0]&0x0fu,own=midi_log_total && cin>=4u && cin<=7u && e->p[1]==0xf0u && ((now-e->ms)&0x7fffffffu)<1000u;
         for(i=0;i<FROST_MIDI_LOG;++i)midi_before[i]=midi_log[i];
-        midi_before_total=midi_log_total;midi_before_at=now|1u;   /* never 0: 0 means no copy yet */
+        midi_before_total=midi_log_total-own;
+        midi_before_kept=(midi_log_total<FROST_MIDI_LOG?(unsigned)midi_log_total:FROST_MIDI_LOG)-own;
+        midi_before_at=now|1u;   /* never 0: 0 means no copy yet */
     }
     midi_site_seen=1;midi_site_ms=now;
 }

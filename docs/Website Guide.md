@@ -406,6 +406,18 @@ operation finishes; the progress log reports section writes and restart.
 The About page describes Frost, credits the project it builds on and provides
 the Ko-fi support link (ko-fi.com/freelender). It does not change pedal data.
 
+### Diagnostic report
+
+When something does not work as expected, choose **Diagnostic report** on the
+About page (the Controller page links to it too). The website reads what it can:
+its own version and your browser, the pedal's firmware, status and chain, the
+last MIDI messages the pedal received (also from a controller on its USB HOST
+port, and what came before the website connected), the controller's setup and
+the page's errors. Say what happened, choose **Copy** and paste the report into
+a new GitHub issue. Nothing is sent by itself, and the report holds no personal
+data beyond your browser version. Keep the pedal on between the problem and the
+report: it keeps the MIDI messages in memory until it is switched off.
+
 ## Quick troubleshooting
 
 | Symptom | Action |

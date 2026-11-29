@@ -196,7 +196,7 @@ class MidiTests(live_tests.LiveHostTests):
             first+=n
             if not n or first>=kept:return total,clock,kept,out
     def test_midi_log_keeps_what_arrived_for_the_diagnostic_report(self):
-        """Terror: 7E 22 reads the last MIDI messages before any filtering, for the website's diagnostic report: a
+        """7E 22 reads the last MIDI messages before any filtering, for the website's diagnostic report: a
         controller on the USB HOST port sending PC 0 (preset 01 on every press), a channel Frost ignores. Timing clock is
         only counted; a footswitch action Frost runs itself is marked."""
         c=self.c;t0,k0,_,_=self.midi_log()
@@ -219,16 +219,22 @@ class MidiTests(live_tests.LiveHostTests):
         c.ge_midi(4,0xf0,0x00,0x32);c.ge_midi(4,0x01,0x02,0x03);c.ge_midi(7,0x04,0x05,0xf7)
         total,_,_,log=self.midi_log();self.assertEqual(total-t1,1);self.assertEqual(log[-1],(0,bytes([4,0xf0,0,0x32])))
         # A controller on the USB HOST port presses (PC 0), then the website connects and talks: its first command keeps
-        # a copy of the log, and its own traffic (SysEx, the looper light on CC 42) cannot push the press out of it.
-        c.ge_midi(12,0xc0,0,0);c.ge_site_command()
+        # a copy of the log, and its own traffic (SysEx, the looper light on CC 42) cannot push the press out of it. That
+        # command's SysEx start is logged before the command runs: the copy leaves it out, so it ends with the press.
+        c.ge_advance(11000);c.ge_midi(12,0xc0,0,0);c.ge_midi(4,0xf0,0x7e,0x18);c.ge_site_command()
+        total,_,kept,copy=self.midi_log(1);self.assertEqual(kept,63);self.assertEqual(len(copy),63)
+        self.assertNotIn((0,bytes([4,0xf0,0x7e,0x18])),copy)
+        self.assertEqual(copy[-1],(0,bytes([0x0c,0xc0,0,0])));self.assertEqual(copy[-2],(0,bytes([4,0xf0,0,0x32])))
         for _ in range(100):c.ge_midi(4,0xf0,0x7e,0x18)                              # the website's commands: not logged
         for _ in range(70):c.ge_midi(11,0xbf,42,1)
         self.assertNotIn((0,bytes([0x0c,0xc0,0,0])),self.midi_log()[3])               # pushed out of the live log
         self.assertEqual(self.midi_log(1)[3][-1],(0,bytes([0x0c,0xc0,0,0])))          # kept in the copy
         c.ge_advance(5000);c.ge_site_command()                                       # still connected: the same copy
         self.assertEqual(self.midi_log(1)[3][-1],(0,bytes([0x0c,0xc0,0,0])))
-        c.ge_advance(11000);c.ge_midi(12,0xc0,5,0);c.ge_site_command()               # 10 s later: a new copy
+        c.ge_advance(11000);c.ge_midi(12,0xc0,5,0);c.ge_midi(4,0xf0,0x7e,0x1c);c.ge_site_command()   # 10 s later: a new copy
         self.assertEqual(self.midi_log(1)[3][-1],(0,bytes([0x0c,0xc0,5,0])))
+        c.ge_advance(11000);c.ge_midi(12,0xc0,6,0);c.ge_site_command()               # no SysEx start just before: all kept
+        self.assertEqual(self.midi_log(1)[3][-1],(0,bytes([0x0c,0xc0,6,0])));self.assertEqual(self.midi_log(1)[2],64)
     def test_footswitch_control_alternates_two_values(self):
         c=self.c;MIX=(4,32,127,0)
         self.fsw_press(0,tap=MIX);self.fsw_release(0);self.settle(40);first=self.slot(0)['values'][0]
