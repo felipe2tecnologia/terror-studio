@@ -97,6 +97,7 @@ API void ge_tick(void){unsigned dsp_ctl_step=DSP_CTL_DONE;
 }
 API void ge_audio(unsigned blocks){int32_t x[64]={0},l[64],r[64];while(blocks--)fw_process(x,l,r);}
 API void ge_advance(unsigned ms){now+=ms;}
+API void ge_site_command(void){fw_site_command();}   /* a website command, as bank_host.inc marks it */
 API void ge_pump(unsigned n){while(n--){ge_tick();ge_audio(1);now+=20;}}
 API unsigned ge_ready(void){return fw_editor_ready();}
 API void ge_midi(unsigned cin,unsigned status,unsigned d1,unsigned d2){uint8_t p[4]={(uint8_t)cin,(uint8_t)status,(uint8_t)d1,(uint8_t)d2};fw_midi_event(p);}

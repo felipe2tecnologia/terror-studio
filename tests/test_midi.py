@@ -186,13 +186,13 @@ class MidiTests(live_tests.LiveHostTests):
         c.ge_midi(11,0xbf,42,9);self.assertEqual(c.ge_led(),normal)                     # unknown state: off
         c.ge_midi(11,0xbf,42,6);self.assertEqual(c.ge_led(),LED(18,0,32))               # drum mode: purple
         c.ge_midi(11,0xbf,43,64);c.ge_midi(11,0xbf,44,5);self.settle(3)                 # position and track/section: the screen redraws
-    def midi_log(self):
+    def midi_log(self,which=0):
         out=[];first=0
         while True:
-            r=self.host([0x7e,0x22,first]);self.assertEqual(r[:3],bytes([0x7e,0x22,1]))
-            total,clock=struct.unpack_from('<II',r,3);kept,f,n=r[11],r[12],r[13];self.assertEqual(f,first)
+            r=self.host([0x7e,0x22,first]+([1] if which else []));self.assertEqual(r[:3],bytes([0x7e,0x22,1]))
+            total,clock=struct.unpack_from('<II',r,3);kept,f,n,w=r[11],r[12],r[13],r[14];self.assertEqual((f,w),(first,which))
             for k in range(n):
-                ms,=struct.unpack_from('<I',r,15+8*k);out.append((ms>>31,bytes(r[19+8*k:23+8*k])))
+                ms,=struct.unpack_from('<I',r,23+8*k);out.append((ms>>31,bytes(r[27+8*k:31+8*k])))
             first+=n
             if not n or first>=kept:return total,clock,kept,out
     def test_midi_log_keeps_what_arrived_for_the_diagnostic_report(self):
@@ -214,6 +214,21 @@ class MidiTests(live_tests.LiveHostTests):
         self.assertEqual(new[-1],(0,bytes([0x0b,0xbf,29,0])))
         for _ in range(80):c.ge_midi(11,0xb0,7,1)                                    # more than it keeps
         total,clock,kept,log=self.midi_log();self.assertEqual(kept,64);self.assertEqual(log[-1],(0,bytes([0x0b,0xb0,7,1])))
+        # SysEx: a controller's message is logged by its start, continuation packets are only counted.
+        t1=self.midi_log()[0]
+        c.ge_midi(4,0xf0,0x00,0x32);c.ge_midi(4,0x01,0x02,0x03);c.ge_midi(7,0x04,0x05,0xf7)
+        total,_,_,log=self.midi_log();self.assertEqual(total-t1,1);self.assertEqual(log[-1],(0,bytes([4,0xf0,0,0x32])))
+        # A controller on the USB HOST port presses (PC 0), then the website connects and talks: its first command keeps
+        # a copy of the log, and its own traffic (SysEx, the looper light on CC 42) cannot push the press out of it.
+        c.ge_midi(12,0xc0,0,0);c.ge_site_command()
+        for _ in range(100):c.ge_midi(4,0xf0,0x7e,0x18)                              # the website's commands: not logged
+        for _ in range(70):c.ge_midi(11,0xbf,42,1)
+        self.assertNotIn((0,bytes([0x0c,0xc0,0,0])),self.midi_log()[3])               # pushed out of the live log
+        self.assertEqual(self.midi_log(1)[3][-1],(0,bytes([0x0c,0xc0,0,0])))          # kept in the copy
+        c.ge_advance(5000);c.ge_site_command()                                       # still connected: the same copy
+        self.assertEqual(self.midi_log(1)[3][-1],(0,bytes([0x0c,0xc0,0,0])))
+        c.ge_advance(11000);c.ge_midi(12,0xc0,5,0);c.ge_site_command()               # 10 s later: a new copy
+        self.assertEqual(self.midi_log(1)[3][-1],(0,bytes([0x0c,0xc0,5,0])))
     def test_footswitch_control_alternates_two_values(self):
         c=self.c;MIX=(4,32,127,0)
         self.fsw_press(0,tap=MIX);self.fsw_release(0);self.settle(40);first=self.slot(0)['values'][0]

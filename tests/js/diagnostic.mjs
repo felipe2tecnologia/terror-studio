@@ -1,5 +1,6 @@
 // "Send a diagnostic" (web/diagnostic.js): the MIDI log read from a pedal answering 7E 22 as the firmware does
-// (slot_editor.h), page by page; MIDI in words; a part that fails does not stop the rest.
+// (slot_editor.h), page by page, with the copy kept when the website connected; the first, shorter format;
+// MIDI in words; a part that fails does not stop the rest.
 import assert from 'node:assert/strict';
 globalThis.location = { origin: 'http://localhost:8095', hash: '#about' };
 globalThis.document = { documentElement: { lang: 'pt-BR', dataset: { skin: 'terror' } } };
@@ -12,33 +13,46 @@ assert.equal(midiText([0x0b, 0xbf, 28, 1]), 'CC 28 = 1 ch16');
 assert.equal(midiText([0x1b, 0xb3, 7, 100]), 'CC 7 = 100 ch4 (cable 1)');
 assert.equal(midiText([0x09, 0x90, 60, 100]), 'note on C4 100 ch1');
 
-// A pedal with 20 messages in its log, as 7E 22 i answers (header 15 bytes, then 8 bytes a message, 8 at most).
-const log = Array.from({ length: 20 }, (_, i) => ({ ms: 1000 + i, self: i === 5, p: i === 3 ? [0x0c, 0xc0, 0, 0] : [0x0b, 0xbf, 16 + (i % 12), i] }));
 const le = x => [x & 255, (x >>> 8) & 255, (x >>> 16) & 255, (x >>> 24) & 255];
-const pedal = { asked: [], async ask(q) {
+const entries = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+// live: 20 messages of the website's looper light; before: what a controller on the USB HOST port sent (PC 0 at 3).
+const live = entries(20, i => ({ ms: 5000 + i, self: false, p: [0x0b, 0xbf, 42, 1] }));
+const before = entries(12, i => ({ ms: 1000 + i, self: i === 5, p: i === 3 ? [0x0c, 0xc0, 0, 0] : [0x0b, 0xbf, 16 + (i % 12), i] }));
+function logReply(log, first, which, legacy, copiedAt) {
+  const n = Math.max(0, Math.min(8, log.length - first)), r = [0x7e, 0x22, 1, ...le(log.length), ...le(7), log.length, first, n, legacy ? 0 : which];
+  if (!legacy) r.push(...le(4321), ...le(copiedAt));
+  for (const e of log.slice(first, first + n)) r.push(...le((e.ms | (e.self ? 0x80000000 : 0)) >>> 0), ...e.p);
+  return new Uint8Array(r);
+}
+const pedalOf = legacy => ({ asked: [], async ask(q) {
   this.asked.push(Array.from(q));
   if (q[1] === 0x1e) return new Uint8Array([0x7e, 0x1e, 1, ...new TextEncoder().encode('FROST_FW:0.1.1'), 0]);
   if (q[1] === 0x1c) return new Uint8Array([0x7e, 0x1c, 1, 0, 255, 0, 0, 0, 100, 1]);
   if (q[1] === 0x18) throw new Error('timeout');
   if (q[1] === 0x22) {
-    const first = q[2], n = Math.max(0, Math.min(8, log.length - first)), r = [0x7e, 0x22, 1, ...le(log.length), ...le(7), log.length, first, n, 0];
-    for (const e of log.slice(first, first + n)) r.push(...le((e.ms | (e.self ? 0x80000000 : 0)) >>> 0), ...e.p);
-    return new Uint8Array(r);
+    if (legacy) return q.length === 3 ? logReply(before, q[2], 0, true, 0) : null;   // 0.1.1-terror.1: no 4-byte form
+    return q[3] === 1 ? logReply(before, q[2], 1, false, 900) : logReply(live, q[2], 0, false, 900);
   }
   if (q[1] === 0x21) return new Uint8Array([0x7e, 0x21, 1, 0]);
   return null;
-} };
+} });
+
+const pedal = pedalOf(false);
 const rep = await collect({ pedal: () => pedal, mode: () => 'frost', controller: () => ({ found: true }), looper: () => ({ mode: 'effects' }) }, 'every press goes back to preset 01');
 assert.equal(rep.format, 'terror-diagnostic'); assert.equal(rep.note, 'every press goes back to preset 01');
 assert.equal(rep.pedal.firmware, 'FROST_FW:0.1.1'); assert.deepEqual(rep.pedal.status, { preset: 1, pending: null, busy: false, error: 0, bypass: false, volume: 100, ready: true });
 assert.deepEqual(rep.pedal.chain, { error: 'timeout' }, 'a part that fails is noted');
-assert.equal(rep.pedal.midi.total, 20); assert.equal(rep.pedal.midi.clock, 7); assert.equal(rep.pedal.midi.entries.length, 20);
-assert.equal(rep.pedal.midi.entries[3].text, 'PC 0 ch1 (preset 01)'); assert.equal(rep.pedal.midi.entries[5].self, true); assert.equal(rep.pedal.midi.entries[19].ms, 1019);
-assert.deepEqual(pedal.asked.filter(q => q[1] === 0x22).map(q => q[2]), [0, 8, 16], 'read 8 at a time');
+assert.equal(rep.pedal.midi.entries.length, 20); assert.equal(rep.pedal.midi.sysex, 4321); assert.equal(rep.pedal.midi.copiedAt, 900);
+const b = rep.pedal.midiBeforeSite;
+assert.equal(b.entries.length, 12); assert.equal(b.entries[3].text, 'PC 0 ch1 (preset 01)'); assert.equal(b.entries[5].self, true);
+assert.deepEqual(pedal.asked.filter(q => q[1] === 0x22).map(q => `${q[2]}/${q[3]}`), ['0/0', '8/0', '16/0', '0/1', '8/1'], 'live, then the copy, 8 at a time');
 assert.deepEqual(pedal.asked.find(q => q[1] === 0x21), [0x7e, 0x21], 'media status: only the 2-byte read');
 assert.equal(rep.site.version, '1.10.0'); assert.deepEqual(rep.controller, { found: true });
-// An older firmware without the log: said so, the rest still comes.
-const old = { async ask(q) { return q[1] === 0x22 ? new Uint8Array([0x7e, 0x22, 0]) : null; } };
-const r2 = await collect({ pedal: () => old, mode: () => 'frost' });
-assert.match(r2.pedal.midi.unsupported, /no MIDI log/);
-console.log('Diagnostic: MIDI log read page by page as the firmware answers it, MIDI in words, failing parts noted.');
+
+// The first format: the 4-byte request gets no answer, the 3-byte one the shorter header; no copy.
+const old = pedalOf(true), r1 = await collect({ pedal: () => old, mode: () => 'frost' });
+assert.equal(r1.pedal.midi.entries.length, 12); assert.equal(r1.pedal.midi.entries[3].text, 'PC 0 ch1 (preset 01)'); assert.equal(r1.pedal.midiBeforeSite, undefined);
+// A firmware without the log at all: said so, the rest still comes.
+const none = { async ask(q) { return q[1] === 0x22 ? new Uint8Array([0x7e, 0x22, 0]) : null; } };
+assert.match((await collect({ pedal: () => none, mode: () => 'frost' })).pedal.midi.unsupported, /no MIDI log/);
+console.log('Diagnostic: the live MIDI log and the copy kept when the website connected, the first format, MIDI in words.');

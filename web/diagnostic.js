@@ -38,20 +38,31 @@ async function pedalPart(pedal) {
   out.status = st?.length >= 10 ? { preset: st[3] + 1, pending: st[4] === 255 ? null : st[4] + 1, busy: !!st[5], error: st[6], bypass: !!st[7], volume: st[8], ready: !!st[9] } : st;
   const c = await ask([0x7e, 0x18]);
   out.chain = c?.length >= 28 ? { types: Array.from(c.slice(3, 9)), order: Array.from(c.slice(9, 15)), enabled: Array.from(c.slice(15, 21)), refused: c[26], why: c[27] } : c;
-  // The MIDI log (firmware 0.1.1-terror and later): 8 messages a request, oldest first.
-  const midi = { entries: [] };
-  for (let first = 0; first < 64;) {
-    const r = await ask([0x7e, 0x22, first]);
-    if (!(r?.length >= 15) || r[2] !== 1) { if (!first) midi.unsupported = r?.error || 'this firmware has no MIDI log'; break; }
-    midi.total = u32(r, 3); midi.clock = u32(r, 7); midi.kept = r[11];
-    const n = r[13];
-    for (let k = 0; k < n; k++) {
-      const o = 15 + 8 * k, ms = u32(r, o), p = Array.from(r.slice(o + 4, o + 8));
-      midi.entries.push({ ms: ms & 0x7fffffff, self: ms >>> 31 === 1, bytes: hex(p), text: midiText(p) });
+  // The MIDI log, 8 messages a request, oldest first. 7E 22 i w: w 0 the live log, 1 the
+  // copy the pedal kept when this website connected, i.e. what came before it (a controller on the USB HOST port),
+  // which the website's own traffic cannot push out. The first version of the log answered only 7E 22 i, with a shorter header: still read.
+  const readLog = async (which, legacy) => {
+    const log = { entries: [] }, head = legacy ? 15 : 23;
+    for (let first = 0; first < 64;) {
+      const r = await ask(legacy ? [0x7e, 0x22, first] : [0x7e, 0x22, first, which]);
+      if (!(r?.length >= head) || r[2] !== 1) { if (!first) log.unsupported = r?.error || 'no answer'; break; }
+      log.total = u32(r, 3); log.clock = u32(r, 7); log.kept = r[11];
+      if (!legacy) { log.sysex = u32(r, 15); log.copiedAt = u32(r, 19); }
+      const n = r[13];
+      for (let k = 0; k < n; k++) {
+        const o = head + 8 * k, ms = u32(r, o), p = Array.from(r.slice(o + 4, o + 8));
+        log.entries.push({ ms: ms & 0x7fffffff, self: ms >>> 31 === 1, bytes: hex(p), text: midiText(p) });
+      }
+      first += n; if (!n || first >= log.kept) break;
     }
-    first += n; if (!n || first >= midi.kept) break;
+    return log;
+  };
+  out.midi = await readLog(0, false);
+  if (out.midi.unsupported) { out.midi = await readLog(0, true); if (out.midi.unsupported) out.midi.unsupported = 'this firmware has no MIDI log'; }
+  else if (out.midi.copiedAt) {
+    out.midiBeforeSite = await readLog(1, false);
+    out.midiBeforeSite.note = 'what reached the pedal before this website connected (kept by the pedal at that moment)';
   }
-  out.midi = midi;
   const media = await ask([0x7e, 0x21]);   // the 2-byte form only reads
   out.media = media?.length ? hex(media) : media;
   return out;

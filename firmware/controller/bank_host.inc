@@ -1,3 +1,5 @@
+/* Terror: every website command marks the website as connected (midi_control.h: the MIDI log keeps what came before). */
+{extern void fw_site_command(void);fw_site_command();}
 #ifdef FROST_USB_AUDIO
 {extern unsigned fw_media_host(const uint8_t *,unsigned,uint8_t *,unsigned);
  unsigned bytes=fw_media_host(proto_req,proto_req_len,pl,sizeof pl);
