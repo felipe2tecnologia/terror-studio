@@ -520,3 +520,12 @@
   .rig .knobrow > .field { --knob: 56px; }
   .rig .knobhint { position: static; flex: 1 1 100%; margin: 6px 0 0; text-align: center; }   /* below the knobs, not over them */
 }
+
+/* "Send a diagnostic" (web/diagnostic.js). */
+.diagdialog { width: min(760px, 94vw); max-height: 90vh; padding: 0; border-radius: 14px; border: 1px solid var(--stroke2); background: var(--surface, #0b1320); color: var(--txt); }
+.diagdialog::backdrop { background: #000a; }
+.diagform { display: grid; gap: 10px; padding: 18px; }
+.diagform h2 { margin: 0; }
+.diagform textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; color: var(--txt); background: #0007; border: 1px solid var(--stroke2); border-radius: 8px; padding: 8px; }
+.diagtext { margin: 0; max-height: 40vh; overflow: auto; padding: 10px; border-radius: 8px; background: #0009; border: 1px solid var(--rig-line); font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; color: #c9d6e3; }
+.diagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

@@ -14,6 +14,23 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    // Diagnostic report (web/diagnostic.js)
+    "Diagnostic report": "Relatório de diagnóstico",
+    "Say what happened and what you expected. Keep the pedal connected by USB and on: it remembers the last MIDI messages it received (also from a controller on its USB HOST port) until it is switched off. Nothing leaves this page: copy the report and paste it into a new issue on GitHub.": "Conte o que aconteceu e o que você esperava. Deixe o pedal ligado e conectado pelo USB: ele guarda as últimas mensagens MIDI que recebeu (também de um controlador na porta USB HOST) até ser desligado. Nada sai desta página: copie o relatório e cole numa issue nova no GitHub.",
+    "What happened": "O que aconteceu",
+    "e.g. with the Chocolate on H, every press goes back to preset 01": "ex.: com o Chocolate no H, toda pisada volta para o preset 01",
+    "Read the pedal again": "Ler o pedal de novo",
+    "Copy": "Copiar",
+    "Copied.": "Copiado.",
+    "Could not copy: select the text and copy it.": "Não deu para copiar: selecione o texto e copie.",
+    "Open a GitHub issue": "Abrir uma issue no GitHub",
+    "Reading the pedal…": "Lendo o pedal…",
+    "No pedal connected: only the website part is in the report.": "Nenhum pedal conectado: o relatório tem só a parte do site.",
+    "Something not working?": "Algo não funciona?",
+    "Make a diagnostic report: the website reads what it can from the pedal (firmware, preset, chain and the last MIDI messages it received, also from a controller on its USB HOST port), the controller's setup and the page's errors, and shows it to you to copy into a GitHub issue. Nothing personal is in it, and nothing is sent by itself.": "Faça um relatório de diagnóstico: o site lê o que consegue do pedal (firmware, preset, cadeia e as últimas mensagens MIDI que ele recebeu, também de um controlador na porta USB HOST), a configuração do controlador e os erros da página, e mostra tudo para você copiar numa issue do GitHub. Não tem nada pessoal, e nada é enviado sozinho.",
+    "Something not working with the controller? Make a": "Algo não funciona com o controlador? Faça um",
+    "diagnostic report": "relatório de diagnóstico",
+    "and paste it into an issue.": "e cole numa issue.",
     // ---- page: shell and navigation
     'Frost for GP-5': 'Frost para GP-5',
     'Skip to content': 'Pular para o conteúdo',
@@ -743,6 +760,7 @@ export default {
   },
 
   patterns: {
+    "{} MIDI messages from the pedal.": "{0} mensagens MIDI do pedal.",
     // Looper page (looper_view.js, looper_engine.js)
     'Section {}': 'Seção {0}',
     '{} layer · ×{}': '{0} camada · ×{1}',

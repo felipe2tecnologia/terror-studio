@@ -79,6 +79,7 @@ export class ControllerView {
           <div class="ctlname" data-role="name">Chocolate Plus</div>
         </div>
         <div class="ctllast" data-role="last" aria-live="polite"></div>
+        <p class="ctlnote">Something not working with the controller? Make a <button type="button" class="linkbtn" id="diag-open-controller">diagnostic report</button> and paste it into an issue.</p>
         <div class="ctlglow" data-role="glow">
           <span class="ctlglowtitle">GP-5 footswitch light</span>
           <span class="ctlglowrow"><span class="ctlglowlabel">Effect on</span><span class="ctlswatches" role="radiogroup" aria-label="GP-5 footswitch light with the effect on" data-role="ledon"></span></span>
@@ -242,6 +243,12 @@ export class ControllerView {
     if (cc === 28 || cc === 38) loop.press(n); else if (cc === 29) loop.release(n);
   }
   bridgeOut() { return this.q('bridge').checked && !this.demo ? this.gp5() : null; }
+  /** For the diagnostic report: whether the controller was found, and each footswitch's setup as read (raw and in words). */
+  diagnostic() {
+    const hex = r => Array.from(r || [], b => b.toString(16).padStart(2, '0')).join(' ');
+    return { found: !!this.records, demo: !!this.demo, name: this.q('name')?.textContent || null, bridge: !!this.q('bridge')?.checked,
+      unsaved: !!this.dirty, footswitches: this.records ? this.records.map((r, i) => ({ sw: SWITCH_NAMES[i], shows: this.plate(i).filter(x => typeof x === 'string' && x).join(' · '), record: hex(r) })) : null };
+  }
   gp5() { return this.hooks.gp5Out?.() || (this.access ? [...this.access.outputs.values()].find(p => GP5.test(p.name)) : null); }
   /** What pressing the selected footswitch would send (as the setup on this page stands), also to the GP-5.
    * long: on a short/long footswitch, the long press. */

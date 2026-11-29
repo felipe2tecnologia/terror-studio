@@ -186,6 +186,34 @@ class MidiTests(live_tests.LiveHostTests):
         c.ge_midi(11,0xbf,42,9);self.assertEqual(c.ge_led(),normal)                     # unknown state: off
         c.ge_midi(11,0xbf,42,6);self.assertEqual(c.ge_led(),LED(18,0,32))               # drum mode: purple
         c.ge_midi(11,0xbf,43,64);c.ge_midi(11,0xbf,44,5);self.settle(3)                 # position and track/section: the screen redraws
+    def midi_log(self):
+        out=[];first=0
+        while True:
+            r=self.host([0x7e,0x22,first]);self.assertEqual(r[:3],bytes([0x7e,0x22,1]))
+            total,clock=struct.unpack_from('<II',r,3);kept,f,n=r[11],r[12],r[13];self.assertEqual(f,first)
+            for k in range(n):
+                ms,=struct.unpack_from('<I',r,15+8*k);out.append((ms>>31,bytes(r[19+8*k:23+8*k])))
+            first+=n
+            if not n or first>=kept:return total,clock,kept,out
+    def test_midi_log_keeps_what_arrived_for_the_diagnostic_report(self):
+        """Terror: 7E 22 reads the last MIDI messages before any filtering, for the website's diagnostic report: a
+        controller on the USB HOST port sending PC 0 (preset 01 on every press), a channel Frost ignores. Timing clock is
+        only counted; a footswitch action Frost runs itself is marked."""
+        c=self.c;t0,k0,_,_=self.midi_log()
+        c.ge_midi(12,0xc0,0,0)                                                       # PC 0, channel 1
+        c.ge_midi(11,0xb3,7,100)                                                     # CC 7 on channel 4: ignored, logged
+        for _ in range(5):c.ge_midi(15,0xf8,0,0)                                     # clock: counted only
+        for i,v in enumerate([2,4,0,0]+[0]*8):c.ge_midi(11,0xbf,16+i,v)              # footswitch A: press = PC 4
+        c.ge_midi(11,0xbf,28,0);c.ge_midi(11,0xbf,29,0)                              # pressed, released
+        total,clock,kept,log=self.midi_log()
+        self.assertEqual(clock-k0,5);self.assertEqual(total-t0,2+12+2+1)
+        self.assertEqual(kept,min(64,total));self.assertEqual(len(log),kept)
+        new=log[-(total-t0):]
+        self.assertEqual(new[0],(0,bytes([0x0c,0xc0,0,0])));self.assertEqual(new[1],(0,bytes([0x0b,0xb3,7,100])))
+        self.assertIn((1,bytes([0x0c,0xc0,4,0])),new)                                # the press ran PC 4 itself
+        self.assertEqual(new[-1],(0,bytes([0x0b,0xbf,29,0])))
+        for _ in range(80):c.ge_midi(11,0xb0,7,1)                                    # more than it keeps
+        total,clock,kept,log=self.midi_log();self.assertEqual(kept,64);self.assertEqual(log[-1],(0,bytes([0x0b,0xb0,7,1])))
     def test_footswitch_control_alternates_two_values(self):
         c=self.c;MIX=(4,32,127,0)
         self.fsw_press(0,tap=MIX);self.fsw_release(0);self.settle(40);first=self.slot(0)['values'][0]

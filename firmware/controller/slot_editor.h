@@ -953,6 +953,20 @@ unsigned fw_files_host(const uint8_t *request,unsigned bytes,uint8_t *reply,unsi
         }
         return 3;
     }
+    /* Terror: 7E 22 i reads the MIDI log (midi_control.h) from entry i (0 = oldest kept), up to 8 entries:
+     * -> 7E 22 1 total(u32) clock(u32) kept first n 0, then n x (ms u32, packet 4). Read-only. */
+    if(bytes==3u && request[0]==0x7e && request[1]==0x22 && max>=15u){
+        unsigned kept=midi_log_total<FROST_MIDI_LOG?(unsigned)midi_log_total:FROST_MIDI_LOG,first=request[2],n,k,o=15;
+        uint32_t oldest=midi_log_total-kept;
+        n=first<kept?kept-first:0u;if(n>8u)n=8u;if(o+8u*n>max)n=(max-o)/8u;
+        reply[0]=0x7e;reply[1]=0x22;reply[2]=1;
+        for(k=0;k<4u;++k){reply[3+k]=(uint8_t)(midi_log_total>>(8u*k));reply[7+k]=(uint8_t)(midi_log_clock>>(8u*k));}
+        reply[11]=(uint8_t)kept;reply[12]=(uint8_t)first;reply[13]=(uint8_t)n;reply[14]=0;
+        for(k=0;k<n;++k){const FrostMidiLog *e=&midi_log[(oldest+first+k)%FROST_MIDI_LOG];unsigned b;
+            for(b=0;b<4u;++b)reply[o+b]=(uint8_t)(e->ms>>(8u*b));
+            for(b=0;b<4u;++b)reply[o+4u+b]=e->p[b];o+=8u;}
+        return o;
+    }
     {unsigned n=live_host(request,bytes,reply,max);if(n)return n;}   /* 7E 14..18: live editing (website) */
 #ifdef FROST_IR_LINK
     if(bytes==2 && request[0]==0x7e && request[1]==0x13)return irl_host_status(reply,max);   /* read-only */
