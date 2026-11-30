@@ -560,17 +560,9 @@
 .lpstep.on { background: var(--blue); border-color: var(--ice); }
 .lpstep.now { box-shadow: 0 0 0 1px var(--txt) inset; }
 .lpstep:focus-visible { outline: 2px solid var(--ice); }
-.lpguide { display: grid; gap: 4px; padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--line, rgba(255,255,255,.15)); border-radius: 10px; }
-.lpguide[data-kind="go"] { border-color: var(--ok); }
-.lpguide[data-kind="rec"] { border-color: var(--bad); }
-.lpgstep { font-size: 16px; font-weight: 700; color: var(--txt); }
-.lpguide[data-kind="rec"] .lpgstep { color: var(--bad); }
-.lpghint { font-size: 13px; }
-.lpgnote { font-size: 12px; opacity: .8; }
-.lpgsetup { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-top: 4px; }
-.lpgsetup label { display: grid; gap: 3px; }
-.lpgsetup input[type="number"] { width: 70px; }
-.lpgsetup[hidden], .lpgnote[hidden], .lpghint[hidden] { display: none; }
+/* The guide's step, on the loop label over the tracks: green when A is next, red while recording. */
+.lpmaster [data-role="length"][data-kind="go"] { color: var(--ok); }
+.lpmaster [data-role="length"][data-kind="rec"] { color: var(--bad); }
 .lpgridpages { display: flex; gap: 6px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
 .lpgridpages[hidden] { display: none; }
 .lpgridpagebtns { display: flex; gap: 4px; }
