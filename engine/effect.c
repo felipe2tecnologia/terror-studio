@@ -74,6 +74,7 @@ FROST_WRAP_OVL(vb2,mod,frost_vb2_sample,frost_modstate_reset,FROST_VB2)
 FROST_WRAP_OVL(tr2,tr2,frost_tr2_sample,frost_tr2_reset,FROST_TR2)
 FROST_WRAP_OVL(pog,octave,frost_octave_sample,frost_octave_reset,FROST_POG)
 FROST_WRAP_OVL(drop,drop,frost_drop_sample,frost_drop_reset,FROST_DROP)
+FROST_WRAP_OVL(envpitch,envpitch,frost_envpitch_sample,frost_envpitch_reset,FROST_ENVPITCH)
 FROST_WRAP_OVL(dynacomp,dynacomp,frost_dynacomp_sample,frost_dynacomp_reset,FROST_DYNACOMP)
 FROST_WRAP_OVL(compplus,compplus,frost_compplus_sample,frost_compplus_reset,FROST_COMPPLUS)
 FROST_WRAP_OVL(ge7,ge7,frost_ge7_sample,frost_ge7_reset,FROST_GE7)
@@ -440,7 +441,8 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_MT2,"MEGA",0,FROST_LIB_MT2,0,frost_x_mt2,sizeof(FrostDrive2),0),
     FROST_LIB_ENTRY(FROST_HM2,"SAW",0,FROST_LIB_HM2,0,frost_x_hm2,sizeof(FrostDrive2),0),
     FROST_LIB_ENTRY(FROST_FZ2,"BLAST",0,FROST_LIB_FZ2,0,frost_x_fz2,sizeof(FrostDrive2),0),
-    FROST_LIB_ENTRY(FROST_BASS,"BASS",0,FROST_LIB_BASS,0,frost_x_bass,sizeof(FrostBass),0)
+    FROST_LIB_ENTRY(FROST_BASS,"BASS",0,FROST_LIB_BASS,0,frost_x_bass,sizeof(FrostBass),0),
+    FROST_LIB_ENTRY(FROST_ENVPITCH,"ENVPITCH",0,FROST_LIB_ENVPITCH,0,frost_x_envpitch,sizeof(FrostEnvPitch),sizeof(FrostModulation))
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }
@@ -466,6 +468,7 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s,unsigned type,voi
     else if(d && (type==FROST_RV6 || type==FROST_SPRING)){s->state.reverb_model.ws=(FrostReverbWorkspace *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_POG){s->state.octave.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_DROP){s->state.drop.ring=(FrostModulation *)workspace;d->reset(&s->state);}
+    else if(d && type==FROST_ENVPITCH){s->state.envpitch.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_FCM){s->state.fcm.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && frost_type_is_modulation(type) && type!=FROST_CHORUS && type!=FROST_FLANGER){s->state.mod.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d)d->reset(&s->state);
@@ -482,6 +485,7 @@ const void *frost_instance_workspace(const FrostInstance *s)
     case FROST_CHORUS:case FROST_FLANGER:return s->state.modulation;
     case FROST_POG:return s->state.octave.ring;
     case FROST_DROP:return s->state.drop.ring;
+    case FROST_ENVPITCH:return s->state.envpitch.ring;
     case FROST_FCM:return s->state.fcm.ring;
     case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:return s->state.mod.ring;
     case FROST_REVERB:return s->state.reverb;

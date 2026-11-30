@@ -24,6 +24,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_SL100,     /* beta.14: effects/sl100 three-channel lead head */
        FROST_SD1,FROST_MT2,FROST_HM2,FROST_FZ2,   /* effects/drives2 */
        FROST_BASS,      /* effects/bass: one octave down for a bass line */
+       FROST_ENVPITCH,  /* envelope-controlled +/-12 semitone pitch shifter */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 8 };
 /* Original layout: nine types with at most three parameters. Version-1 preset
@@ -61,7 +62,7 @@ FROST_META_INLINE unsigned frost_type_workspace(unsigned type)
     switch(type){
     case FROST_IR:return FROST_WORKSPACE_IR;
     case FROST_DELAY:case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_PINGPONG:return FROST_WORKSPACE_DELAY;
-    case FROST_CHORUS:case FROST_FLANGER:case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_POG:case FROST_FCM:case FROST_DROP:
+    case FROST_CHORUS:case FROST_FLANGER:case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_POG:case FROST_FCM:case FROST_DROP:case FROST_ENVPITCH:
         return FROST_WORKSPACE_MODULATION;
     case FROST_REVERB:case FROST_RV6:case FROST_SPRING:return FROST_WORKSPACE_REVERB;
     default:return FROST_WORKSPACE_NONE;

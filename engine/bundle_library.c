@@ -6,6 +6,7 @@
 #include "../effects/modulators/modulators.c"
 #include "../effects/octave/octave.c"
 #include "../effects/drop_tune/drop_tune.c"
+#include "../effects/envelope_pitch/envelope_pitch.c"
 #include "../effects/fcm/fcm_effect.c"
 #include "../effects/fcm/fcm_transfer.c"
 #include "../effects/delays/delays.c"

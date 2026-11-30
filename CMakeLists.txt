@@ -21,6 +21,7 @@ add_library(frost_dsp STATIC
   effects/modulators/modulators.c
   effects/octave/octave.c
   effects/drop_tune/drop_tune.c
+  effects/envelope_pitch/envelope_pitch.c
   effects/delays/delays.c
   effects/reverbs/reverbs.c
   effects/reverbs/reverbs16.c

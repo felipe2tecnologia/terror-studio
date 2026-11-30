@@ -11,6 +11,7 @@
 #include "../effects/modulators/modulators.h"
 #include "../effects/octave/octave.h"
 #include "../effects/drop_tune/drop_tune.h"
+#include "../effects/envelope_pitch/envelope_pitch.h"
 #include "../effects/delays/delays.h"
 #include "../effects/reverbs/reverbs.h"
 #include "../effects/fcm/fcm_effect.h"
@@ -89,6 +90,7 @@ typedef union {
     FrostSl100 sl100;   /* beta.14 */
     FrostDrive2 drive2;   /* effects/drives2 (SD-1, MT-2, HM-2, FZ-2 styles) */
     FrostBass bass;       /* effects/bass */
+    FrostEnvPitch envpitch;   /* effects/envelope_pitch (ENVPITCH, by Caliel666) */
 
 } FrostEffectState;
 typedef struct {

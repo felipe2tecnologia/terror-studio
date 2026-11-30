@@ -81,7 +81,11 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * slot 1, defaults, ON, silent: slot-load meter max 24,712 (24,713 in
       * BASS YELLOW UK-800 IR). Costed at silent max +2%, rounded up, like the
       * drives; the 18,000 estimate was low. */
-     25300
+     25300,
+     /* 67 ENVPITCH: reserve 35k at the full +/-12 semitone range (20k base
+      * + 35k = 19.8% of the 278,494-cycle block). This is an admission
+      * estimate, not a measured result; qualify both endpoints on the GP-5. */
+     35000
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24). */

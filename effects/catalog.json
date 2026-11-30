@@ -437,6 +437,15 @@
       "folder": "effects/bass",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "envelope_pitch",
+      "type_id": 67,
+      "folder": "effects/envelope_pitch",
+      "name": "ENVPITCH",
+      "status": "implemented",
+      "physical": "not qualified",
+      "note": "Single-head bidirectional correlation-spliced pitch shifter, +/-12 semitones, envelope-mapped with optional white-noise pitch dither. Slot-load admission reserve: 35,000 cycles; GP-5 hardware measurement pending."
     }
   ]
 }
