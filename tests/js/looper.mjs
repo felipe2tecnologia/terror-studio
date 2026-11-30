@@ -196,6 +196,27 @@ assert.equal(e.drum.pat[1 * 128 + 16 + 4], 1, 'bar 10 is bar 2 of the pattern: t
 e.sec.len = 9 * 2000; assert.equal(e.drumSteps(), 16, '9 bars: a 1-bar pattern'); e.sec.len = 16 * 2000; assert.equal(e.drumSteps(), 128, '16 bars: 8 bars twice');
 e.sec.len = 6 * 2000; assert.equal(e.drumSteps(), 96); assert.equal(e.drumLoopSteps(), 96, 'up to 8 bars: the whole loop on the grid, as before');
 
+// ---- A fixed length (12 bars): one press, a count-in, and the first loop closes by itself after exactly 12 bars.
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 120, beats: 4, countBars: 1, quantize: true, fixedBars: 12 });
+e.record(0, 0); assert.equal(e.trackState(0), 'count');
+run(e, 2000 + OUT + 5 * 2000); assert.equal(e.trackState(0), 'rec'); assert.equal(e.snapshot().recBar, 5, 'recording bar 5'); assert.equal(e.snapshot().fixedBars, 12);
+run(e, 2000 + OUT + 12 * 2000 + IN + 2 * BLOCK);
+assert.equal(e.trackState(0), 'play', 'closed by itself'); assert.equal(e.len, 12 * 2000, 'exactly 12 bars'); assert.equal(e.anchor, 2000 + OUT);
+assert.equal(e.snapshot().loopBars, 12); assert.ok(e.snapshot().playBar >= 1 && e.snapshot().playBar <= 12);
+// Drums first, then the recording: the drums take the 12 bars, and the recording starts their bar 1 (it used to be a
+// track over a 1-bar loop, where 12 bars could only round to 8 or 16).
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 120, beats: 4, countBars: 1, quantize: true, fixedBars: 12 });
+e.drumStart(0); assert.equal(e.len, 12 * 2000, 'drums before the first loop: the fixed length'); e.drumToggle(0, 0);
+run(e, 3 * 2000 + 700); assert.equal(e.drumsOnly(), true);
+const pressAt = e.t; e.record(0, pressAt); assert.equal(e.trackState(0), 'count', 'over drums alone: a count-in, as the first loop');
+assert.equal(e.anchor, pressAt + OUT + 2000, 'the drums\' bar 1 comes with the recording');
+run(e, pressAt + OUT + 2000 + 12 * 2000 + IN + 2 * BLOCK);
+assert.equal(e.trackState(0), 'play'); assert.equal(e.len, 12 * 2000); assert.equal(e.tracks[0].mult, 1, 'one loop, not a track rounded to 8 or 16 bars');
+assert.equal(e.drumsOnly(), false); assert.equal(e.drum.play, true, 'the drums go on');
+// Free length (0): as before, the press closes the loop.
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 120, beats: 4, countBars: 0, quantize: true, fixedBars: 0 });
+e.record(0, 0); run(e, 30 * 2000); assert.equal(e.trackState(0), 'rec', 'free length: still recording'); e.record(0, e.t); assert.equal(e.len, 30 * 2000);
+
 // ---- Export, save and restore.
 e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT);
 run(e, 100, sig); e.record(0, 100); run(e, 600, sig); e.record(0, 600); e.close(0, 600); run(e, 700, sig);

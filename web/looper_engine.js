@@ -34,7 +34,7 @@ export class LoopEngine {
     this.rate = rate; this.ch = channels; this.t = 0; this.inLat = 0; this.outLat = 0;
     this.sections = Array.from({ length: SECTIONS }, () => emptySection(tracks)); this.cur = 0; this.nextSec = -1;
     this.bpm = 0; this.beats = 4; this.countBars = 0; this.quantize = false; this.metro = false; this.clickGain = 0.3;
-    this.qstart = false; this.decay = 1; this.fadeStop = false;
+    this.qstart = false; this.decay = 1; this.fadeStop = false; this.fixedBars = 0;
     this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222;
   }
   // The current section's state, as plain properties (the page and the tests read these).
@@ -45,7 +45,7 @@ export class LoopEngine {
   get tracks() { return this.sec.tracks; } set tracks(v) { this.sec.tracks = v; }
   get drum() { return this.sec.drum; }
 
-  setTempo({ bpm, beats, countBars, quantize, metro, clickGain, qstart, decay, fadeStop } = {}) {
+  setTempo({ bpm, beats, countBars, quantize, metro, clickGain, qstart, decay, fadeStop, fixedBars } = {}) {
     if (bpm !== undefined) this.bpm = bpm ? Math.max(40, Math.min(240, Number(bpm))) : 0;
     if (beats !== undefined) this.beats = Math.max(1, Math.min(12, beats | 0));
     if (countBars !== undefined) this.countBars = Math.max(0, Math.min(4, countBars | 0));
@@ -55,6 +55,7 @@ export class LoopEngine {
     if (qstart !== undefined) this.qstart = !!qstart;
     if (decay !== undefined) this.decay = Math.max(0, Math.min(1, Number(decay)));
     if (fadeStop !== undefined) this.fadeStop = !!fadeStop;
+    if (fixedBars !== undefined) this.fixedBars = Math.max(0, Math.min(32, fixedBars | 0));   // 0: the first loop closes on the press
   }
   beatFrames() { return this.bpm ? Math.round(60 / this.bpm * this.rate) : 0; }
   barFrames() { return this.beatFrames() * this.beats; }
@@ -82,9 +83,12 @@ export class LoopEngine {
   snapshot() {
     const S = this.sec, d = S.drum, steps = this.drumSteps(S), loopSteps = this.drumLoopSteps(S);
     const heard = S.len ? mod(this.t - S.anchor, S.len) / S.len : 0;
+    // Bars for the page's guide: the bar being recorded (first loop) and the bar playing, both from 1.
+    const bar = this.barFrames(), into = S.first ? this.t - this.inLat - S.first.start : -1, loopBars = S.len && bar ? Math.max(1, Math.round(S.len / bar)) : 0;
     return {
       len: S.len / this.rate, pos: heard, recording: S.first ? Math.max(0, this.t - this.inLat - S.first.start) / this.rate : 0,
       bpm: this.bpm, beats: this.beats, count: this.countNow(), section: this.cur, next: this.nextSec,
+      fixedBars: this.fixedBars, recBar: into >= 0 && bar ? Math.floor(into / bar) + 1 : 0, loopBars, playBar: loopBars && !S.first ? Math.min(loopBars, Math.floor(heard * loopBars) + 1) : 0,
       sections: this.sections.map(s => ({ len: s.len / this.rate, used: !!(s.len || s.first) })),
       tracks: S.tracks.map((k, i) => ({ state: this.trackState(i), layers: k.layers.length, redo: k.redo.length, muted: k.muted, reversed: k.reversed,
         half: k.half, cut: k.cut, mult: k.mult, peak: k.peak, pos: S.len ? mod(this.t - S.anchor, tlen(S, k)) / tlen(S, k) : 0 })),
@@ -97,6 +101,8 @@ export class LoopEngine {
     if (!f || !f.countBeats || !bf || this.t >= f.start) return null;
     return { beat: Math.min(f.countBeats, Math.floor((this.t - f.clickFrom) / bf) + 1), of: f.countBeats, bar: this.beats };
   }
+  /** Drums playing on a section with no recording yet: the next recording is still the first loop. */
+  drumsOnly(S = this.sec) { return !!S.len && !S.first && !S.tracks.some(k => k.layers.length || k.writer); }
   anyPlaying(S = this.sec) { return S.tracks.some(k => k.playing && k.layers.length) || (S.drum.play && S.len > 0); }
 
   // ---- commands (at: the frame of the footswitch press; the default is now)
@@ -107,12 +113,13 @@ export class LoopEngine {
     if (s === 'rec' || s === 'dub') { const end = this.close(i, at); if (s === 'rec' && this.len) this.openLayer(i, Math.max(at, end ?? at), 'dub'); return; }
     if (s === 'play') { if (k.half) k.half = false; this.openLayer(i, at, 'dub'); return; }
     if (s === 'stop') { this.play(i, at); return; }
-    if (!this.len) {                                   // the first loop sets the base length of the section
+    if (!this.len || this.drumsOnly()) {               // the first loop sets the base length of the section
       if (this.first) return;
       const bf = this.beatFrames(), countBeats = this.countBars && bf ? this.countBars * this.beats : 0;
       // The clicks start now and are heard outLatency later; the recording starts on the beat after the last click.
       const start = countBeats ? at + this.outLat + countBeats * bf : at;
       this.first = { track: i, start, data: Array.from({ length: this.ch }, () => new Float32Array(this.rate * 4)), count: 0, clickFrom: at, countBeats };
+      if (this.len) this.anchor = start;                 // over drums alone: their bar 1 comes with the recording (the count-in is their last bar)
       return;
     }
     // A new track over a loop: it may start on the next bar, and its length is rounded to 1, 2, 4 or 8 loops on close.
@@ -255,7 +262,7 @@ export class LoopEngine {
   /** Start the drums: without a loop yet, the section gets a length of its bars at the tempo (100 bpm if none is set). */
   drumStart(at = this.t) {
     const S = this.sec;
-    if (!S.len && !S.first) { if (!this.bpm) this.bpm = 100; S.len = S.drum.bars * this.barFrames(); S.anchor = at + this.outLat; }
+    if (!S.len && !S.first) { if (!this.bpm) this.bpm = 100; S.len = (this.fixedBars || S.drum.bars) * this.barFrames(); S.anchor = at + this.outLat; }
     S.drum.play = true; S.drum.lastStep = -1;
   }
   drumStop() { this.drum.play = false; }
@@ -356,6 +363,8 @@ export class LoopEngine {
         F.count++;
       }
     }
+    // A fixed length: the first loop closes by itself at the end of its last bar, and plays.
+    if (F && this.fixedBars && this.barFrames() && this.t + n - this.inLat >= F.start + this.fixedBars * this.barFrames()) this.close(F.track, F.start + this.fixedBars * this.barFrames());
     if (input.length) for (const S of this.sections) if (S.len) this.writeInput(S, inC, n);
     this.clickTick(output, n);
     // The section change waits for the playing loop's end: the block is split there.

@@ -13,7 +13,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
 const LED_STATE = { count: 5, arm: 5, rec: 2, dub: 3, play: 4 };
 const TEMPO_KEY = 'frost.looper.tempo';
-const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false };
+const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false, fixedBars: 0 };
 const GP5 = /GP-5|Open FW|OpenGP5/i;
 const OFFSET_KEY = 'frost.looper.offset';
 const RING = 2 * Math.PI * 42;
@@ -76,6 +76,16 @@ export class LooperView {
       </div>
       <div class="lpfeet2" role="group" aria-label="What each footswitch does now" data-role="feet"></div>
       <div class="lpstage">
+        <div class="lpguide" data-role="guide" aria-live="polite">
+          <div class="lpgstep" data-role="gstep"></div>
+          <div class="lpghint" data-role="ghint"></div>
+          <div class="lpgnote" data-role="gnote" hidden></div>
+          <div class="lpgsetup" data-role="gsetup" hidden>
+            <label><span class="ctllabel">Loop length</span><select data-role="fixedBars"><option value="0">Free (A closes it)</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="12">12 bars (blues)</option><option value="16">16 bars</option></select></label>
+            <label><span class="ctllabel">BPM</span><input type="number" min="40" max="240" step="1" data-role="gbpm"></label>
+            <label><span class="ctllabel">Count-in</span><select data-role="gcount"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
+          </div>
+        </div>
         <div class="lptuner" data-role="tunerbox" hidden aria-live="polite">
           <div class="lptnote"><span data-role="tnote">—</span><small data-role="toct"></small></div>
           <div class="lptmeter" aria-hidden="true"><span class="lptmark"></span><span class="lptneedle" data-role="tneedle"></span></div>
@@ -233,6 +243,10 @@ export class LooperView {
     for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) tempoField(role, f => f.checked);
     tempoField('clickGain', f => Number(f.value)); tempoField('decay', f => Number(f.value));
     this.q('clickGain').oninput = this.q('clickGain').onchange; this.q('decay').oninput = this.q('decay').onchange;
+    // The guide's settings: the same tempo, kept in step with the Tempo tab.
+    tempoField('fixedBars', f => Number(f.value));
+    this.q('gbpm').onchange = () => { this.tempo.bpm = Math.max(40, Math.min(240, Math.round(Number(this.q('gbpm').value) || 100))); this.saveTempo(); };
+    this.q('gcount').onchange = () => { this.tempo.countBars = Number(this.q('gcount').value); this.saveTempo(); };
     this.q('tap').onclick = () => this.tapTempo();
     this.tab = localStorage.getItem('frost.looper.tab') || 'tempo';
     this.root.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { this.tab = b.dataset.tab; try { localStorage.setItem('frost.looper.tab', this.tab); } catch { /* private */ } this.showTab(); }; });
@@ -250,6 +264,40 @@ export class LooperView {
     this.q('bpm').value = t.bpm; this.q('beats').value = String(t.beats); this.q('countBars').value = String(t.countBars);
     for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) this.q(role).checked = !!t[role];
     this.q('clickGain').value = t.clickGain; this.q('decay').value = t.decay;
+    this.q('fixedBars').value = String(t.fixedBars || 0); this.q('gbpm').value = t.bpm; this.q('gcount').value = String(t.countBars);
+  }
+  /** The guide at the top: what to do now, and how far it is. Every state of the first loop and of the tracks says the
+   *  next press, so nobody has to know the looper to use it. */
+  renderGuide() {
+    const s = this.state, sel = s?.sel ?? 0, k = s?.tracks?.[sel], st = k?.state || 'empty', t = this.tempo, bars = t.fixedBars || 0, shown = this.shown();
+    const recorded = !!s?.tracks?.some(x => x.layers || ['count', 'rec', 'dub', 'arm'].includes(x.state));
+    const drumsOnly = !!(s?.len && s?.drum?.play && !recorded), clicks = (t.countBars || 0) * (t.beats || 4);
+    let step, hint, note = '', setup = false, kind = '';
+    if (!this.ctx) { step = 'Step 1: start the audio'; hint = 'Plug the GP-5 in by USB and choose Start audio, at the top.'; }
+    else if (s?.count) { step = `Count-in: ${s.count.of - s.count.beat + 1}`; hint = 'Get ready: the recording starts on the next 1.'; kind = 'rec'; }
+    else if (st === 'rec' && s?.recBar) {
+      step = s.fixedBars ? `Recording: bar ${s.recBar} of ${s.fixedBars}` : `Recording: bar ${s.recBar}`; kind = 'rec';
+      hint = s.fixedBars ? 'It closes by itself at the end of the last bar and starts playing.' : 'Press A on the 1 after your last bar: the loop closes and plays.';
+    }
+    else if (st === 'arm') { step = 'Waiting for the bar'; hint = 'It starts recording on the next bar.'; kind = 'rec'; }
+    else if (st === 'rec') { step = 'Recording a new track'; hint = 'Press A to close it: it becomes 1, 2, 4 or 8 loops long.'; kind = 'rec'; }
+    else if (st === 'dub') { step = 'Recording over the loop'; hint = 'Press A to stop recording; the loop keeps playing.'; kind = 'rec'; }
+    else if (!recorded) {
+      setup = true;
+      if (shown !== 'loop') { step = 'Step 2: choose Loop mode'; hint = 'Press B+C together on the controller, or choose Loop at the top, so that A records.'; }
+      else {
+        step = 'Step 3: press A to record'; kind = 'go';
+        hint = clicks ? (bars ? `After ${clicks} clicks it records ${bars} bars and closes by itself.` : `After ${clicks} clicks it records. Press A again on the 1 after your last bar: the loop closes and plays.`)
+          : (bars ? `It records ${bars} bars from the press and closes by itself.` : 'It records from the press. Press A again at the end: the loop closes and plays.');
+        note = drumsOnly ? 'The drums keep playing and start again from bar 1 with the recording.' : this.hooks.controllerReady?.() ? '' : 'No controller? Click the A footswitch drawn above.';
+      }
+    }
+    else if (st === 'play') { step = s?.playBar ? `Playing: bar ${s.playBar} of ${s.loopBars}` : 'Playing'; hint = s?.drum?.play ? 'Press A to record over it.' : 'Press A to record over it. For drums, choose a beat on the Drums tab.'; }
+    else if (st === 'stop') { step = 'Stopped'; hint = 'Press A to play it again.'; }
+    else { step = `Track ${sel + 1} is empty`; hint = 'Press A to record a new track over the loop.'; }
+    const put = (role, text) => { const e = this.q(role); if (e.dataset.en !== text) { e.dataset.en = text; e.textContent = text; } e.hidden = !text; };
+    put('gstep', step); put('ghint', hint); put('gnote', note);
+    this.q('gsetup').hidden = !setup || !this.ctx; this.q('guide').dataset.kind = kind;
   }
   saveTempo() { try { localStorage.setItem(TEMPO_KEY, JSON.stringify(this.tempo)); } catch { /* private mode */ } this.showTempo(); this.send({ cmd: 'tempo', ...this.tempo }); }
   tapTempo() {
@@ -571,6 +619,6 @@ export class LooperView {
       t.querySelectorAll('[data-cmd], [data-cut]').forEach(b => { b.disabled = !this.ctx; });
     });
     this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button').forEach(b => { b.disabled = !this.ctx; });
-    this.renderGrid();
+    this.renderGrid(); this.renderGuide();
   }
 }
