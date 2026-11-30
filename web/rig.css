@@ -560,7 +560,9 @@
 .lpstep.on { background: var(--blue); border-color: var(--ice); }
 .lpstep.now { box-shadow: 0 0 0 1px var(--txt) inset; }
 .lpstep:focus-visible { outline: 2px solid var(--ice); }
-.lpgridpages { display: flex; gap: 4px; margin-top: 6px; }
+.lpgridpages { display: flex; gap: 6px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
+.lpgridpages[hidden] { display: none; }
+.lpgridpagebtns { display: flex; gap: 4px; }
 .lptwo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .lptwo label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; }
 .lptwo input[type="range"] { accent-color: var(--blue); height: auto; }

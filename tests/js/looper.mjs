@@ -182,6 +182,20 @@ e.drumHit(1, e.anchor + 250 + late + 2000);                                   //
 assert.equal(e.drum.pat[1 * 128 + 2], 1, 'a hit on the swung "and" lands on step 3, not 4');
 e.setSwing(2); assert.equal(e.drum.swing, 0.75); e.drumPreset(['x']); assert.equal(e.drum.swing, 0.5, 'a straight beat resets the swing');
 
+// ---- A loop longer than 8 bars (a 12-bar blues): the drums keep the tempo, repeating a pattern that divides the loop.
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 120, beats: 4 });
+e.drumStart(0); e.sec.len = 12 * 2000;                                        // twelve bars of 2000 frames
+assert.equal(e.drumSteps(), 64, '12 bars: a 4-bar pattern on the grid'); assert.equal(e.drumLoopSteps(), 192, '192 steps a pass');
+e.drumToggle(0, 0);                                                           // the kick on the first step of the pattern
+const blues = run(e, 12 * 2000 + 100), b0 = e.anchor - OUT;
+for (const bar of [0, 4, 8]) assert.ok(Math.abs(blues[b0 + bar * 2000 + 5]) > 0.01, `the kick on bar ${bar + 1}, on time`);
+for (const bar of [1, 2, 3, 5, 6, 7, 9, 10, 11]) assert.ok(Math.max(...blues.slice(b0 + bar * 2000, b0 + bar * 2000 + 60).map(Math.abs)) < 1e-6, `no kick on bar ${bar + 1}`);
+assert.equal(e.snapshot().drum.steps, 64); assert.equal(e.snapshot().drum.loopSteps, 192); assert.ok(e.snapshot().drum.step < 64);
+e.drumHit(1, e.anchor + 12 * 2000 + 9 * 2000 + 4 * 125);                      // B = snare on beat 2 of bar 10
+assert.equal(e.drum.pat[1 * 128 + 16 + 4], 1, 'bar 10 is bar 2 of the pattern: the hit lands there');
+e.sec.len = 9 * 2000; assert.equal(e.drumSteps(), 16, '9 bars: a 1-bar pattern'); e.sec.len = 16 * 2000; assert.equal(e.drumSteps(), 128, '16 bars: 8 bars twice');
+e.sec.len = 6 * 2000; assert.equal(e.drumSteps(), 96); assert.equal(e.drumLoopSteps(), 96, 'up to 8 bars: the whole loop on the grid, as before');
+
 // ---- Export, save and restore.
 e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT);
 run(e, 100, sig); e.record(0, 100); run(e, 600, sig); e.record(0, 600); e.close(0, 600); run(e, 700, sig);

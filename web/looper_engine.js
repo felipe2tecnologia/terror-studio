@@ -80,7 +80,7 @@ export class LoopEngine {
     return k.playing ? 'play' : 'stop';
   }
   snapshot() {
-    const S = this.sec, d = S.drum, steps = this.drumSteps(S);
+    const S = this.sec, d = S.drum, steps = this.drumSteps(S), loopSteps = this.drumLoopSteps(S);
     const heard = S.len ? mod(this.t - S.anchor, S.len) / S.len : 0;
     return {
       len: S.len / this.rate, pos: heard, recording: S.first ? Math.max(0, this.t - this.inLat - S.first.start) / this.rate : 0,
@@ -88,7 +88,7 @@ export class LoopEngine {
       sections: this.sections.map(s => ({ len: s.len / this.rate, used: !!(s.len || s.first) })),
       tracks: S.tracks.map((k, i) => ({ state: this.trackState(i), layers: k.layers.length, redo: k.redo.length, muted: k.muted, reversed: k.reversed,
         half: k.half, cut: k.cut, mult: k.mult, peak: k.peak, pos: S.len ? mod(this.t - S.anchor, tlen(S, k)) / tlen(S, k) : 0 })),
-      drum: { play: d.play, bars: d.bars, vol: d.vol, swing: d.swing, steps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / steps)) : -1,
+      drum: { play: d.play, bars: d.bars, vol: d.vol, swing: d.swing, steps, loopSteps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / loopSteps)) % steps : -1,
         pat: Array.from({ length: PIECES.length }, (_, p) => Array.from(d.pat.subarray(p * MAX_STEPS, p * MAX_STEPS + steps)).join('')).join('|') },
     };
   }
@@ -237,11 +237,20 @@ export class LoopEngine {
   }
 
   // ---- drums: 16 steps a bar over the section's loop; drum mode records hits on the nearest step
-  drumSteps(S = this.sec) {
+  /** Bars in one pass of the loop (before there is a loop: the pattern's own bars). */
+  drumLoopBars(S = this.sec) {
     const bar = this.barFrames();
-    const bars = S.len && bar ? Math.max(1, Math.min(8, Math.round(S.len / bar))) : S.drum.bars;
-    return Math.min(MAX_STEPS, 16 * bars);
+    return S.len && bar ? Math.max(1, Math.round(S.len / bar)) : S.drum.bars;
   }
+  /** Steps of the pattern (the grid): the whole loop up to 8 bars. A longer loop repeats a pattern that divides it
+   *  evenly (12 bars: 4 bars three times), so the drums keep the tempo: before, a 12-bar blues stretched 8 bars of
+   *  pattern over its 12 and the drums played at two thirds of the tempo. */
+  drumSteps(S = this.sec) {
+    const n = this.drumLoopBars(S);
+    return Math.min(MAX_STEPS, 16 * (n <= 8 ? n : [8, 4, 2, 1].find(b => n % b === 0)));
+  }
+  /** Steps in one pass of the loop: the pattern's, or a whole number of patterns in a loop longer than 8 bars. */
+  drumLoopSteps(S = this.sec) { const n = this.drumLoopBars(S); return n <= 8 ? this.drumSteps(S) : 16 * n; }
   drumHits(S = this.sec) { return S.drum.pat.some(v => v); }
   /** Start the drums: without a loop yet, the section gets a length of its bars at the tempo (100 bpm if none is set). */
   drumStart(at = this.t) {
@@ -261,21 +270,21 @@ export class LoopEngine {
     const S = this.sec, d = S.drum;
     this.voices.push({ p: piece, n: 0, ph: 0, hp: 0, at });
     if (!S.len) this.drumStart(at);
-    const steps = this.drumSteps(S), stepF = S.len / steps, pos = mod(at - S.anchor, S.len), guess = Math.round(pos / stepF);
-    let step = 0, best = Infinity;                       // the nearest step on the swung grid
-    for (let j = guess - 1; j <= guess + 1; j++) { const jj = mod(j, steps), dist = Math.abs(mod(pos - this.stepTime(jj, stepF, d) + S.len / 2, S.len) - S.len / 2); if (dist < best) { best = dist; step = jj; } }
-    d.pat[piece * MAX_STEPS + step] = 1; d.play = true;
+    const steps = this.drumSteps(S), loop = this.drumLoopSteps(S), stepF = S.len / loop, pos = mod(at - S.anchor, S.len), guess = Math.round(pos / stepF);
+    let step = 0, best = Infinity;                       // the nearest step on the swung grid (a step of the loop)
+    for (let j = guess - 1; j <= guess + 1; j++) { const jj = mod(j, loop), dist = Math.abs(mod(pos - this.stepTime(jj, stepF, d) + S.len / 2, S.len) - S.len / 2); if (dist < best) { best = dist; step = jj; } }
+    d.pat[piece * MAX_STEPS + step % steps] = 1; d.play = true;   // written on the pattern (the grid)
     // Pressed a little early: the step has not played yet in this pass, so do not play it again right after the hit.
     if (mod(this.stepTime(step, stepF, d) - pos, S.len) < stepF) d.skip.push({ p: piece, step });
   }
   drumSeq(S, t) {
     const d = S.drum; if (!d.play || !S.len) return;
-    const steps = this.drumSteps(S), stepF = S.len / steps, step = Math.floor(mod(t + this.outLat - S.anchor, S.len) / stepF);
+    const steps = this.drumSteps(S), stepF = S.len / this.drumLoopSteps(S), step = Math.floor(mod(t + this.outLat - S.anchor, S.len) / stepF);
     if (step === d.lastStep) return;
     d.lastStep = step;
     const late = step % 4 === 2 ? Math.round((d.swing - 0.5) * 4 * stepF) : 0;   // swing: the "and" sounds later
     for (let p = 0; p < PIECES.length; p++) {
-      if (!d.pat[p * MAX_STEPS + step]) continue;
+      if (!d.pat[p * MAX_STEPS + step % steps]) continue;
       const sk = d.skip.findIndex(x => x.p === p && x.step === step);
       if (sk >= 0) { d.skip.splice(sk, 1); continue; }
       this.voices.push({ p, n: 0, ph: 0, hp: 0, at: t + late });

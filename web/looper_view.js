@@ -121,7 +121,8 @@ export class LooperView {
           <div class="lptwo"><label><span class="ctllabel">Drum volume</span><input type="range" min="0" max="1" step="0.05" data-role="drumVol"></label>
           <label><span class="ctllabel">Swing</span><input type="range" min="0.5" max="0.75" step="0.01" value="0.5" data-role="drumSwing" title="Straight on the left; the triplet shuffle of a blues at two thirds"></label></div>
           <div class="lpgrid" data-role="grid"></div>
-          <div class="lpgridpages" data-role="gridPages"></div>
+          <div class="lpgridpages" data-role="gridPagesBox" hidden><span class="ctllabel">Bars on the grid</span><span class="lpgridpagebtns" data-role="gridPages"></span></div>
+          <p class="ctlnote" data-role="drumLong" hidden></p>
           <p class="ctlnote" data-role="drumNote"></p>
         </fieldset>
         <fieldset class="ctlpanel lpaudio" data-panel="audio"><legend>Audio</legend>
@@ -514,8 +515,20 @@ export class LooperView {
       b.classList.toggle('on', rows[p]?.[j] === '1'); b.classList.toggle('now', d?.step === j); b.classList.toggle('beat', j % 4 === 0);
       b.setAttribute('aria-label', `${PIECES[p]} ${j + 1}`); b.setAttribute('aria-pressed', String(rows[p]?.[j] === '1'));
     });
-    const pg = this.q('gridPages'); pg.replaceChildren();
-    if (pages > 1) for (let i = 0; i < pages; i++) { const b = el('button', 'btn ghost small', `${i * 2 + 1}–${i * 2 + 2}`); b.type = 'button'; b.setAttribute('aria-pressed', String(i === this.gridPage)); b.onclick = () => { this.gridPage = i; this.q('grid').dataset.shape = ''; this.renderGrid(); }; pg.append(b); }
+    // The grid shows two bars at a time; these buttons choose which. Built only when their number changes: rebuilt on
+    // every update (many a second while the drums play), a click never landed on them.
+    const pg = this.q('gridPages');
+    if (pg.dataset.pages !== String(pages)) {
+      pg.dataset.pages = String(pages); pg.replaceChildren(); this.q('gridPagesBox').hidden = pages < 2;
+      for (let i = 0; pages > 1 && i < pages; i++) {
+        const b = el('button', 'btn ghost small', `${i * 2 + 1}–${i * 2 + 2}`); b.type = 'button'; b.title = `Show bars ${i * 2 + 1} and ${i * 2 + 2} of the beat`;
+        b.onclick = () => { this.gridPage = i; this.q('grid').dataset.shape = ''; this.renderGrid(); }; pg.append(b);
+      }
+    }
+    pg.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === this.gridPage)));
+    const loopBars = (d?.loopSteps || 0) / 16, gridBars = steps / 16, long = this.q('drumLong'), longText = loopBars > gridBars
+      ? `The loop has ${loopBars} bars: the ${gridBars} on the grid play ${loopBars / gridBars} times.` : '';
+    if (long.dataset.en !== longText) { long.dataset.en = longText; long.textContent = longText; long.hidden = !longText; }
     this.q('drumPlay').textContent = d?.play ? 'Stop drums' : 'Play drums';
     this.q('drumMode').classList.toggle('primary', !!this.state?.drumMode); this.q('drumMode').classList.toggle('ghost', !this.state?.drumMode);
     if (d && document.activeElement !== this.q('drumVol')) this.q('drumVol').value = d.vol;
