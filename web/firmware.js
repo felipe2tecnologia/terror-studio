@@ -3,6 +3,7 @@
 // SHA-256 come from firmware/manifest.json next to this page.
 import * as F from './flasher/gp5flash.js';
 import { webMidiPorts } from './flasher/webmidi.js';
+import { serverUrl } from './community.js?v=1.10.0';
 const $ = id => document.getElementById(id);
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 let frost = null, chosen = null, busy = false, hooks = {};
@@ -22,7 +23,7 @@ export async function initFirmware(h) {
     const bytes = new Uint8Array(await r.arrayBuffer());
     if (hex(await crypto.subtle.digest('SHA-256', bytes)) !== m.sha256) throw new Error('checksum mismatch');
     F.inspect(bytes);
-    frost = { name: `${m.title || 'Frost'} ${m.version}`, bytes };
+    frost = { name: `${m.title || 'Frost'} ${m.version}`, bytes, version: m.version, sha: m.sha256 };
     $('fw-frost-info').textContent = `${m.title} ${m.version}. ${m.description || ''}`;
     $('fw-frost').disabled = false; $('fw-frost-why').textContent = '';
   } catch (e) {
@@ -31,12 +32,12 @@ export async function initFirmware(h) {
       : `The bundled Frost firmware could not be used: ${e.message}.`;
     $('fw-frost-why').textContent = 'Install Terror Studio is unavailable on this copy of the site. Restoring the stock firmware still works.';
   }
-  $('fw-frost').onclick = () => frost && install(frost.name, frost.bytes, false);
+  $('fw-frost').onclick = () => frost && install(frost.name, frost.bytes, false, '', { version: frost.version, source: 'site' });
   const take = async f => {
     chosen = null; $('fw-file-install').hidden = true; $('fw-file-name').textContent = f.name;
     try {
       const bytes = new Uint8Array(await f.arrayBuffer()), { id, sha } = await identifyVerified(bytes);
-      chosen = { name: f.name, bytes, id };
+      chosen = { name: f.name, bytes, id, sha };
       const what = id.kind === 'frost' ? `Frost firmware${id.version ? ' ' + id.version : ''}` : id.kind === 'stock' ? 'Valeton stock firmware (V1.0.6)' : 'Custom firmware (not Frost, not stock)';
       $('fw-file-info').textContent = `${what}. Sections: ${id.lines.map(l => l.name).join(', ')}. SHA-256 ${sha.slice(0, 16)}…` +
         (id.kind === 'stock' ? ' Your presets section is not overwritten.' : '');
@@ -53,9 +54,10 @@ export async function initFirmware(h) {
   zone.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f && !busy) take(f); });
   $('fw-file-install').onclick = () => {
     if (!chosen) return;
-    const id = chosen.id;
+    const id = chosen.id, tally = { source: 'file', version: frost && chosen.sha === frost.sha ? frost.version   // this site's own file, chosen by hand
+      : id.kind === 'stock' ? 'valeton' : id.kind === 'frost' ? id.version || 'frost' : 'custom' };
     install(id.kind === 'frost' ? `Frost${id.version ? ' ' + id.version : ''} (${chosen.name})` : id.kind === 'stock' ? `Valeton stock firmware (${chosen.name})` : `"${chosen.name}"`, chosen.bytes, true,
-      id.kind === 'custom' ? 'This file is neither Frost nor Valeton\'s firmware. Only install it if you trust where it came from.' : '');
+      id.kind === 'custom' ? 'This file is neither Frost nor Valeton\'s firmware. Only install it if you trust where it came from.' : '', tally);
   };
 }
 
@@ -92,12 +94,18 @@ function log(s) {
   for (const line of String(s).split('\n')) l.append(Object.assign(document.createElement('div'), { textContent: line }));
   l.scrollTop = l.scrollHeight;
 }
-async function install(name, bytes, skipPresets, warning = '') {
+/** A finished install, counted on the community server: the version and whether the file was this site's own or a
+ *  chosen one. Nothing about the player is sent; nothing waits for the answer, and a failure changes nothing. */
+function countInstall(tally) {
+  const base = tally && serverUrl();
+  if (base) fetch(base + '/api/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tally), keepalive: true }).catch(() => {});
+}
+async function install(name, bytes, skipPresets, warning = '', tally = null) {
   if (busy) return;
   const blocked = hooks.blocked?.();
   if (blocked) { hooks.done?.(false, blocked); return; }
   const ok = await hooks.confirm(`Install ${name}?`,
-    (warning ? warning + '\n\n' : '') + "This replaces the pedal's firmware and takes about 90 seconds. Keep the pedal connected and powered until it restarts.", 'Install');
+    (warning ? warning + '\n\n' : '') + "This replaces the pedal's firmware and takes about 90 seconds. Keep the pedal connected and powered until it restarts. When it finishes, the site counts the install (only the version, nothing about you).", 'Install');
   if (!ok || busy) return;
   busy = true; $('fw-run').hidden = false; $('fw-log').textContent = ''; $('fw-bar').style.width = '0';
   for (const id of ['fw-frost', 'fw-file-install']) $(id).disabled = true;
@@ -113,7 +121,7 @@ async function install(name, bytes, skipPresets, warning = '') {
       (n, i, k) => { $('fw-bar').style.width = `${Math.round(100 * (before[n] + i) / total)}%`; $('fw-stage').textContent = `Writing ${n}: ${Math.round(100 * i / k)}%`; });
     $('fw-bar').style.width = '100%';
     $('fw-stage').textContent = mode ? `Done. The pedal is back, running the ${mode === F.MODE_OPEN ? 'open (Frost)' : 'Valeton'} firmware.` : 'Done, but the pedal did not come back on USB yet. Power it off and on.';
-    result = [true, mode ? 'Firmware installed.' : 'Firmware written; power the pedal off and on.'];
+    result = [true, mode ? 'Firmware installed.' : 'Firmware written; power the pedal off and on.']; countInstall(tally);
     await hooks.after?.(mode);
   } catch (e) {
     $('fw-stage').textContent = 'Install failed. See the recovery steps below.'; log(e.message || String(e)); log(F.RECOVERY);

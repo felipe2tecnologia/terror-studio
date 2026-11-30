@@ -497,7 +497,7 @@ export default {
     'Your presets section is not overwritten.': 'A parte dos seus presets não é sobrescrita.',
     'Restore stock firmware': 'Restaurar o firmware original',
     'This file is neither Frost nor Valeton\'s firmware. Only install it if you trust where it came from.': 'Este arquivo não é nem o Frost nem o firmware da Valeton. Só instale se confiar na origem dele.',
-    'This replaces the pedal\'s firmware and takes about 90 seconds. Keep the pedal connected and powered until it restarts.': 'Isto substitui o firmware do pedal e leva uns 90 segundos. Mantenha o pedal conectado e ligado até ele reiniciar.',
+    'This replaces the pedal\'s firmware and takes about 90 seconds. Keep the pedal connected and powered until it restarts. When it finishes, the site counts the install (only the version, nothing about you).': 'Isto substitui o firmware do pedal e leva uns 90 segundos. Mantenha o pedal conectado e ligado até ele reiniciar. Ao terminar, o site conta a instalação (só a versão, nada sobre você).',
     'Install stopped.': 'Instalação interrompida.',
     'Putting the pedal into update mode…': 'Colocando o pedal no modo de atualização…',
     'Done, but the pedal did not come back on USB yet. Power it off and on.': 'Pronto, mas o pedal ainda não voltou no USB. Desligue e ligue o pedal.',

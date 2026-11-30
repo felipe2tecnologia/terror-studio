@@ -17,7 +17,7 @@ export const KINDS = {
   model: { max: 4e6, exts: ['nam', 'fcm'] },
   cab: { max: 2e6, exts: ['wav'] },
 };
-export const LIMITS = { author: 30, ip: 60, report: 20, diagnostic: 10 };   // per day
+export const LIMITS = { author: 30, ip: 60, report: 20, diagnostic: 10, install: 20 };   // per day
 const MAX_DIAGNOSTIC = 256e3;
 const TYPE = { loop: 'audio/wav', cab: 'audio/wav', preset: 'application/json', model: 'application/octet-stream' };
 const SCHEMA = [
@@ -35,6 +35,8 @@ const SCHEMA = [
   // Diagnostic reports sent from the website (web/diagnostic.js): read only with DIAG_TOKEN.
   'CREATE TABLE IF NOT EXISTS diagnostics (id TEXT PRIMARY KEY, at INTEGER NOT NULL, who TEXT NOT NULL, size INTEGER NOT NULL, body TEXT NOT NULL)',
   'CREATE INDEX IF NOT EXISTS diagnostics_at ON diagnostics (at)',
+  // Finished installs from the website's Firmware page: a count per day, version and source, nothing about the player.
+  'CREATE TABLE IF NOT EXISTS installs (day INTEGER NOT NULL, version TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, version, source))',
   'CREATE TABLE IF NOT EXISTS reports (item TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL, reason TEXT NOT NULL DEFAULT \'\')',
 ];
 const CORS = {
@@ -337,6 +339,27 @@ async function diagnostics(req, env, id) {
   return json({ reports: results.map(r => { let note = ''; try { note = String(JSON.parse(r.body).note || '').slice(0, 120); } catch { /* kept as sent */ } return { id: r.id, at: r.at, size: r.size, note }; }) });
 }
 
+/** A finished install from the website's Firmware page (web/firmware.js): the version, and whether the file was the
+ *  site's own (the Install button) or one the player chose. Only a count per day, version and source is kept; the
+ *  address only feeds the daily limit, as for diagnostics. Read only with DIAG_TOKEN. */
+async function countInstall(req, env) {
+  const ip = await who_ip(req, env);
+  let data; try { data = await req.json(); } catch { throw new Fail(400, 'bad-file'); }
+  const version = String(data?.version ?? ''), source = data?.source === 'site' || data?.source === 'file' ? data.source : '';
+  if (!/^[0-9A-Za-z.+_-]{1,40}$/.test(version) || !source) throw new Fail(400, 'bad-file');
+  await bump(env, 'i:' + ip, LIMITS.install);
+  await env.DB.prepare('INSERT INTO installs (day, version, source, n) VALUES (?, ?, ?, 1) ON CONFLICT (day, version, source) DO UPDATE SET n = n + 1')
+    .bind(Math.floor(Date.now() / DAY), version, source).run();
+  return json({ ok: true });
+}
+async function installCounts(req, env) {
+  diagToken(req, env);
+  const { results } = await env.DB.prepare('SELECT day, version, source, n FROM installs ORDER BY day DESC, version, source').all();
+  const byVersion = {}; let total = 0;
+  for (const r of results) { byVersion[r.version] = (byVersion[r.version] || 0) + r.n; total += r.n; }
+  return json({ total, byVersion, days: results.map(r => ({ day: new Date(r.day * DAY).toISOString().slice(0, 10), version: r.version, source: r.source, n: r.n })) });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname, get = req.method === 'GET' || req.method === 'HEAD', post = req.method === 'POST';
@@ -369,6 +392,8 @@ export default {
       }
       if (post && p === '/api/diagnostic') return await diagnostic(req, env);
       if (get && p === '/api/diagnostics') return await diagnostics(req, env, null);
+      if (post && p === '/api/install') return await countInstall(req, env);
+      if (get && p === '/api/installs') return await installCounts(req, env);
       if (get && (m = p.match(/^\/api\/diagnostics\/(R-[A-Z0-9]{6})$/))) return await diagnostics(req, env, m[1]);
       if (get && p === '/') return json({ name: 'Terror Studio community', ok: true });
       throw new Fail(404, 'not-found');

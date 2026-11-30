@@ -157,6 +157,26 @@ assert.equal((await kvCall('/api/file/' + kr.id)).status, 404, 'and leaves KV wh
   assert.equal((await send(rep, '10.9.0.2')).status, 429, 'ten a day per address');
 }
 
+// Installs: a count per day, version and source, nothing about the player; only DIAG_TOKEN reads it; a daily limit.
+{
+  const inst = (body, ip = '10.7.0.1') => call('/api/install', { method: 'POST', body: JSON.stringify(body), ip });
+  assert.equal((await inst({ version: '0.1.1-terror.6', source: 'site' })).status, 200);
+  assert.equal((await inst({ version: '0.1.1-terror.6', source: 'site' }, '10.7.0.2')).status, 200);
+  assert.equal((await inst({ version: 'valeton', source: 'file' })).status, 200);
+  assert.equal((await inst({ version: '<b>x</b>', source: 'site' })).status, 400, 'a version is one short plain word');
+  assert.equal((await inst({ version: '0.1.1', source: 'elsewhere' })).status, 400, 'the site button or a file');
+  assert.equal((await call('/api/install', { method: 'POST', body: 'x', ip: '10.7.0.1' })).status, 400);
+  assert.equal((await call('/api/installs')).status, 403, 'only DIAG_TOKEN reads the count');
+  const c = await call('/api/installs', { headers: { 'X-Diag-Token': 'secret-test-token' } });
+  assert.equal(c.json.total, 3); assert.deepEqual(c.json.byVersion, { '0.1.1-terror.6': 2, valeton: 1 });
+  assert.deepEqual(c.json.days.map(d => [d.version, d.source, d.n]), [['0.1.1-terror.6', 'site', 2], ['valeton', 'file', 1]]);
+  assert.match(c.json.days[0].day, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(!/10\.7\.0/.test(c.text), 'no address in the count');
+  assert.deepEqual((await env.DB.prepare('SELECT * FROM installs LIMIT 1').all()).results.map(r => Object.keys(r).sort()), [['day', 'n', 'source', 'version']], 'only day, version, source and count are stored');
+  for (let i = 0; i < LIMITS.install; i++) assert.equal((await inst({ version: 'x', source: 'site' }, '10.7.0.9')).status, 200);
+  assert.equal((await inst({ version: 'x', source: 'site' }, '10.7.0.9')).status, 429, 'a daily limit per address');
+}
+
 // Browsers on another site may call it (CORS), including the signed headers.
 const pre = await worker.fetch(new Request('http://c.test/api/publish', { method: 'OPTIONS' }), env);
 assert.equal(pre.status, 204); assert.equal(pre.headers.get('Access-Control-Allow-Origin'), '*'); assert.match(pre.headers.get('Access-Control-Allow-Headers'), /X-Sig/);
