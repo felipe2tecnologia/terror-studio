@@ -74,7 +74,6 @@ FROST_WRAP_OVL(vb2,mod,frost_vb2_sample,frost_modstate_reset,FROST_VB2)
 FROST_WRAP_OVL(tr2,tr2,frost_tr2_sample,frost_tr2_reset,FROST_TR2)
 FROST_WRAP_OVL(pog,octave,frost_octave_sample,frost_octave_reset,FROST_POG)
 FROST_WRAP_OVL(drop,drop,frost_drop_sample,frost_drop_reset,FROST_DROP)
-FROST_WRAP_OVL(envpitch,envpitch,frost_envpitch_sample,frost_envpitch_reset,FROST_ENVPITCH)
 FROST_WRAP_OVL(dynacomp,dynacomp,frost_dynacomp_sample,frost_dynacomp_reset,FROST_DYNACOMP)
 FROST_WRAP_OVL(compplus,compplus,frost_compplus_sample,frost_compplus_reset,FROST_COMPPLUS)
 FROST_WRAP_OVL(ge7,ge7,frost_ge7_sample,frost_ge7_reset,FROST_GE7)
@@ -260,6 +259,16 @@ FROST_XCODE float frost_x_bass_sample(FrostEffectState *s,float x,const float *p
 FROST_XCODE float frost_x_bass_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->bass,x,p,FROST_BASS);}
 #else
 FROST_XCODE float frost_x_bass_sample(FrostEffectState *s,float x,const float *p){return frost_bass_sample(&s->bass,x,p);}
+#endif
+/* effects/envelope_pitch (ENVPITCH, by Caliel666): its own overlay module, the BASS wrapper pattern (the wrappers
+ * live in flash, not in the DSP's fast code). */
+FROST_XCODE void frost_x_envpitch_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_envpitch_reset(FrostEffectState *s){frost_envpitch_reset(&s->envpitch);}
+FROST_XCODE float frost_x_envpitch_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_envpitch_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->envpitch,x,p,FROST_ENVPITCH);}
+#else
+FROST_XCODE float frost_x_envpitch_sample(FrostEffectState *s,float x,const float *p){return frost_envpitch_sample(&s->envpitch,x,p);}
 #endif
 /* beta.14: PING ping-pong delay (stereo), same wrapper pattern as the extras. */
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s);

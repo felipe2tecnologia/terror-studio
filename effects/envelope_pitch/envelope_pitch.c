@@ -6,7 +6,8 @@
 /* One head, linear interpolation and a short coarse window keep this smaller
  * than the two-head octave pedal. */
 #define FROST_PS_PREFIX envpitch
-#define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(envpitch) static
+/* unused: the template's input stage (with its onset tracker) is not called here; envpitch_write stands in for it. */
+#define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(envpitch) static __attribute__((unused))
 #define FROST_PS_SMALL FROST_COLD
 #define FROST_PS_LINEAR 1
 #define FROST_PS_COARSE_W 32u
@@ -53,7 +54,7 @@ static inline __attribute__((always_inline)) float envpitch_map(float envelope,c
 
 /* Store the pitch input and its low-passed /8 analysis copy. The onset energy
  * tracker is intentionally omitted; it is not needed for this envelope pedal. */
-FROST_PS_FN void envpitch_write(FrostEnvPitch *s,FrostPsHistory *h,float x)
+FROST_HOT FROST_NOINLINE FROST_OVL(envpitch) static void envpitch_write(FrostEnvPitch *s,FrostPsHistory *h,float x)
 {
     const float b0=0.31261277f,b1=0.62522554f,a1=-0.03440978f,a2=0.28486087f;
     float v=b0*x+s->aa[0];
