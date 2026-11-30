@@ -1,4 +1,4 @@
-"""effects/bass (BASS, Terror Studio): a bass line one octave below the guitar
+"""effects/bass (BASS): a bass line one octave below the guitar
 (an analog-style octave divider), through the real registry/sample path.
 Host evidence only; the pedal DSP cost in engine/load_budget.h is an estimate
 until measured on the pedal."""

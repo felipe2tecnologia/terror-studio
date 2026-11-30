@@ -84,7 +84,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 #define FROST_LIB_SD1(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_MT2(X) FROST_KNOB(X,"DIST",60),FROST_BAND15(X,"LOW"),FROST_BAND15(X,"MIDDLE"),     X("MID FREQ","HZ",200,5000,20,1000,1,0u,0),FROST_BAND15(X,"HIGH"),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_HM2(X) FROST_KNOB(X,"DIST",60),FROST_KNOB(X,"LOW",50),FROST_KNOB(X,"HIGH",50),FROST_KNOB(X,"LEVEL",50)
-/* effects/bass (Terror Studio): SUB is the octave below, DRY the guitar itself; LEVEL 50 = unity. */
+/* effects/bass: SUB is the octave below, DRY the guitar itself; LEVEL 50 = unity. */
 #define FROST_LIB_BASS(X) FROST_KNOB(X,"SUB",100),FROST_KNOB(X,"DRY",0),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_FZ2(X) FROST_KNOB(X,"GAIN",60),FROST_KNOB(X,"BASS",50),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"LEVEL",50),     FROST_SWITCH(X,"MODE",2,1,frost_labels_fz2)
 #define FROST_LIB_SWELL(X) X("ATTACK","MS",50,3000,10,600,1,0u,0),FROST_KNOB(X,"SENS",50),FROST_KNOB(X,"LEVEL",50)

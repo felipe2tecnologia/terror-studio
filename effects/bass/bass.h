@@ -1,6 +1,6 @@
 #ifndef FROST_BASS_H
 #define FROST_BASS_H
-/* BASS (Terror Studio): a bass line from the guitar, one octave down, the way
+/* BASS: a bass line from the guitar, one octave down, the way
  * the classic analog octave dividers do it. A steep low-pass leaves the
  * fundamental dominant even when the string's second harmonic is strong, a
  * Schmitt trigger counts its cycles and a flip-flop inverts every other one,

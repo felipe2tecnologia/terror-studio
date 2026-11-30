@@ -11,7 +11,7 @@ export const COST = [
   54500, 81700, 81700, 81700, 32900, 13100, 9700, 18700, 36100, 8800, 16200, 29700,
   40100, 81000,
   31500, 45900, 43800, 50600,   // 62..65 YELLOW MEGA SAW BLAST (Frost #18)
-  18000,                        // 66 BASS (Terror Studio), until measured on the pedal
+  25300,                        // 66 BASS (measured on the pedal by aLeX, Frost #21)
 ];
 export const RV6_MODE = [61400, 63500, 81600, 97000, 106200];
 export const NAM = 33, RV6 = 19, EMPTY = 255;
