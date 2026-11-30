@@ -563,13 +563,11 @@
 /* The guide's step, on the loop label over the tracks: green when A is next, red while recording. */
 .lpmaster [data-role="length"][data-kind="go"] { color: var(--ok); }
 .lpmaster [data-role="length"][data-kind="rec"] { color: var(--bad); }
-.lpgridpages { display: flex; gap: 6px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
+.lpgridpages { margin-top: 6px; }
 .lpgridpages[hidden] { display: none; }
-.lpgridpagebtns { display: flex; gap: 4px; }
 .lptwo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .lptwo label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; }
 .lptwo input[type="range"] { accent-color: var(--blue); height: auto; }
-.lpgridpages .btn[aria-pressed="true"] { border-color: var(--blue); color: var(--txt); }
 
 /* ---- Community page */
 .cm { display: grid; gap: 12px; }
