@@ -237,10 +237,11 @@ async function sendAcked(link, raw, timeout) {
   return null;
 }
 
-async function sendReliably(link, raw, timeout, what) {
+// onRetry(attempt): before each new attempt (1..), so a long wait shows on the page instead of looking frozen.
+async function sendReliably(link, raw, timeout, what, onRetry) {
   let st = null;
   for (let attempt = 0; attempt <= Timing.retries; attempt++) {
-    if (attempt) await sleep(Timing.retryDelay);
+    if (attempt) { await sleep(Timing.retryDelay); onRetry?.(attempt); }
     st = await sendAcked(link, raw, timeout);
     if (st === 0) return attempt;
   }
@@ -266,7 +267,9 @@ export async function flash(ports, sections, say, progress) {
       const total = body.length - 2;
       say(`${NAMES[t]} (0x${hex2(t)}): erasing, then ${data.length} bytes in ${total} packets`);
       try {
-        await sendReliably(link, body[0][1], Timing.begin, `the erase of the ${NAMES[t]} section`);
+        // The erase may wait up to Timing.begin per attempt: say each new one (a player thought it had frozen, 30/11).
+        await sendReliably(link, body[0][1], Timing.begin, `the erase of the ${NAMES[t]} section`,
+          attempt => say(`  no answer to the erase yet: attempt ${attempt + 1} of ${Timing.retries + 1} (each waits up to ${Math.round(Timing.begin / 1000)} s)`));
       } catch (e) {
         // Frost: a refusal (non-zero status) and silence have different likely causes.
         if (!started && e instanceof Problem)
