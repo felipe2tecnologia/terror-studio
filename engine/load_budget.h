@@ -82,10 +82,12 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * BASS YELLOW UK-800 IR). Costed at silent max +2%, rounded up, like the
       * drives; the 18,000 estimate was low. */
      25300,
-     /* 67 ENVPITCH: reserve 35k at the full +/-12 semitone range (20k base
-      * + 35k = 19.8% of the 278,494-cycle block). This is an admission
-      * estimate, not a measured result; qualify both endpoints on the GP-5. */
-     35000
+     /* 67 ENVPITCH: an admission estimate, not measured yet. Raising, its
+      * one head runs the octave pedal's upper head (a coarse candidate every
+      * 2nd sample); POG's two heads measure 145,500 and DROP's one lowering
+      * head 57,400, so 95k (20k base + 95k = 41% of the 278,494-cycle block)
+      * until both endpoints are measured on the GP-5. */
+     95000
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24). */

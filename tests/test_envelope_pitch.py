@@ -16,6 +16,20 @@ FS=44100.0
 def tone(freq,n,amp=.45):
     return [amp*math.sin(2*math.pi*freq*i/FS) for i in range(n)]
 
+def harmonic(f0,n,amp=0.25,h=6):
+    return [amp*sum(math.sin(2*math.pi*f0*k*i/FS+0.3*k)/k for k in range(1,h+1)) for i in range(n)]
+
+def pitch_cents(y,want):
+    """Strongest DFT peak within +/-100 cents of want (1-cent steps), Hann window: the octave pedal's test measure
+    (tests/test_pitch_shift.py)."""
+    n=len(y);w=[(.5-.5*math.cos(2*math.pi*i/n))*y[i] for i in range(n)];best=(-1,0)
+    for c in range(-100,101):
+        x=2*math.pi*want*2**(c/1200.)/FS;cr,ci=math.cos(x),math.sin(x);pr,pi_,re,im=1.,0.,0.,0.
+        for a in w:re+=a*pr;im-=a*pi_;pr,pi_=pr*cr-pi_*ci,pr*ci+pi_*cr
+        p=re*re+im*im
+        if p>best[0]:best=(p,float(c))
+    return best[1]
+
 def zero_cross_frequency(y):
     crossings=[]
     for i in range(1,len(y)):
@@ -83,6 +97,33 @@ class EnvelopePitchTests(unittest.TestCase):
             got=zero_cross_frequency(y[18000:])
             want=f0*2.0**(semitones/12.0)
             self.assertLess(abs(1200.0*math.log2(got/want)),5.0,(semitones,got,want))
+
+    def test_an_octave_both_ways_on_low_and_high_notes(self):
+        # Beyond about 5 semitones one slow head reached its limit and stayed there (the guitar came out unshifted):
+        # each direction now has the octave pedal's settings for its head.
+        for f0 in (82.41,196.0):
+            for semitones in (-12.0,12.0):
+                y=self.process(harmonic(f0,44100),self.params(semitones,semitones,threshold=10))
+                self.assertLess(abs(pitch_cents(y[22050:22050+8192],f0*2.0**(semitones/12.0))),1.5,(f0,semitones))
+
+    def test_a_note_that_swells_in_from_silence_is_still_an_octave_down(self):
+        # No pick attack to restart the head: one that ran to its far limit over the silence starts again by itself.
+        n=3*44100;x=[0.0]*n
+        for i in range(44100,n):x[i]=0.05*min(1.0,(i-44100)/8820.0)*math.sin(2*math.pi*196.0*(i-44100)/FS)
+        y=self.process(x,self.params(-12.0,-12.0,threshold=10))
+        got=zero_cross_frequency(y[2*44100:])
+        self.assertLess(abs(1200.0*math.log2(got/98.0)),5.0,got)
+
+    def test_the_envelope_takes_the_pitch_up_and_back_down(self):
+        # MIN -12, MAX +12, THRESH 100: played softly an octave down, hard an octave up, softly again an octave down.
+        def level(i):
+            t=i/FS
+            return 0.03 if t<0.5 else 0.03+0.42*(t-0.5)/0.5 if t<1.0 else 0.45 if t<1.5 else 0.45-0.42*(t-1.5)/0.5 if t<2.0 else 0.03
+        x=[level(i)*math.sin(2*math.pi*196.0*i/FS) for i in range(3*44100)]
+        y=self.process(x,self.params(-12.0,12.0,threshold=100))
+        for a,b,want in ((0.1,0.5,98.0),(1.1,1.5,392.0),(2.5,3.0,98.0)):
+            got=zero_cross_frequency(y[int(a*FS):int(b*FS)])
+            self.assertLess(abs(1200.0*math.log2(got/want)),5.0,(a,b,got,want))
 
     def test_optional_noise_path_is_off_by_default_and_changes_pitch_when_enabled(self):
         x=tone(220.0,12000)

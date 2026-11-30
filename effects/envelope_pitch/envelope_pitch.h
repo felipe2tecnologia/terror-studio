@@ -8,7 +8,7 @@
  * exclusive modulation workspace; only compact per-slot state stays here. */
 typedef struct {
     FrostModulation *ring;
-    float aa[2], lp[2];
+    FrostPsInput in;    /* the octave pedal's input stage: filters and pick-attack detector */
     FrostPsSplicer head;
     float envelope, wet;
     uint32_t noise;

@@ -6,8 +6,7 @@
 /* One head, linear interpolation and a short coarse window keep this smaller
  * than the two-head octave pedal. */
 #define FROST_PS_PREFIX envpitch
-/* unused: the template's input stage (with its onset tracker) is not called here; envpitch_write stands in for it. */
-#define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(envpitch) static __attribute__((unused))
+#define FROST_PS_FN FROST_HOT FROST_NOINLINE FROST_OVL(envpitch) static
 #define FROST_PS_SMALL FROST_COLD
 #define FROST_PS_LINEAR 1
 #define FROST_PS_COARSE_W 32u
@@ -21,12 +20,17 @@
 typedef char frost_envpitch_history_fits[(sizeof(FrostPsHistory)==sizeof(FrostModulation))?1:-1];
 typedef char frost_envpitch_state_fits[(sizeof(FrostEnvPitch)<=120u)?1:-1];
 
-#define ENVPITCH_DMIN 64.0f
-#define ENVPITCH_DMAX 1600.0f
-#define ENVPITCH_JMIN 32u
-#define ENVPITCH_JMAX 1400u
-#define ENVPITCH_FADE 256u
-#define ENVPITCH_START (ENVPITCH_DMIN+(float)ENVPITCH_FADE+536.0f)
+/* The head's settings follow the direction, as the octave pedal's two heads
+ * (effects/octave): lowering starts at the newest audio and scans every 4th
+ * sample; raising starts 12 ms back and scans every 2nd sample, since each of
+ * its grains lasts only one jump. One set for both (every 8th sample) could
+ * not keep up beyond about 5 semitones: the head reached its limit and stayed
+ * there, and the guitar came out unshifted. */
+#define ENVPITCH_DOWN_MIN 48.0f
+#define ENVPITCH_UP_MIN 32.0f
+#define ENVPITCH_UP_FADE 256u
+#define ENVPITCH_UP_START (ENVPITCH_UP_MIN+(float)ENVPITCH_UP_FADE+536.0f)
+#define ENVPITCH_HOLD 1100u
 #define ENVPITCH_WET_STEP 0.02f
 
 /* 2^(semitones/12), tenth-order Taylor over [-12,+12]. The degree-10
@@ -52,39 +56,20 @@ static inline __attribute__((always_inline)) float envpitch_map(float envelope,c
     return frost_clampf(lo+amount*(hi-lo),-12.0f,12.0f);
 }
 
-/* Store the pitch input and its low-passed /8 analysis copy. The onset energy
- * tracker is intentionally omitted; it is not needed for this envelope pedal. */
-FROST_HOT FROST_NOINLINE FROST_OVL(envpitch) static void envpitch_write(FrostEnvPitch *s,FrostPsHistory *h,float x)
+static inline __attribute__((always_inline)) void envpitch_config(FrostPsConfig *c,float ratio,unsigned down)
 {
-    const float b0=0.31261277f,b1=0.62522554f,a1=-0.03440978f,a2=0.28486087f;
-    float v=b0*x+s->aa[0];
-    s->aa[0]=b1*x-a1*v+s->aa[1];
-    s->aa[1]=b0*x-a2*v;
-    h->pcm[h->pos]=frost_ps_q(v);
-    s->lp[0]+=0.204f*(v-s->lp[0]);
-    s->lp[1]+=0.204f*(s->lp[0]-s->lp[1]);
-    h->acc+=s->lp[1];
-    if((h->pos&(FROST_PS_DEC-1u))==FROST_PS_DEC-1u){
-        h->dec[h->pos/FROST_PS_DEC]=frost_ps_q(h->acc*(1.0f/(float)FROST_PS_DEC));
-        h->acc=0.0f;
-    }
-    h->pos=(h->pos+1u)&FROST_PS_MASK;
-}
-
-static inline __attribute__((always_inline)) void envpitch_config(FrostPsConfig *c,float ratio)
-{
-    c->ratio=ratio;c->dmin=ENVPITCH_DMIN;c->dmax=ENVPITCH_DMAX;
-    c->jmin=ENVPITCH_JMIN;c->jmax=ENVPITCH_JMAX;c->good=0.97f;
-    c->every=8u;c->phase=0u;c->refresh=0u;c->fade_min=64u;c->fade_max=ENVPITCH_FADE;
+    c->ratio=ratio;c->jmin=64u;c->good=0.97f;c->refresh=0u;
+    if(down){c->dmin=ENVPITCH_DOWN_MIN;c->dmax=1600.0f;c->jmax=1400u;c->every=4u;c->phase=1u;c->fade_min=128u;c->fade_max=1024u;}
+    else{c->dmin=ENVPITCH_UP_MIN;c->dmax=1650.0f;c->jmax=1336u;c->every=2u;c->phase=0u;c->fade_min=64u;c->fade_max=ENVPITCH_UP_FADE;}
 }
 
 void frost_envpitch_reset(FrostEnvPitch *s)
 {
     if(s->ring)frost_ps_zero(s->ring,sizeof(FrostPsHistory));
-    s->aa[0]=s->aa[1]=s->lp[0]=s->lp[1]=0.0f;
+    frost_ps_zero(&s->in,sizeof s->in);
     s->envelope=s->wet=0.0f;
     s->noise=0x6d2b79f5u;s->direction=0u;
-    frost_ps_splicer_reset(&s->head,ENVPITCH_START);
+    frost_ps_splicer_reset(&s->head,ENVPITCH_UP_START);
 }
 
 FROST_HOT FROST_NOINLINE FROST_OVL(envpitch)
@@ -93,7 +78,7 @@ float frost_envpitch_sample(FrostEnvPitch *s,float x,const float *p)
     FrostPsHistory *h=(FrostPsHistory *)(void *)s->ring;
     FrostPsConfig c;
     float magnitude=frost_absf(x),coefficient,pitch,ratio,shifted;
-    unsigned direction,active;
+    unsigned direction,active,onset,down;
     coefficient=frost_time_ms(magnitude>s->envelope?p[3]:p[4]);
     s->envelope+=coefficient*(magnitude-s->envelope);
     pitch=envpitch_map(s->envelope,p);
@@ -109,22 +94,33 @@ float frost_envpitch_sample(FrostEnvPitch *s,float x,const float *p)
         pitch+=random*amount;
     }
     pitch=frost_clampf(pitch,-12.0f,12.0f);
-    if(direction && s->direction && direction!=s->direction)
-        frost_ps_jump(&s->head,ENVPITCH_START,64u);
+    /* The history and the pick-attack detector (the octave pedal's input stage). */
+    onset=envpitch_ps_input(&s->in,h,x,1u,ENVPITCH_HOLD);
+    /* A new direction starts the head at that direction's own distance. */
+    if(direction && direction!=s->direction)
+        frost_ps_jump(&s->head,direction==2u?ENVPITCH_DOWN_MIN:ENVPITCH_UP_START,64u);
     if(direction)s->direction=direction;
     active=direction!=0u;
     if(!active)pitch=0.0f;
 
-    envpitch_write(s,h,x);
     s->wet+=ENVPITCH_WET_STEP*((float)active-s->wet);
     if(!active && s->wet<0.001f){
         s->wet=0.0f;s->direction=0u;
-        frost_ps_splicer_reset(&s->head,ENVPITCH_START);
+        frost_ps_splicer_reset(&s->head,ENVPITCH_UP_START);
         return x;
     }
+    down=s->direction==2u;
     ratio=active?envpitch_ratio(pitch):1.0f;
-    envpitch_config(&c,ratio);
-    shifted=envpitch_ps_splice(&s->head,h,&c,1u);
+    envpitch_config(&c,ratio,down);
+    /* Lowering: a new note (pick attack) starts again from the newest audio, as
+     * the octave pedal's lower head; so does a head stuck at its far limit (a
+     * note that swelled in from silence has no attack). Raising: a new note
+     * rescans from the minimum jump. */
+    if(down){
+        if(!s->head.fade && ((onset && s->head.d>ENVPITCH_DOWN_MIN+32.0f) || s->head.d>=c.dmax))
+            frost_ps_jump(&s->head,ENVPITCH_DOWN_MIN,48u);
+    }else if(onset)s->head.best=0u;
+    shifted=envpitch_ps_splice(&s->head,h,&c,down?!h->hold:1u);
     /* MIX (p[7]): 100 plays the shifted note only, as before; lower values keep the guitar under it. */
     return x+s->wet*frost_clampf(p[7]*0.01f,0.0f,1.0f)*(shifted-x);
 }

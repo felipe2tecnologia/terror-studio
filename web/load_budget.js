@@ -12,7 +12,7 @@ export const COST = [
   40100, 81000,
   31500, 45900, 43800, 50600,   // 62..65 YELLOW MEGA SAW BLAST (Frost #18)
   25300,                        // 66 BASS (measured on the pedal by aLeX, Frost #21)
-  35000,                        // 67 EPITCH (ENVPITCH): an estimate until measured on the pedal
+  95000,                        // 67 EPITCH (ENVPITCH): an estimate (POG's upper head) until measured on the pedal
 ];
 export const RV6_MODE = [61400, 63500, 81600, 97000, 106200];
 export const NAM = 33, RV6 = 19, EMPTY = 255;

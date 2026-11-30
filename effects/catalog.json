@@ -445,7 +445,7 @@
       "name": "ENVPITCH",
       "status": "implemented",
       "physical": "not qualified",
-      "note": "Single-head bidirectional correlation-spliced pitch shifter, +/-12 semitones, envelope-mapped with optional white-noise pitch dither. Slot-load admission reserve: 35,000 cycles; GP-5 hardware measurement pending."
+      "note": "Single-head bidirectional correlation-spliced pitch shifter, +/-12 semitones, envelope-mapped with optional white-noise pitch dither; the head takes the octave pedal's settings for each direction and its pick-attack restart. Slot-load admission reserve: 95,000 cycles (estimate); GP-5 hardware measurement pending."
     }
   ]
 }
