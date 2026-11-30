@@ -442,7 +442,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_HM2,"SAW",0,FROST_LIB_HM2,0,frost_x_hm2,sizeof(FrostDrive2),0),
     FROST_LIB_ENTRY(FROST_FZ2,"BLAST",0,FROST_LIB_FZ2,0,frost_x_fz2,sizeof(FrostDrive2),0),
     FROST_LIB_ENTRY(FROST_BASS,"BASS",0,FROST_LIB_BASS,0,frost_x_bass,sizeof(FrostBass),0),
-    FROST_LIB_ENTRY(FROST_ENVPITCH,"ENVPITCH",0,FROST_LIB_ENVPITCH,0,frost_x_envpitch,sizeof(FrostEnvPitch),sizeof(FrostModulation))
+    FROST_LIB_ENTRY(FROST_ENVPITCH,"EPITCH",0,FROST_LIB_ENVPITCH,0,frost_x_envpitch,sizeof(FrostEnvPitch),sizeof(FrostModulation))
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }

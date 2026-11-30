@@ -156,7 +156,7 @@ website. With single-coil pickups, see [Single coils and humbuckers](User%20Guid
 | OCTAVE | Polyphonic Octaver | DRY, SUB OCT, OCT UP | Electro-Harmonix POG |
 | DROP | Drop Tune | DROP, MIX | — |
 | BASS | Bass Simulator: a bass line from the guitar, one octave down, as analog octave dividers do it; SUB is the octave below, DRY the guitar, TONE rounds it. Single notes only | SUB, DRY, TONE, LEVEL | Boss OC-2 style octave divider |
-| ENVPITCH | Envelope Pitch Shifter: guitar level sweeps continuously between signed pitch endpoints (up to +/-12 semitones) | MIN, MAX, INVERT, ATTACK, RELEASE, THRESH, NOISE | — |
+| EPITCH | Envelope Pitch Shifter (by Caliel666): guitar level sweeps continuously between signed pitch endpoints (up to +/-12 semitones); MIX below 100 keeps the guitar under it | MIN, MAX, INVERT, ATTACK, RELEASE, THRESH, NOISE, MIX | — |
 
 ## Common controls
 

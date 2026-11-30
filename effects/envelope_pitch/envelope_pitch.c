@@ -124,6 +124,7 @@ float frost_envpitch_sample(FrostEnvPitch *s,float x,const float *p)
     ratio=active?envpitch_ratio(pitch):1.0f;
     envpitch_config(&c,ratio);
     shifted=envpitch_ps_splice(&s->head,h,&c,1u);
-    return x+s->wet*(shifted-x);
+    /* MIX (p[7]): 100 plays the shifted note only, as before; lower values keep the guitar under it. */
+    return x+s->wet*frost_clampf(p[7]*0.01f,0.0f,1.0f)*(shifted-x);
 }
 #include "../../engine/overlay_far_off.h"

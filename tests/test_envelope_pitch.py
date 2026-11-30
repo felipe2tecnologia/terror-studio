@@ -35,8 +35,8 @@ class EnvelopePitchTests(unittest.TestCase):
         cls.c.ep_envelope.restype=ct.c_float
         cls.c.ep_process.argtypes=[ct.POINTER(ct.c_float),ct.POINTER(ct.c_float),ct.c_uint,ct.POINTER(ct.c_float)]
 
-    def params(self,lo=-1.0,hi=1.0,invert=0,attack=8,release=180,threshold=15,noise=0):
-        return (ct.c_float*7)(lo,hi,invert,attack,release,threshold,noise)
+    def params(self,lo=-1.0,hi=1.0,invert=0,attack=8,release=180,threshold=15,noise=0,mix=100):
+        return (ct.c_float*8)(lo,hi,invert,attack,release,threshold,noise,mix)
 
     def process(self,x,p,reset=True):
         if reset:self.c.ep_init()
@@ -91,5 +91,22 @@ class EnvelopePitchTests(unittest.TestCase):
         p=self.params(0.5,0.5,threshold=0,noise=1)
         noisy=self.process(x,p)
         self.assertGreater(max(abs(a-b) for a,b in zip(normal,noisy)),1.0e-5)
+
+    def test_mix_keeps_the_guitar_under_the_shifted_note(self):
+        x=tone(220.0,22050)
+        dry=self.process(x,self.params(12.0,12.0,threshold=0,mix=0))
+        self.assertLess(max(abs(a-b) for a,b in zip(dry[4410:],x[4410:])),1.0e-6)   # MIX 0: the guitar unchanged
+        full=self.process(x,self.params(12.0,12.0,threshold=0,mix=100))
+        half=self.process(x,self.params(12.0,12.0,threshold=0,mix=50))
+        for i in range(8820,22050,997):   # MIX 50: halfway between the guitar and the shifted note
+            self.assertAlmostEqual(half[i],(x[i]+full[i])/2.0,delta=1.0e-4)
+
+    def test_registry_menu_and_short_name(self):
+        import json
+        d=json.loads((ROOT/'web/effects.json').read_text())
+        e=d['effects']['67']
+        self.assertEqual(e['short'],'EPITCH');self.assertLessEqual(len(e['short']),6)   # the pedal's block boxes hold six letters
+        self.assertEqual([p['name'] for p in e['params']],['MIN','MAX','INVERT','ATTACK','RELEASE','THRESH','NOISE','MIX'])
+        self.assertEqual(d['picker'][8][-1],67)   # on the pedal's own PITCH menu too
 
 if __name__=='__main__':unittest.main()
