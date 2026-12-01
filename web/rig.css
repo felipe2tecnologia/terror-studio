@@ -66,6 +66,25 @@
    lines on 1366px screens and made the bar taller. Shown only while the rig is. */
 #view-live .editor-heading .draghint { flex: none; white-space: nowrap; }
 #view-live:has(> #live-panel[hidden]) .editor-heading .draghint { display: none; }
+#view-live:has(> #live-panel[hidden]) #spectrum-toggle, #view-live:has(> #live-panel.spshow) .editor-heading .draghint { display: none; }
+#spectrum-toggle { height: 30px; min-height: 0; padding-top: 0; padding-bottom: 0; }   /* no taller than the heading line (measured 31 px) */
+#spectrum-toggle[aria-pressed="true"] { border-color: var(--blue); color: var(--txt); }
+/* The spectrum takes the pedals' place in the stage (the same row: the page keeps its height). */
+.rig .spectrum { display: none; }
+.rig.spshow .rigstage > .signal { display: none; }
+.rig.spshow .spectrum { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; min-height: 0; padding: 8px 14px 10px; }
+.spbar { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12px; color: var(--muted); }
+.spinfo, .sppeak { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sppeak { color: var(--txt); font-weight: 700; }
+.spplot { position: relative; min-height: 0; border: 1px solid var(--rig-line); border-radius: 10px; background: #0006; overflow: hidden; }
+.spplot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.spbands span { position: absolute; top: 4px; text-align: center; font: 700 10px var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); opacity: .75; pointer-events: none; }
+.spgrid span { position: absolute; bottom: 3px; transform: translateX(-50%); font-size: 10px; color: var(--muted); opacity: .8; pointer-events: none; }
+.sphover { position: absolute; top: 20px; transform: translateX(6px); padding: 2px 6px; border-radius: 6px; background: #000c; color: var(--txt); font-size: 11px; white-space: nowrap; pointer-events: none; }
+.sphover.left { transform: translateX(calc(-100% - 6px)); }
+.sphover[hidden] { display: none; }
+.spmsg { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 24px; text-align: center; font-size: 13px; color: var(--muted); }
+.spmsg[hidden] { display: none; }
 .savebar { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 .savebar label { display: flex; align-items: center; gap: 6px; margin: 0; }
 .savebar .inputlabel { margin: 0; font-size: 11px; white-space: nowrap; }

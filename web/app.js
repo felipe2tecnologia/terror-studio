@@ -18,6 +18,7 @@ import { Tone3000View } from './tone3000_view.js?v=1.10.0';
 import { clientId as tone3000Key } from './tone3000.js?v=1.10.0';
 import { detectFrost } from './onboarding.js?v=1.10.0';
 import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.10.0';
+import { SpectrumView } from './spectrum.js?v=1.10.0';
 
 export const VERSION = '1.10.0';
 const $ = id => document.getElementById(id);
@@ -105,6 +106,7 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', community: 'COMMUNITY', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let libraryKind = 'amps';
 let community = null;   // the Community page reads its list the first time it is shown
+let hideSpectrum = null;   // leaving the Editor closes the spectrum's audio
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
   if (route.kind) libraryKind = route.kind;
@@ -117,6 +119,7 @@ function show(view, focus = false) {
   }
   $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view];
   if (view === 'community') community?.shown();
+  if (view !== 'live') hideSpectrum?.();
   if (focus) $('content').focus({ preventScroll: true });
 }
 const go = view => { if (location.hash !== '#' + view) location.hash = view; else show(view); };
@@ -164,6 +167,15 @@ const setlists = new SetlistView($('setlist-editor'), {
 });
 // The looper and the footswitch controller work together: B+C on the controller switch the looper's Loop mode.
 let controller = null;
+// ---------- spectrum: in place of the pedals, the knobs still in view ----------
+const spectrum = new SpectrumView($('spectrum'));
+function setSpectrum(on) {
+  $('live-panel').classList.toggle('spshow', on); $('spectrum-toggle').setAttribute('aria-pressed', String(on));
+  if (on) { spectrum.fit(); spectrum.start(); } else spectrum.stop();
+}
+$('spectrum-toggle').onclick = () => setSpectrum(!$('live-panel').classList.contains('spshow'));
+hideSpectrum = () => { if ($('live-panel').classList.contains('spshow')) setSpectrum(false); };
+
 const looper = new LooperView($('looper'), {
   midiOut: () => controller?.gp5() || null,
   toast: (text, kind) => toast(text, kind),
