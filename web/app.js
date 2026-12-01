@@ -171,8 +171,23 @@ let controller = null;
 const spectrum = new SpectrumView($('spectrum'));
 function setSpectrum(on) {
   $('live-panel').classList.toggle('spshow', on); $('spectrum-toggle').setAttribute('aria-pressed', String(on));
+  spectrum.shown(on);
   if (on) { spectrum.fit(); spectrum.start(); } else spectrum.stop();
 }
+// The selected block's knobs, for the EQ curve over the spectrum: a drag turns them as a hand would (they redraw and
+// send to the pedal through the Editor's own queue).
+spectrum.setEq({
+  read: () => {
+    const s = live.selected, t = live.chainState?.types?.[s];
+    if (s == null || t == null) return null;
+    const values = []; $('inspector').querySelectorAll('[data-p]').forEach(inp => { values[Number(inp.dataset.p)] = Number(inp.value); });
+    return { slot: s, type: t, values };
+  },
+  set: (s, p, v) => {
+    const inp = live.selected === s && $('inspector').querySelector(`[data-p="${p}"]`); if (!inp) return;
+    inp.value = v; inp.dispatchEvent(new Event(inp.tagName === 'SELECT' ? 'change' : 'input'));
+  },
+});
 $('spectrum-toggle').onclick = () => setSpectrum(!$('live-panel').classList.contains('spshow'));
 hideSpectrum = () => { if ($('live-panel').classList.contains('spshow')) setSpectrum(false); };
 

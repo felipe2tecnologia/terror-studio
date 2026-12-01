@@ -9,6 +9,11 @@ export const BANDS = [['Lows', 20, 250], ['Mids', 250, 2000], ['Highs', 2000, 60
 export const GRID = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const GP5 = /GP-5|Open FW|OpenGP5/i;
+import { isEq, responseDb, handlesOf, moveHandle, EQ_TYPES } from './eq_curve.js?v=1.10.0';
+/** The EQ curve's own scale: 0 dB in the middle of the plot, +/-18 dB near its edges. */
+export const EQ_RANGE = 18;
+export const eqY = (db, h) => h * (0.5 - 0.42 * Math.max(-EQ_RANGE, Math.min(EQ_RANGE, db)) / EQ_RANGE);
+export const eqDbAt = (y, h) => (0.5 - y / h) * EQ_RANGE / 0.42;
 
 /** Log frequency axis: x for a frequency on a plot w wide, and back. */
 export const xOf = (f, w) => w * Math.log(f / FMIN) / Math.log(FMAX / FMIN);
@@ -71,6 +76,8 @@ export class SpectrumView {
         <canvas data-role="canvas"></canvas>
         <div class="spbands" aria-hidden="true">${BANDS.map(([name, a, b]) => `<span style="left:${(100 * xOf(a, 1)).toFixed(2)}%;width:${(100 * (xOf(b, 1) - xOf(a, 1))).toFixed(2)}%">${name}</span>`).join('')}</div>
         <div class="spgrid" aria-hidden="true">${GRID.map(f => `<span style="left:${(100 * xOf(f, 1)).toFixed(2)}%">${f >= 1000 ? f / 1000 + 'k' : f}</span>`).join('')}</div>
+        <div class="speq" data-role="eq"></div>
+        <span class="speqnote" data-role="eqnote"></span>
         <span class="sphover" data-role="hover" hidden></span>
         <p class="spmsg" data-role="msg"></p>
       </div>`;
@@ -82,7 +89,55 @@ export class SpectrumView {
     plot.onpointermove = e => { const r = this.canvas.getBoundingClientRect(); this.hover = (e.clientX - r.left) / r.width; if (!this.ctx) this.draw(); };
     plot.onpointerleave = () => { this.hover = null; this.q('hover').hidden = true; if (!this.ctx) this.draw(); };
     new ResizeObserver(() => this.fit()).observe(plot);
+    this.eqSource = null; this.eq = null; this.eqKey = ''; this.eqDrag = null; this.eqTimer = 0;
     this.render();
+  }
+  /** The selected block, for its EQ curve: source.read() -> { slot, type, values (raw, as its knobs hold them) } or
+   *  null; source.set(slot, p, raw) turns knob p (which sends it to the pedal as a turn would). */
+  setEq(source) { this.eqSource = source; this.syncEq(); }
+  /** Called when the spectrum is shown or hidden: while shown with the audio off, the curve still follows the block. */
+  shown(on) {
+    clearInterval(this.eqTimer); this.eqTimer = 0;
+    if (on) this.eqTimer = setInterval(() => { if (!this.ctx) { this.syncEq(); this.draw(); } }, 200);
+  }
+  /** The selected block's EQ, read again (a drag in progress keeps its own values); the points are rebuilt when the
+   *  block or its type changes. */
+  syncEq() {
+    const st = this.eqSource?.read?.() || null, ok = st && isEq(st.type);
+    const eq = !ok ? null : this.eqDrag && this.eqDrag.slot === st.slot && this.eqDrag.type === st.type ? { ...st, values: this.eqDrag.values } : st;
+    const key = eq ? `${eq.slot}:${eq.type}` : '';
+    this.eq = eq;
+    if (key !== this.eqKey) { this.eqKey = key; this.buildEq(); }
+    const note = this.q('eqnote'), text = eq ? `${EQ_TYPES[eq.type].name}: drag the points` : 'To drag a curve here, select an EQ block in the chain (EQ-7, EQ, CALIEQ, HPF or LPF).';
+    if (note.dataset.en !== text) { note.dataset.en = text; note.textContent = text; }
+  }
+  buildEq() {
+    const layer = this.q('eq'); layer.replaceChildren();
+    if (!this.eq) return;
+    const xy = !!EQ_TYPES[this.eq.type].pass;
+    handlesOf(this.eq.type, this.eq.values).forEach((h, i) => {
+      const b = el('button', 'speqpt' + (xy ? ' xy' : '')); b.type = 'button'; b.dataset.i = i;
+      b.onpointerdown = e => { if (e.button) return; e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('dragging');
+        this.eqDrag = { slot: this.eq.slot, type: this.eq.type, values: this.eq.values.map(Number), i }; };
+      b.onpointermove = e => { if (this.eqDrag?.i === i) { const r = this.q('plot').getBoundingClientRect(); this.dragTo(fOf(e.clientX - r.left, r.width), eqDbAt(e.clientY - r.top, r.height)); } };
+      const end = () => { if (this.eqDrag?.i !== i) return; b.classList.remove('dragging'); this.eqDrag = null; this.syncEq(); this.draw(); };
+      b.onpointerup = end; b.onpointercancel = end;
+      b.ondblclick = () => { if (!this.eq || xy) return; this.eqDrag = { slot: this.eq.slot, type: this.eq.type, values: this.eq.values.map(Number), i }; this.dragTo(handlesOf(this.eq.type, this.eq.values)[i].f, 0); this.eqDrag = null; };
+      b.onkeydown = e => {
+        if (!this.eq) return; const h = handlesOf(this.eq.type, this.eq.values)[i], k = e.key, up = k === 'ArrowUp' ? 1 : k === 'ArrowDown' ? -1 : 0, side = xy ? (k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0) : 0;
+        if (!up && !side) return; e.preventDefault();
+        this.eqDrag = { slot: this.eq.slot, type: this.eq.type, values: this.eq.values.map(Number), i };
+        this.dragTo(h.f * Math.pow(2, side / 12), h.db + up * (xy ? 1 : 0.5)); this.eqDrag = null;
+      };
+      layer.append(b);
+    });
+  }
+  /** The dragged point to (f Hz, dB): the knobs that change are turned (and sent to the pedal) at once. */
+  dragTo(f, db) {
+    const d = this.eqDrag; if (!d) return;
+    const next = moveHandle(d.type, d.values, d.i, f, db);
+    next.forEach((v, p) => { if (v !== d.values[p]) this.eqSource?.set?.(d.slot, p, v); });
+    d.values = next; this.syncEq(); this.draw();
   }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
   fit() {
@@ -136,7 +191,7 @@ export class SpectrumView {
     const now = performance.now();
     this.avg = follow(this.avg, this.pts, (now - this.frameAt) / 1000); this.frameAt = now;   // steadier: what Freeze keeps
     if (now - this.infoAt > 250) { this.infoAt = now; this.peak = peakOf(this.bins, this.ctx.sampleRate); this.renderPeak(); }
-    this.draw();
+    this.syncEq(); this.draw();
   }
   renderPeak() {
     const p = this.q('peak'), text = !this.ctx ? '' : this.peak ? `Peak: ${hz(this.peak.f)} · ${noteOf(this.peak.f)}` : 'Play something: the curve follows the guitar.';
@@ -169,11 +224,27 @@ export class SpectrumView {
       path(this.pts); g.strokeStyle = accent; g.lineWidth = 2 * dpr; g.stroke();
       path(this.held); g.strokeStyle = ice; g.lineWidth = dpr; g.globalAlpha = 0.7; g.stroke(); g.globalAlpha = 1;
     }
+    // The selected EQ: its curve on its own scale (0 dB in the middle), and its points.
+    if (this.eq) {
+      const warn = css.getPropertyValue('--warn').trim() || '#ffd166', zero = Math.round(eqY(0, h)) + 0.5;
+      g.setLineDash([2 * dpr, 4 * dpr]); g.strokeStyle = warn; g.globalAlpha = 0.5; g.lineWidth = dpr; g.beginPath(); g.moveTo(0, zero); g.lineTo(w, zero); g.stroke(); g.setLineDash([]);
+      g.globalAlpha = 1; g.strokeStyle = warn; g.lineWidth = 2.5 * dpr; g.beginPath();
+      for (let i = 0; i <= POINTS; i++) { const f = FMIN * Math.pow(FMAX / FMIN, i / POINTS), x = xOf(f, w), y = eqY(responseDb(this.eq.type, this.eq.values, f), h); if (i) g.lineTo(x, y); else g.moveTo(x, y); }
+      g.stroke();
+      const pts = this.q('eq').children;
+      handlesOf(this.eq.type, this.eq.values).forEach((p, i) => {
+        const b = pts[i]; if (!b) return;
+        b.style.left = `${(100 * xOf(p.f, 1)).toFixed(3)}%`; b.style.top = `${(100 * eqY(p.db, 1)).toFixed(3)}%`;
+        const t = EQ_TYPES[this.eq.type].pass ? `${hz(p.f)}, Q ${(this.eq.values[1] / 100).toFixed(2)}` : `${p.label}: ${p.db > 0 ? '+' : ''}${p.db.toFixed(1)} dB`;
+        if (b.getAttribute('aria-label') !== t) { b.setAttribute('aria-label', t); b.title = t; }
+      });
+    }
     const tip = this.q('hover');
     if (this.hover != null && this.hover >= 0 && this.hover <= 1) {
       const x = this.hover * w, f = fOf(x, w), i = Math.max(0, Math.min(POINTS - 1, Math.floor(POINTS * Math.log(f / FMIN) / Math.log(FMAX / FMIN))));
       g.strokeStyle = txt; g.globalAlpha = 0.5; g.lineWidth = dpr; g.beginPath(); g.moveTo(Math.round(x) + 0.5, 0); g.lineTo(Math.round(x) + 0.5, h); g.stroke(); g.globalAlpha = 1;
-      tip.textContent = `${hz(f)} · ${noteOf(f)}${this.ctx ? ` · ${Math.round(this.pts[i])} dB` : ''}`;
+      const eqAt = this.eq ? responseDb(this.eq.type, this.eq.values, f) : null;
+      tip.textContent = `${hz(f)} · ${noteOf(f)}${this.ctx ? ` · ${Math.round(this.pts[i])} dB` : ''}${eqAt != null ? ` · EQ ${eqAt > 0 ? '+' : ''}${eqAt.toFixed(1)} dB` : ''}`;
       tip.style.left = `${(100 * this.hover).toFixed(2)}%`; tip.classList.toggle('left', this.hover > 0.75); tip.hidden = false;
     } else tip.hidden = true;
   }
