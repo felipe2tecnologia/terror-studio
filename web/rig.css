@@ -69,10 +69,16 @@
 #view-live:has(> #live-panel[hidden]) #spectrum-toggle, #view-live:has(> #live-panel.spshow) .editor-heading .draghint { display: none; }
 #spectrum-toggle { height: 30px; min-height: 0; padding-top: 0; padding-bottom: 0; }   /* no taller than the heading line (measured 31 px) */
 #spectrum-toggle[aria-pressed="true"] { border-color: var(--blue); color: var(--txt); }
-/* The spectrum takes the pedals' place in the stage (the same row: the page keeps its height). */
+/* With the spectrum on, the stage shows the save bar, the spectrum and, under it, the chain (smaller pedals with their
+   tags and names: 32 px above and 32 px below them, so never under 132 px); the stage takes more of the page and the
+   knobs a little less (measured: the knobs still fit). The page keeps its height. */
 .rig .spectrum { display: none; }
-.rig.spshow .rigstage > .signal { display: none; }
-.rig.spshow .spectrum { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; min-height: 0; padding: 8px 14px 10px; }
+.rig.spshow { grid-template-rows: minmax(0, 1.6fr) minmax(0, 1fr); }
+.rig.spshow .rigstage { grid-template-rows: auto minmax(0, 1fr) minmax(132px, 0.7fr); }
+.rig.spshow .rigstage > .spectrum { grid-row: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; min-height: 0; padding: 4px 14px 0; }
+.rig.spshow .rigstage > .signal { grid-row: 3; padding-top: 38px; }   /* the cabinet, taller than a pedal: its tag needs 4 px more (measured) */
+.rig.spshow .spbar .btn { height: 26px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+.rig.spshow #chain-mode { display: none; }   /* the chain type is not changed while tuning a sound: its two lines go to the spectrum (back when it closes) */
 .spbar { display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 12px; color: var(--muted); }
 .spinfo, .sppeak { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sppeak { color: var(--txt); font-weight: 700; }
