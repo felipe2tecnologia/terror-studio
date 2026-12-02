@@ -11,6 +11,7 @@ from host import build
 import fcm_bank as B
 import fcm_files as F
 from test_fcm import model
+import slot_layout as L
 @unittest.skipUnless(shutil.which('node'),'Node.js not installed')
 class WebPedalTests(unittest.TestCase):
     @classmethod
@@ -37,7 +38,7 @@ class WebPedalTests(unittest.TestCase):
     def test_js_add_list_remove_through_the_controller_code(self):
         pa,ra=self.rec('JCM800',2.0);pb,rb=self.rec('PLEXI',1.2)
         d=self.run_js(f'add:1:{pa}',f'add:2:{pb}',f'add:1:{pb}',drop_every=7)    # every 7th reply lost: retried
-        self.assertEqual(d['who'],{'platform':[0,2,1],'firmware':'frost','storage':2})
+        self.assertEqual(d['who'],{'platform':[0,2,1],'firmware':'frost','storage':L.STORAGE})   # 2 six-slot, 3 nine-slot
         self.assertEqual({k:v['label'] for k,v in d['models'].items()},{'1':'PLEXI','2':'PLEXI'})
         self.assertEqual(d['used'],2);self.assertEqual(bytes.fromhex(d['download1']),rb)
         # the Python tool reads the same flash identically

@@ -11,6 +11,8 @@ from host import build
 import fcm_bank as B
 import fcm_files as F
 from test_fcm import model
+import slot_layout as L
+PST='pst-' if L.N==6 else 'psn-'   # preset files: six-slot pst-N, nine-slot psn-N (web/store.js storageLayout)
 @unittest.skipUnless(shutil.which('node'),'Node.js not installed')
 class WebStoreTests(unittest.TestCase):
     @classmethod
@@ -88,12 +90,12 @@ class WebStoreTests(unittest.TestCase):
         self.assertLessEqual(reads,2*one+10,(reads,one,listing))   # was ~5x one read
         self.js(['swap',16,17]);self.assertEqual(c.ge_store_preset(16),0);self.assertEqual(c.ge_store_preset(17),1)   # into an empty slot
         self.assertEqual(c.ge_preset_label(17)[3:],names[16][3:])
-        self.js(['swap',4,15]);self.assertEqual(c.ge_store_preset(4),0);self.assertEqual(c.ge_preset_label(15)[3:],names[3][3:])   # across pst-0/pst-1
-        self.assertEqual(self.files(),['glb-0','pst-0','pst-1'])
+        self.js(['swap',4,15]);self.assertEqual(c.ge_store_preset(4),0);self.assertEqual(c.ge_preset_label(15)[3:],names[3][3:])   # across the first two preset files
+        self.assertEqual(self.files(),['glb-0',PST+'0',PST+'1'])
     def test_backup_and_restore_everything(self):
         c=self.lib;self.js(['ampPut',7,self.rec('BAK',1.7)]);c.ge_flash_save(5);self.settle()
         bak=str(ROOT/'build/store_test.frostbackup');self.js(['backup',bak])
         self.js(['ampRemove',7],['delete',5]);self.assertEqual(c.ge_store_preset(5),0);self.assertEqual(c.ge_fcm_label(7),b'07 DEFAULT')
         self.js(['restore',bak]);self.assertEqual(c.ge_store_preset(5),1);self.assertEqual(c.ge_fcm_label(7),b'07 BAK')
-        self.assertEqual(self.files(),['amp-0','glb-0','pst-0'])
+        self.assertEqual(self.files(),['amp-0','glb-0',PST+'0'])
 if __name__=='__main__':unittest.main()

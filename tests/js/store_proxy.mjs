@@ -7,7 +7,8 @@ import { Store, parsePresetFile, presetAssets } from '../../web/store.js';
 import { SetlistStore } from '../../web/setlist.js';
 const rl = readline.createInterface({ input: process.stdin }), lines = rl[Symbol.asyncIterator]();
 const ask = async q => { process.stdout.write(JSON.stringify({ q: Buffer.from(q).toString('hex') }) + '\n'); const { value } = await lines.next(); const r = JSON.parse(value).r; return r == null ? null : new Uint8Array(Buffer.from(r, 'hex')); };
-const s = new Store(new PedalFiles(ask)), out = [];
+// The storage layout comes from the pedal, as in web/app.js (six-slot 2, nine-slot 3).
+const files = new PedalFiles(ask), s = new Store(files, (await files.who()).storage), out = [];
 for (const [op, ...a] of JSON.parse(process.argv[2])) {
   if (op === 'setGet') out.push(await new SetlistStore(s).read());
   else if (op === 'setDamage') { const d = await s.readGroup('glb', 0); d[64+97]=255; new DataView(d.buffer).setUint32(4028,crc32(d.subarray(64,4028)),true); await s.writeGroup('glb',0,d); out.push(true); }

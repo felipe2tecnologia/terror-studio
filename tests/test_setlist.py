@@ -46,7 +46,7 @@ class SetlistTests(unittest.TestCase):
         self.assertEqual(c.ge_song_name(),b'FIRST SONG');self.assertEqual(c.ge_part_name(),b'INTRO');self.assertEqual(c.ge_paint(),0)
         c.ge_set_global(1,0);c.ge_reboot();self.settle();self.assertEqual(c.ge_set_hold(),0)
         self.assertEqual(self.js(['setGet'])[0],self.data)
-        self.assertEqual(self.files(),['glb-0','pst-0'])
+        self.assertEqual(self.files(),['glb-0',W.PST+'0'])   # the preset file of the slot layout
     def test_next_previous_parts_cross_songs_and_stop_at_ends(self):
         c=self.lib;self.install();self.assertEqual(c.ge_set_hold(),1)
         c.ge_foot_hold();self.settle();self.assertEqual((c.ge_set_order(),c.ge_set_part()),(0,0))

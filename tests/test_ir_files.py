@@ -7,6 +7,8 @@ sys.path[:0]=[str(ROOT/'tools'),str(ROOT/'tests')]
 from host import build
 import cab_ir
 import test_web_store as ws
+import slot_layout as L
+LAST=L.IR_SLOTS-1   # the last cabinet's storage index: CAB 63 (six slots) or CAB 42 (nine slots)
 
 def wav(rate=48000,bits=24,channels=2,tag=1):
     values=[0.0]*20+[math.exp(-i/70)*math.cos(i*.24) for i in range(900)]
@@ -42,8 +44,8 @@ class IrFilesTests(unittest.TestCase):
             rec=bytes.fromhex(r['record']);self.assertEqual(zlib.crc32(rec[:-4]),struct.unpack_from('<I',rec,1044)[0]);self.assertLessEqual(r['info']['l1'],8.0)
         self.assertEqual(self.convert(wav(11025,8,3))['info']['taps'],512)
     def test_js_storage_capacity_names_and_backup(self):
-        r=self.put(62);listed,got=self.js(['irs'],['irGet',62]);self.assertEqual({k:v['label'] for k,v in listed.items()},{'62':'WEB CAB'});self.assertEqual(listed['62']['crc'],int.from_bytes(bytes.fromhex(r['record'])[-4:],'little'));self.assertEqual(got,r['record']);self.assertEqual(self.lib.irf_record(62),1);self.assertIn('ir-20',self.files())
-        p=str(ROOT/'build/ir_test.frostbackup');self.js(['backup',p],['irRemove',62]);self.assertEqual(self.lib.irf_record(62),0);self.js(['restore',p]);self.assertEqual(self.lib.irf_record(62),1)
+        r=self.put(LAST);listed,got=self.js(['irs'],['irGet',LAST]);self.assertEqual({k:v['label'] for k,v in listed.items()},{str(LAST):'WEB CAB'});self.assertEqual(listed[str(LAST)]['crc'],int.from_bytes(bytes.fromhex(r['record'])[-4:],'little'));self.assertEqual(got,r['record']);self.assertEqual(self.lib.irf_record(LAST),1);self.assertIn('ir-%02d'%(LAST//3),self.files())
+        p=str(ROOT/'build/ir_test.frostbackup');self.js(['backup',p],['irRemove',LAST]);self.assertEqual(self.lib.irf_record(LAST),0);self.js(['restore',p]);self.assertEqual(self.lib.irf_record(LAST),1)
     def test_website_ir_reaches_dsp_and_preset_recall(self):
         c=self.lib;r=self.put();c.irf_cab(3,1);self.pump();self.assertEqual(c.irf_busy(),0);self.assertEqual(c.ge_ir_taps(3),512)
         for i in range(512):self.assertAlmostEqual(c.ge_ir_coefficient(3,i),r['h'][i],places=8)
@@ -94,7 +96,7 @@ class IrFilesTests(unittest.TestCase):
         peak=max(abs(v) for v in r['h'])
         self.assertLess(max(abs(a-b) for a,b in zip(r['h'][:480],r['again'][:480])),peak*.002)   # same response (the tail fade is applied again)
     def test_two_ir_references(self):
-        c=self.lib;self.put(0);self.put(62);c.irf_two();self.pump();c.irf_cab(3,1);c.irf_cab(4,63);self.pump();self.assertEqual(c.ge_flash_save(4),1);self.pump();self.assertEqual([c.irf_ref(4,i) for i in range(2)],[0,62]);self.assertEqual(c.ge_ir_taps(4),128);self.assertEqual(c.ge_dsp_global(1),0);self.assertEqual(c.ge_flash_load(4),1);self.pump();self.assertEqual([c.irf_cab_get(i) for i in (3,4)],[1,63])
+        c=self.lib;self.put(0);self.put(LAST);c.irf_two();self.pump();c.irf_cab(3,1);c.irf_cab(4,LAST+1);self.pump();self.assertEqual(c.ge_flash_save(4),1);self.pump();self.assertEqual([c.irf_ref(4,i) for i in range(2)],[0,LAST]);self.assertEqual(c.ge_ir_taps(4),128);self.assertEqual(c.ge_dsp_global(1),0);self.assertEqual(c.ge_flash_load(4),1);self.pump();self.assertEqual([c.irf_cab_get(i) for i in (3,4)],[1,LAST+1])
     def test_cab_press_edit_and_selected_only_bypass(self):
         c=self.lib;self.put();c.irf_value_view();c.ge_press();c.ge_turn(1);c.ge_press();self.pump();self.assertEqual(c.irf_cab_get(3),1);before=[c.ge_enabled(i) for i in range(6)];c.ge_foot();self.assertEqual(c.ge_view(),0);c.ge_foot();self.pump();after=[c.ge_enabled(i) for i in range(6)];self.assertEqual([i for i in range(6) if before[i]!=after[i]],[3]);self.assertEqual(c.ge_paint(),0)
     def test_transfer_retries_and_reconnect_recover_partial_workspace(self):
