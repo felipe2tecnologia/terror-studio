@@ -60,9 +60,10 @@ export function colorFace(lay) {
   else if (n === 4) knobs = [at(W * .28, 15, 14, true), at(W * .72, 15, 14, true), at(W * .28, 37.5, 14, false), at(W * .72, 37.5, 14, false)];
   else if (lay.size === 'W') knobs = wideKnobs(n, W);
   else { const per = Math.ceil(n / 2), k = per > 3 ? 12.5 : 14; knobs = Array.from({ length: n }, (_, i) => { const r = i < per ? 0 : 1, c = r ? i - per : i, m = r ? n - per : per; return at(W * (r ? .14 + .72 * (c + .5) / m : .14 + .72 * (c + .5) / m), r ? 37.5 : 15, k, !r); }); }
-  // switches: between the lower knobs (three knobs, one switch), else beside the LED or under it, clear of the knob names
+  // switches: between the lower knobs (three knobs, one switch), under the left knob (four knobs, one switch: the Blend
+  // Comp's pickup selector belongs with Blend), else beside the LED or under it, clear of the knob names
   const t = lay.toggles.length, row = (xs, y) => xs.slice(0, t).map(x => ({ x, y: T + y }));
-  const sw = d ? row([W * .2, W * .8], low ? 67 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
+  const sw = d ? row([W * .2, W * .8], low ? 67 : 51.5) : n === 3 && t === 1 ? row([W / 2], 36) : n === 4 && t === 1 ? row([W * .28], 62) : n >= 3 ? row(t === 1 ? [W * .8] : [W * .2, W * .8], lay.size === 'W' ? 64 : 62) : row(t === 1 ? [lay.size === 'S' ? W * .25 : W * .8] : [W * .2, W * .8], 51.5);
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
   return { W, swH: 10, knobs, switches: sw, slider: lay.sliders.length ? (wideOn ? { top: 9, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? { x: W / 2 - 13, y: T + (low ? 3.4 : 5), w: 26, h: 9.4 } : null,
