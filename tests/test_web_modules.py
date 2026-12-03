@@ -67,5 +67,9 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/live_history.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_continuous_live_knob_edits(self):
+        subprocess.run(['node',str(ROOT/'tests/js/live_knob_queue.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=20)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_app_pedal_failure_paths(self):
         subprocess.run(['node',str(ROOT/'tests/js/app_pedal_faults.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=170)

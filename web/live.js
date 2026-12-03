@@ -191,7 +191,7 @@ export class LiveView extends EventTarget {
   }
   get attached() { return !!this.live; }
   async attach(ask) {
-    this.live = new LiveChain(ask); this.misses = 0; this.vals = {}; this.clearHistory(); await loadCatalog();
+    this.live = new LiveChain(ask); this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.misses = 0; this.vals = {}; this.clearHistory(); await loadCatalog();
     // Loading a preset replaces the whole chain: what was edited before cannot be undone onto it.
     const load = this.live.loadPreset.bind(this.live), live = this.live;
     live.loadPreset = async (...a) => { try { return await load(...a); } finally { if (this.live === live) this.clearHistory(); } };
@@ -199,9 +199,9 @@ export class LiveView extends EventTarget {
     if (!c) { this.live = null; return false; }
     this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
   }
-  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
-  /** Pause polling. pause(true) returns a promise that settles when a poll already in flight is over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
-  pause(on) { this.paused = on; return on ? (this.inflight || Promise.resolve()) : undefined; }
+  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
+  /** Finish an in-flight poll and queued knob values before a save, recall or upload. */
+  pause(on) { this.paused = on; return on ? Promise.allSettled([this.inflight, this.paramWork]) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
   noteRefusals(c) {
     if (c.refusals == null) return;
@@ -226,14 +226,21 @@ export class LiveView extends EventTarget {
   }
   /** One poll round; every step re-checks that the page has not paused (or detached) meanwhile. */
   async pollOnce() {
-    const live = this.live; let c = null;
+    const live = this.live, seq = this.edits || 0; let c = null;
     try { c = await live.chain(); } catch { c = null; }
-    if (this.live !== live || this.paused) return;
+    if (this.live !== live || this.paused || this.busy || this.pending.size || this.controlDrag || seq !== (this.edits || 0)) return;
     if (!c) { if (++this.misses >= 3) this.lost = true; return; }
     this.misses = 0; this.noteRefusals(c);
     try {
-      if (this.changed(c)) { if (this.chainState && (this.chainState.types.join() !== c.types.join() || this.chainState.order.join() !== c.order.join())) this.clearHistory(); await this.render(c, true); this.ui.changed?.(c); }
-      else await this.refresh(c);
+      const o = this.chainState, layout = !o || ['types', 'order', 'enabled'].some(k => o[k].join() !== c[k].join());
+      // fw_editor_ready includes pending parameter writes. That brief acknowledgement window is not a menu lock.
+      if (!layout && !c.editable && Date.now() - (this.lastParamAt || 0) < 250) return;
+      const changed = this.changed(c);
+      if (layout || o.editable !== c.editable) {
+        if (o && (o.types.join() !== c.types.join() || o.order.join() !== c.order.join())) this.clearHistory();
+        await this.render(c, true);
+      } else await this.refresh(c);   // a parameter revision must not replace the knob under the pointer
+      if (changed) this.ui.changed?.(c);
     } catch { /* next round */ }
   }
   changed(c) {
@@ -252,6 +259,7 @@ export class LiveView extends EventTarget {
       let d = null; try { d = await live.slot(s); } catch { d = null; }
       if (d) seen.push([s, d]);
     }
+    if (this.live !== live || (detect && (seq !== (this.edits || 0) || this.busy || this.pending.size || this.controlDrag || this.paused))) return;
     // A slot the history touches that moved without this page: the pedal was edited elsewhere, undo would write stale values.
     const quiet = detect && seq === (this.edits || 0) && !this.busy && !this.pending.size && !this.stepping && !this.locked;
     for (const [s, d] of seen) {
@@ -389,12 +397,13 @@ export class LiveView extends EventTarget {
    *  the pedal, so the knob values are read now instead of showing the old ones until the next poll. */
   async renderOwned(c) { this.owned = true; try { return await this.render(c); } finally { this.owned = false; } }
   async render(c, detect = false) {
+    const seq = this.edits || 0;
+    const mark = this.renderMark = (this.renderMark || 0) + 1;
+    try { await this.loadValues(c, detect); } catch { /* the pedals show their default knob values */ }
+    if (mark !== this.renderMark || !this.live || (detect && (seq !== (this.edits || 0) || this.paused || this.busy || this.pending.size || this.controlDrag))) return;
     this.chainState = c;
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
-    const mark = this.renderMark = (this.renderMark || 0) + 1;
-    try { await this.loadValues(c, detect); } catch { /* the pedals show their default knob values */ }
-    if (mark !== this.renderMark || !this.live) return;
     const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
     this.strip.textContent = '';
     c.order.forEach((s, pos) => {
@@ -583,7 +592,7 @@ export class LiveView extends EventTarget {
   redo() { return this.step('redo'); }
   async step(dir) {
     const h = this.hist, src = dir === 'undo' ? h?.undo : h?.redo, dst = dir === 'undo' ? h?.redo : h?.undo;
-    if (!src?.length || !this.live || !this.chainState?.editable || this.paused || this.busy || this.stepping || this.locked) return false;   // paused: an exclusive device operation; locked: Compare
+    if (!src?.length || !this.live || !this.chainState?.editable || this.paused || this.busy || this.pending?.size || this.controlDrag || this.stepping || this.locked) return false;   // paused: an exclusive device operation; locked: Compare
     this.stepping = true;
     const e = src.pop(), v = dir === 'undo' ? e.from : e.to; let ok = true;
     try {
@@ -837,11 +846,11 @@ export class LiveView extends EventTarget {
     track.addEventListener('pointerdown', e => {
       if (inp.matches(':disabled') || e.button) return;
       e.preventDefault(); e.stopPropagation(); inp.focus({ preventScroll: true });
-      track.setPointerCapture(e.pointerId); drag = true; row.classList.add('sliding'); set(at(e));
+      track.setPointerCapture(e.pointerId); drag = true; this.controlDrag = inp; row.classList.add('sliding'); set(at(e));
     });
     track.addEventListener('pointermove', e => { if (drag) set(at(e)); });
-    const end = () => { drag = false; row.classList.remove('sliding'); };
-    track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end);
+    const end = () => { drag = false; if (this.controlDrag === inp) this.controlDrag = null; row.classList.remove('sliding'); };
+    track.addEventListener('pointerup', end); track.addEventListener('pointercancel', end); track.addEventListener('lostpointercapture', end);
     track.addEventListener('wheel', e => {
       if (inp.matches(':disabled')) return;
       e.preventDefault(); const st = Number(p.step) || 1; set(Number(inp.value) + (e.deltaY < 0 ? st : -st));
@@ -921,15 +930,15 @@ export class LiveView extends EventTarget {
     knob.addEventListener('pointerdown', e => {
       if (inp.matches(':disabled') || e.button) return;
       e.preventDefault(); inp.focus({ preventScroll: true });
-      knob.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: Number(inp.value) }; knob.classList.add('turning');
+      knob.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: Number(inp.value) }; this.controlDrag = inp; knob.classList.add('turning');
     });
     knob.addEventListener('pointermove', e => {
       if (!drag) return;
       const px = e.shiftKey ? 600 : 160;          // pixels for a full sweep
       set(drag.v + (drag.y - e.clientY) / px * span);
     });
-    const end = () => { drag = null; knob.classList.remove('turning'); };
-    knob.addEventListener('pointerup', end); knob.addEventListener('pointercancel', end);
+    const end = () => { drag = null; if (this.controlDrag === inp) this.controlDrag = null; knob.classList.remove('turning'); };
+    knob.addEventListener('pointerup', end); knob.addEventListener('pointercancel', end); knob.addEventListener('lostpointercapture', end);
     knob.addEventListener('wheel', e => {
       if (inp.matches(':disabled')) return;
       e.preventDefault();
@@ -943,9 +952,9 @@ export class LiveView extends EventTarget {
   async refresh(c) {
     this.chainState = c;
     if (this.strip?.querySelector) await this.syncStrip(c);
-    if (this.paused) return;
+    if (this.paused || this.controlDrag || this.pending.size) return;
     const s = this.stripSlot(), d = await this.live?.slot(s);
-    if (!d || s !== this.stripSlot() || this.busy || this.pending.size || this.paused) return;
+    if (!d || s !== this.stripSlot() || this.busy || this.pending.size || this.paused || this.controlDrag) return;
     if (d.type !== this.inspType) { await this.renderInspector(); return; }
     this.paintStrip(d.enabled);
     if(d.type===3){const cab=await this.live.cab(s);if(cab && s===this.stripSlot() && !this.busy && document.activeElement!==this.inspector.querySelector('[data-cab]'))this.cabSync?.(cab);if(cab && !this.busy && !document.activeElement?.closest?.('.cabpick'))this.cabFace?.[s]?.(cab);}
@@ -962,7 +971,7 @@ export class LiveView extends EventTarget {
   /** Poll: bring the knobs and switches on the pedals up to date with the pedal (what was changed there). */
   async syncStrip(c) {
     if (Date.now() - (this.loadedAt || 0) >= 4000) { try { await this.loadValues(c, true); } catch { return; } }   // the six slots are read every ~4 s, not every poll
-    if (this.busy || this.pending.size || this.paused) return;
+    if (this.busy || this.pending.size || this.paused || this.controlDrag) return;
     for (const b of this.strip.children) {
       const s = Number(b.dataset.slot), d = this.vals?.[s];
       if (!d || d.type !== c.types[s]) continue;
@@ -975,18 +984,48 @@ export class LiveView extends EventTarget {
   }
 
   queue(s, p, v, record = true) {
+    if (!this.live) return;
     this.edits = (this.edits || 0) + 1;
+    this.lastParamAt = Date.now();
     const d = this.vals?.[s];
     if (d) { const was = d.values[p]; if (record && was !== undefined && was !== v) this.record({ kind: 'param', s, p, from: was, to: v }); d.values[p] = v; }
     this.mirror(s, p, v);
-    const key = `${s}:${p}`, was = this.pending.get(key); this.pending.set(key, v);
-    if (was !== undefined) return;
-    const send = async () => {
-      const value = this.pending.get(key);
-      await this.act(() => this.live.setParam(s, p, value), 'value');
-      if (this.pending.get(key) !== value) send(); else this.pending.delete(key);
-    };
-    setTimeout(send, 40);
+    this.pending.set(`${s}:${p}`, v);
+    if (this.paramWork) return;
+    const live = this.live, pending = this.pending;
+    this.paramWork = new Promise(resolve => setTimeout(async () => {
+      try { await this.flushParams(live, pending); }
+      finally { if (this.pending === pending) this.paramWork = null; resolve(); }
+    }, 40));
+  }
+  /** One parameter request at a time, retaining the newest value of each knob while the pedal catches up. */
+  async flushParams(live, pending) {
+    try { await this.inflight; } catch { /* a failed poll must not swallow edits */ }
+    const current = () => this.live === live && this.pending === pending;
+    let failed = false;
+    while (current() && pending.size) {
+      const key = pending.keys().next().value, [s, p] = key.split(':').map(Number), type = this.vals?.[s]?.type;
+      let value, ok = false;
+      for (let attempt = 0; attempt < 4 && current(); attempt++) {
+        value = pending.get(key);
+        try { ok = await live.setParam(s, p, value); } catch { ok = false; }
+        if (!current()) return;
+        if (ok) break;
+        if (attempt === 3) break;
+        await new Promise(r => setTimeout(r, 40 * (attempt + 1)));
+        if (!current()) return;
+        // Never retry an old knob value onto an effect replaced by another controller.
+        let d = null; try { d = await live.slot(s); } catch { /* report the failed write below */ }
+        if (!current()) return;
+        if (type == null || !d || d.type !== type) break;
+      }
+      this.edits++; this.lastParamAt = Date.now();
+      if (ok) { this.ui.edited(); if (pending.get(key) === value) pending.delete(key); }
+      else { pending.delete(key); failed = true; this.loadedAt = 0; }
+      if (pending.size) await new Promise(r => setTimeout(r, 40));
+    }
+    // Keep the captured pointer and controls intact even if a real, persistent busy state needs reporting.
+    if (failed && current()) this.ui.refused('The pedal could not apply a control value. Wait for its current operation to finish, then try again.');
   }
   async act(fn, what, rerender = false) {
     if (!this.live) return;

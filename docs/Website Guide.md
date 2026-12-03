@@ -117,6 +117,11 @@ a preset.
    focused knob. Labelled choices are drop-downs. Changes play immediately.
 5. Use **Remove** to clear the block after confirming.
 
+Knob drags keep their controls in place while values are sent. Rapid turns
+send the latest value, and brief pedal write refusals retry automatically.
+Saving or loading waits for queued knob values to finish. A persistent
+refusal is reported so you can retry after the pedal's operation ends.
+
 The pedal can refuse an unsupported combination, such as a second amp or a
 resource configuration it cannot accept; the previous block then remains.
 When it refuses an effect because the chain would overload the audio processor,

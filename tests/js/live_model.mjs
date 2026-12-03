@@ -55,6 +55,7 @@ let edits=0;view.ui.edited=()=>edits++;view.ui.refused=()=>assert.fail('edit ref
 select.value='63';select.dispatchEvent(new Event('change'));
 globalThis.setTimeout=nativeTimeout;
 await send();
+await view.paramWork;
 assert.deepEqual(sent.at(-1),[0x7e,0x15,0,0,63,0]);
 assert.equal((await live.slot(0)).values[0],63);assert.equal(edits,1);
 // A change on the pedal updates the selected name.

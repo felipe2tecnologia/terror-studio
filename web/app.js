@@ -276,7 +276,8 @@ $('demo').onclick = () => demo();
 /** refresh: what to read back afterwards (default everything; preset work reads only the presets). */
 async function exclusive(what, fn, refresh = refreshAll) {
   if (state.op || isBusy()) { toast('Another operation is running. Wait until it finishes.', 'bad'); return false; }
-  state.op = what; await Promise.resolve(live.pause(true)).catch(() => {}); showStatus(); updateButtons();
+  state.op = what; const settling = live.pause(true); showStatus(); updateButtons();
+  await Promise.resolve(settling).catch(() => {});
   try { await fn(); return true; }
   catch (e) { notice(`${what} failed: ${e.message || e}`); toast(`${what} failed.`, 'bad'); return false; }
   finally { state.op = null; live.pause(false); showStatus(); if (state.store) await refresh(); updateButtons(); }
