@@ -1,0 +1,51 @@
+/* Frost web: "Skin · Color" - painted pedals (color.js) on a cool light floor ("Nordic Studio"). color-kit.css carries the board's mechanics for
+   both Color skins; this file only changes the look. Inside a pedal 1 mm = var(--mm). */
+[data-gear="color"] .rig .signal, [data-gear="color"] .rig .signal.board { background: #EAECEB; box-shadow: none; }
+/* a soft shadow straight down */
+[data-gear="color"] .rig .block { --cast: drop-shadow(0 2px 2px #1e222433) drop-shadow(0 12px 10px #1e22242e) drop-shadow(0 24px 22px #1e222426); }
+[data-gear="color"] #view-live .rig .block.off .gear-art svg.colorpedal { filter: var(--cast); }
+[data-gear="color"] .rig .block.off .pedalkit { filter: none; }
+[data-gear="color"] #view-live .rig .block.empty .gear-art svg { filter: none; }
+
+/* the knob: its shadow (twice its box), the skirt, and the cap that turns about the middle of its round part */
+[data-gear="color"] #view-live .rig .colorkit .knob > img.knob-cast { inset: -50%; width: 200%; height: 200%; }
+[data-gear="color"] #view-live .rig .colorkit .knob > img.knob-sprite { left: -1.35%; top: -16.35%; }
+[data-gear="color"] #view-live .rig .colorkit .knobfield { height: var(--knob); }
+[data-gear="color"] #view-live .rig .colorkit .knoblabel, [data-gear="color"] #view-live .rig .colorkit .knobvalue { font: 700 calc(3.3 * var(--mm))/1 var(--head); letter-spacing: 0; text-transform: none; color: #fff; text-shadow: none; opacity: 1; }
+/* names clear of the ring of dots (its radius is 0.69 of the knob box) */
+[data-gear="color"] #view-live .rig .colorkit .label-down .knoblabel, [data-gear="color"] #view-live .rig .colorkit .label-down .knobvalue { top: calc(var(--knob) * 1.19 + 1.1 * var(--mm)); }
+[data-gear="color"] #view-live .rig .colorkit .label-up .knoblabel, [data-gear="color"] #view-live .rig .colorkit .label-up .knobvalue { top: calc(var(--knob) * -0.19 - 4.7 * var(--mm)); }
+[data-gear="color"] #view-live .rig .colorkit .knobvalue { padding: calc(.5 * var(--mm)) calc(1.2 * var(--mm)); border-radius: calc(.8 * var(--mm)); background: #0d0e10e6; }
+
+/* the small toggle switches and their words */
+[data-gear="color"] #view-live .rig .colorkit .pedalswitch { width: calc(9 * var(--mm)); height: calc(10 * var(--mm)); }
+[data-gear="color"] #view-live .rig .colorkit .pedalswitch .knoblabel, [data-gear="color"] .rig .colorkit .swdown { font: 700 calc(2.9 * var(--mm))/1 var(--head); text-transform: none; color: #fff; }
+[data-gear="color"] #view-live .rig .colorkit .pedalswitch .knoblabel { top: calc(-3.8 * var(--mm)); }
+[data-gear="color"] .rig .colorkit .swdown { top: calc(10.6 * var(--mm)); }
+[data-gear="color"] #view-live .rig .colorkit .sliderfield .eqlabel { font: 700 calc(2.9 * var(--mm))/1 var(--head); color: #fff; }
+[data-gear="color"] #view-live .rig .colorkit .sliderfield .eqcap { background: linear-gradient(180deg, #fff, #d9dadd 48%, #b9bbc0 52%, #e9eaec); }
+
+/* under the pedals, on the light floor */
+[data-gear="color"] .rig .block .block-model { background: #ffffffb8; color: #26201d; box-shadow: 0 0 0 1px #00000014; }
+[data-gear="color"] .rig .block .block-model .block-caret { color: #26201d99; }
+[data-gear="color"] .rig .block-state-text, [data-gear="color"] .rig .gear-chip, [data-gear="color"] .rig .block .gear-name { color: #4a3a33; }
+[data-gear="color"] .rig .block-more { color: #4a3a33; background: #ffffff8c; box-shadow: 0 0 0 1px #0000001a; }
+
+/* no value read-outs on these pedals: the knobs show the value (and the name stays) */
+[data-gear="color"] #view-live .rig .colorkit .knobvalue { display: none; }
+[data-gear="color"] #view-live .rig .colorkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 1; }
+
+/* Nordic Studio: dark charcoal names on the light (ochre) pedals; the IR selector on the cabinet's LCD */
+[data-gear="color"] .rig .block[data-cat="0"] .colorkit :is(.knoblabel, .swdown), [data-gear="color"] .rig .block[data-cat="0"] .colorkit .pedalswitch .knoblabel,
+[data-gear="color"] .rig .block[data-cat="0"] .colorkit .sliderfield .eqlabel { color: #1E2224; }
+[data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { color: #fff; font: 700 5.4cqw/1 ui-monospace, Consolas, monospace; letter-spacing: .02em; }
+[data-gear="color"] #view-live .rig .cabpick select::picker-icon { color: #ffffffb3; }
+[data-gear="color"] #view-live .rig .block[data-kind="cab"] .block-empty-hint { display: none; }
+
+/* the IR selector: bigger capitals on the screen; its list is dark like the screen (its options inherit the white) */
+[data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { font-size: 6.2cqw; text-transform: uppercase; letter-spacing: .03em; }
+[data-gear="color"] #view-live .rig .cabpick select::picker(select) { background: #111315; color: #fff; border: 1px solid #3E4452; border-radius: 10px; padding: 4px; box-shadow: 0 12px 30px #0008; }
+[data-gear="color"] #view-live .rig .cabpick select option { color: #fff; background: transparent; font: 700 12.5px/1.3 ui-monospace, Consolas, monospace; text-transform: uppercase; letter-spacing: .03em; padding: 7px 10px; border-radius: 6px; }
+[data-gear="color"] #view-live .rig .cabpick select option:is(:hover, :focus-visible) { background: #2A2F35; }
+[data-gear="color"] #view-live .rig .cabpick select option:checked { background: #3B6998; }
+[data-gear="color"] #view-live .rig .cabpick select option::checkmark { color: #fff; }

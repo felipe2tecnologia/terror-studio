@@ -52,7 +52,7 @@
 #view-live .editor-heading .headingbuttons { flex: 1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* The drag hint sits on the title line, right above the chain: in the bar under it, it was squeezed into three
    lines on 1366px screens and made the bar taller. Shown only while the rig is. */
-#view-live .editor-heading .draghint { flex: none; white-space: nowrap; }
+#view-live .editor-heading .draghint { display: none; }
 #view-live:has(> #live-panel[hidden]) .editor-heading .draghint { display: none; }
 .savebar { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 .savebar label { display: flex; align-items: center; gap: 6px; margin: 0; }
@@ -68,7 +68,7 @@
 .savebar .why { font-size: 10px; line-height: 1.2; color: var(--muted); max-width: 190px; }
 .savebar .why:empty { display: none; }
 
-.rig { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr); gap: 10px; }
+.rig { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) 160px; gap: 10px; }
 .rigstage { position: relative; min-height: 0; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 58%, var(--rig-floor), var(--rig-bg) 72%); }
 .rigbar { display: flex; align-items: center; gap: 12px; padding: 8px 12px 0; color: var(--muted); font-size: 12px; min-width: 0; }
 .rigbar #live-state { flex: none; }
@@ -81,15 +81,10 @@
   .savebar { flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
   .savebar .why { flex: 1 1 100%; max-width: none; text-align: right; }
 }
-.rig .signal { position: relative; min-height: 0; display: flex; align-items: center; justify-content: center; gap: var(--gap, 18px); padding: 34px 16px 38px; margin: 0; background: none; border: 0; overflow: hidden; }
-.rig .signal::before, .rig .signal::after { content: ""; position: absolute; left: 14px; right: 14px; top: 50%; border-radius: 3px; pointer-events: none; }
-.rig .signal::before { height: 6px; margin-top: -3px; background: var(--cable-outer); box-shadow: 0 2px 6px #0008; }
-.rig .signal::after { height: 2px; margin-top: -1px; background: var(--cable-inner); }
-.rig .chainstrip { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--gap, 18px); padding: 0; margin: 0; background: none; border: 0; overflow: visible; grid-template-columns: none; }
 /* As wide as its icon or word (style.css's fixed 54px left no room inside the padding: the guitar and "ENTRADA" spilled out). */
 .rig .chainend { position: relative; z-index: 1; flex: none; display: grid; justify-items: center; align-content: center; gap: 6px; width: auto; min-width: 72px; padding: 10px 12px; border-radius: 12px; background: #0008; border: 1px solid var(--rig-line); color: var(--muted); font: 600 10px/1.2 var(--head); letter-spacing: .08em; text-transform: uppercase; text-align: center; }
 
-.rig .chainstrip .block { all: unset; box-sizing: border-box; position: relative; display: block; flex: none; cursor: pointer; }
+.rig .chainstrip .block { all: unset; box-sizing: border-box; position: relative; display: block; flex: none; cursor: pointer; }   /* a div (role group): it holds buttons and knobs */
 .rig .chainstrip .block::before, .rig .chainstrip .block::after { content: none; display: none; }
 .rig .block .gear-art { position: absolute; inset: 0; display: block; }
 .rig .block .gear-art svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 8px 10px #000a); transition: filter .15s; }
@@ -110,6 +105,29 @@
 .rig .block.dropbefore { box-shadow: -10px 0 0 -6px var(--blue); }
 .rig .block.dropafter { box-shadow: 10px 0 0 -6px var(--blue); }
 .rig .block.dropinto .gear-halo { opacity: 1; }
+
+/* The pedal edits itself: the model name above it (opens the picker), the switch and the first knobs below it.
+   They sit in the room layoutChain() keeps in the stage's padding (--pad-t above, --pad-b below). */
+.rig .block:not(.empty) .gear-chip { bottom: calc(100% + 36px); }
+.rig .block-model { all: unset; box-sizing: border-box; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); max-width: calc(100% + var(--gap, 16px) - 2px); height: 22px; display: inline-flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: 12px; background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--chip-text); font: 600 10px/1 var(--head); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.rig .block-model:hover:not(:disabled) { border-color: var(--effect-color, var(--blue)); }
+.rig .block-model:focus-visible, .rig .block-sw:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rig .block-model:disabled { cursor: default; opacity: .6; }
+.rig .block-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--effect-color, var(--blue)); }
+.rig .block-model-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rig .block-caret { flex: none; font-size: 9px; opacity: .7; }
+.rig .block-foot { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); width: calc(100% + var(--gap, 16px) - 6px); display: grid; justify-items: center; gap: 4px; cursor: default; -webkit-user-select: none; user-select: none; }
+.rig .block-state { display: flex; align-items: center; gap: 6px; }
+.rig .block-state-text { font: 700 10px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.rig .block.active .block-state-text { color: var(--effect-color, var(--blue)); }
+.rig .block-sw { all: unset; box-sizing: border-box; position: relative; flex: none; width: 30px; height: 16px; border-radius: 999px; background: var(--chip-line); box-shadow: inset 0 1px 2px #0008; cursor: pointer; transition: background .15s; }
+.rig .block-sw:disabled { cursor: default; opacity: .6; }
+.rig .block-sw-thumb { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #f3f6f9; box-shadow: 0 1px 2px #0008; transition: transform .15s; }
+.rig .block-sw[aria-checked="true"] { background: var(--effect-color, var(--blue)); }
+.rig .block-sw[aria-checked="true"] .block-sw-thumb { transform: translateX(14px); }
+.rig .block.off .block-model, .rig .block.off .block-state-text { opacity: .55; }   /* bypassed pedals stay dimmed (the switch stays readable) */
+/* Narrow desktops: slimmer input/output ends leave the pedals more of the row. */
+@media (min-width: 761px) and (max-width: 1180px) { .rig .chainend { min-width: 52px; padding: 8px 6px; } .rig .signal { padding-inline: 10px; } }
 
 .rig .inspector { min-height: 0; overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0, 1fr); margin: 0; padding: 0; border: 1px solid var(--rig-line); border-radius: 14px; background: var(--rig-bg); }
 .rig .inspectorhead { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--effect-color, #56606b) 30%, #0b1016), color-mix(in srgb, var(--effect-color, #56606b) 12%, #0b1016)); border-left: 4px solid var(--effect-color, #56606b); border-bottom: 1px solid #0008; }
@@ -575,3 +593,382 @@
 .diagform textarea { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; color: var(--txt); background: #0007; border: 1px solid var(--stroke2); border-radius: 8px; padding: 8px; }
 .diagtext { margin: 0; max-height: 40vh; overflow: auto; padding: 10px; border-radius: 8px; background: #0009; border: 1px solid var(--rig-line); font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-all; color: #c9d6e3; }
 .diagrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* ---- preset header, as in a desktop editor: the number and the name large, then whether anything is unsaved ---- */
+#view-live .editor-heading .presetnav { padding: 3px 4px; gap: 4px; border-radius: 12px; }
+#view-live .editor-heading .presetnav > .btn { width: 30px; height: 30px; border-radius: 9px; }
+#view-live .editor-heading .presetnavname { height: 30px; width: clamp(200px, 24vw, 320px); justify-content: flex-start; gap: 10px; padding: 0 10px; font-size: 20px; font-weight: 700; line-height: 1; }
+.presetnum { flex: none; font: 800 22px/1 var(--head); color: var(--blue); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.presetdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 3px #ffd60a24; }
+.presetdot[hidden], .presetnum[hidden], .comparebanner[hidden], .demobadge[hidden], .saveas[hidden] { display: none; }
+button.presetnavname #preset-nav-name { flex: 1; min-width: 0; text-align: left; }
+button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
+.presetmeta { display: grid; gap: 5px; justify-items: start; min-width: 0; }
+.presetstate { font-size: 12px; line-height: 1.2; color: var(--muted); }
+.presetstate.dirty { color: var(--warn); font-weight: 600; }
+.comparebanner { display: grid; gap: 1px; padding: 5px 12px; border-radius: 10px; border: 1px solid var(--blue); background: color-mix(in srgb, var(--blue) 22%, transparent); color: var(--txt); font-size: 12px; line-height: 1.25; }
+.comparebanner b { font-size: 13px; }
+.comparebanner small { color: var(--muted); font-size: 11px; }
+.demobadge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--stroke2); color: var(--muted); font: 700 10px/1.3 var(--head); letter-spacing: .06em; text-transform: uppercase; }
+#view-live.comparing .rigstage { box-shadow: inset 0 0 0 2px var(--blue); }
+
+/* Undo / Redo / Compare / Discard, and the save button split in two: Save to slot NN | Save as... */
+.edittools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.edittools .btn { height: 32px; padding: 0 12px; white-space: nowrap; }
+.edittools .iconbtn { width: 34px; padding: 0; font-size: 18px; line-height: 1; }
+.edittools #compare-saved[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
+.savebar { position: relative; margin-left: 0; flex: none; }
+.savesplit { display: flex; align-items: stretch; }
+.savesplit .btn { height: 32px; white-space: nowrap; }
+.savesplit #save-preset { border-radius: 8px 0 0 8px; }
+.savesplit #save-as-toggle { border-radius: 0 8px 8px 0; border-left: 0; padding: 0 12px; }
+.saveas { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--stroke2); border-radius: 12px; background: #0d1726; box-shadow: var(--shadow); }
+.saveas select { min-width: 150px; }
+.saveas input { width: 150px; }
+@media (max-width: 760px) {
+  .edittools { margin-left: 0; width: 100%; }
+  .saveas { left: 0; right: 0; flex-wrap: wrap; }
+}
+
+/* Short or narrow windows: the header and the bar under it stay on one line each, so the pedals keep their room. */
+@media (max-height: 820px) {
+}
+@media (max-width: 1200px) {
+  #view-live .editor-heading .eyebrow { display: none; }
+  #view-live .editor-heading .presetnavname { width: clamp(170px, 20vw, 300px); }
+  .comparebanner small { display: none; }
+  #view-live.comparing .demobadge { display: none; }
+}
+.rigbar #live-state { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edittools { flex-wrap: nowrap; }
+
+/* ---- Stock GP-5 layout comparison (stock_view.js): hidden until the Stock GP-5 button is on ---- */
+.stockpanel[hidden] { display: none; }
+/* While it is on, the stock strip takes the inspector's place, so the pedals keep their full size (each pedal still
+   has its own knobs and switch); turning it off brings the inspector back. */
+.rig.stock-on { grid-template-rows: minmax(0, 1fr) auto; }
+.rig.stock-on > .inspector { display: none; }
+.stockpanel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 250px); gap: 6px 14px; min-height: 0; padding: 8px 12px; border: 1px dashed var(--rig-line); border-radius: 14px; background: color-mix(in srgb, var(--rig-bg) 82%, transparent); }
+.stock-main { min-width: 0; display: grid; gap: 5px; align-content: start; }
+.stock-title { margin: 0; font: 700 11px/1.2 var(--head); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.stock-chain { display: flex; align-items: stretch; gap: 14px; min-width: 0; }
+.stock-group { display: flex; gap: 4px; min-width: 0; }
+.stock-group:first-child { flex: 4 1 0; } .stock-group:nth-child(2) { flex: 2 1 0; } .stock-group:nth-child(3) { flex: 4 1 0; }
+.stock-tile { flex: 1 1 0; min-width: 0; display: grid; gap: 1px; align-content: center; padding: 4px 5px; border-radius: 8px; text-align: center; overflow: hidden; border: 1px solid var(--rig-line); }
+.stock-mod { font: 700 11px/1.1 var(--head); letter-spacing: .08em; }
+.stock-fx { font: 600 9.5px/1.15 var(--head); letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stock-tile.empty { color: var(--muted); background: transparent; border-style: dashed; }
+.stock-tile.filled { background: var(--fx); border-color: var(--fx); color: #0b1320; }
+.stock-tile.filled.off { background: color-mix(in srgb, var(--fx) 22%, transparent); border-color: color-mix(in srgb, var(--fx) 40%, transparent); color: var(--muted); opacity: .75; }
+.stock-only { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 20px; font-size: 11px; color: var(--muted); }
+.stock-onlylabel { font: 700 10px/1 var(--head); letter-spacing: .08em; text-transform: uppercase; }
+.stock-chip { padding: 2px 8px; border-radius: 10px; border: 1px solid var(--fx); color: var(--fx); font: 600 10px/1.3 var(--head); letter-spacing: .03em; white-space: nowrap; }
+.stock-chip.off { opacity: .5; }
+.stock-note { margin: 0; font-size: 10.5px; line-height: 1.3; color: var(--muted); }
+.stock-bank { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 4px; align-content: start; }
+.stock-bank .btn { justify-self: start; height: 28px; padding: 0 12px; white-space: nowrap; }
+.stock-banklabel { font-size: 10.5px; line-height: 1.3; color: var(--muted); overflow-wrap: anywhere; }
+.stock-bankfile { color: var(--txt); }
+.stock-banklist { list-style: none; margin: 0; padding: 2px 6px; max-height: 76px; overflow: auto; border: 1px solid var(--rig-line); border-radius: 8px; font: 11px/1.5 ui-monospace, Consolas, monospace; color: var(--txt); }
+.stock-banklist:empty { display: none; }
+.stock-banklist li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) { .stockpanel { grid-template-columns: 1fr; } .stock-banklist { max-height: 56px; } }
+/* Short windows: the stock strip takes the inspector's place while it is on (the pedals keep their own knobs and switches). */
+@media (max-height: 820px) { .stock-tile { padding: 3px 4px; } .stock-only, .stock-note { font-size: 10px; } .rig.stock-on { grid-template-rows: minmax(0, 1fr) auto; } .rig.stock-on > .inspector { display: none; } }
+.edittools #stock-compare[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
+
+
+/* ---- Rig board: INPUT, the six blocks in signal order and OUTPUT in one row with a cable between each, then the amp's strip (live.js) ---- */
+.rigstage { grid-template-rows: auto minmax(0, 1fr); }
+.rigbar { padding: 6px 14px 0; min-height: 22px; }
+.rig .signal { position: relative; min-height: 0; display: flex; align-items: center; justify-content: safe center; gap: var(--gap, 18px); margin: 0; padding: 46px 16px 60px; background: none; border: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.rig .signal .chainend { flex: none; display: grid; justify-items: center; align-content: center; gap: 6px; width: 56px; min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; font: 700 11px/1 var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.rig .signal .chainend svg { width: 34px; height: 34px; }
+.rig .chainstrip { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: var(--gap, 18px); padding: 0; margin: 0; background: none; border: 0; overflow: visible; }
+/* the cables: from each block's output jack to the next block's input jack (the first block's reaches back to INPUT, the last one's on to OUTPUT) */
+.rig .signal > svg.cables { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; overflow: visible; filter: drop-shadow(0 3px 3px #0008); }
+.rig .signal > svg.cables * { pointer-events: none; }
+#view-live .rig .block:not(.empty) .gear-chip, #view-live .rig .block:not(.empty) .gear-name { display: none; }
+#view-live .rig .block .gear-art svg { filter: drop-shadow(0 12px 14px #000b); }
+#view-live .rig .block.off .gear-art svg { filter: saturate(.15) brightness(.55) drop-shadow(0 12px 14px #000b); }
+.rig .block.off .pedalkit { opacity: .55; filter: saturate(.3); }
+.rig .block.more-open { z-index: 20; }
+
+/* the model button above each block: a wide selector, as in the amp's strip */
+#view-live .rig .block-model { bottom: calc(100% + 12px); width: calc(100% + var(--gap, 16px) * .8); min-width: 0; max-width: none; height: 30px; padding: 0 12px; justify-content: flex-start; gap: 8px; font: 600 12.5px/1 var(--head); letter-spacing: .01em; text-transform: none; }
+#view-live .rig .block-model-name { flex: 1; text-align: left; }
+#view-live .rig .block-caret { margin-left: auto; font-size: 10px; }
+#view-live .rig .block-dot { width: 9px; height: 9px; }
+/* under it: the switch and its state, and the button for the controls that did not fit on the pedal */
+#view-live .rig .block-foot { top: calc(100% + 12px); width: max-content; min-width: 100%; gap: 6px; }
+#view-live .rig .block-state { gap: 8px; }
+#view-live .rig .block-sw { width: 40px; height: 22px; }
+#view-live .rig .block-sw-thumb { width: 16px; height: 16px; top: 3px; left: 3px; }
+#view-live .rig .block-sw[aria-checked="true"] .block-sw-thumb { transform: translateX(18px); }
+#view-live .rig .block-state-text { font-size: 11px; }
+.rig .block-more { all: unset; box-sizing: border-box; flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--chip-bg); border: 1px solid var(--chip-line); color: var(--chip-text); font: 700 14px/1 var(--head); cursor: pointer; }
+.rig .block-more:hover, .rig .block-more[aria-expanded="true"] { border-color: var(--effect-color, var(--blue)); }
+.rig .block-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* the working controls ON the pedal: 1 unit = 1% of the pedal's width (the block is a size container), the same
+   coordinates as the drawn art (gear.js pedalSvg): knobs in the recessed panel with their names printed under them,
+   small switches under the panel */
+.rig .block .pedalkit { position: absolute; inset: 0; pointer-events: none; cursor: default; -webkit-user-select: none; user-select: none;
+  --knob-cap1: #565b63; --knob-cap2: #27292e; --knob-cap3: #0e0f11; --knob-skirt: #111214; --knob-pointer: #f4f6f8; --knob-tick: color-mix(in srgb, var(--ink, #10161d) 60%, transparent); --knob-lever: #e9e9ec; }
+#view-live .rig .pedalkit > .field { position: absolute; left: calc(var(--x) * 1cqw); top: calc(var(--y) * 1cqw); margin: 0; pointer-events: auto; transform: translateX(-50%); display: block; }
+#view-live .rig .pedalkit .knobfield { --knob: calc(var(--k, 28) * 1cqw); width: var(--knob); height: calc(var(--knob) * .86 + 7cqw); }
+#view-live .rig .pedalkit .knobdial { width: var(--knob); }
+#view-live .rig .pedalkit .knob .knob-svg { overflow: visible; }
+#view-live .rig .pedalkit .knoblabel, #view-live .rig .pedalkit .knobvalue { position: absolute; left: 50%; top: calc(var(--knob) * .86 + .6cqw); transform: translateX(-50%); width: max-content; max-width: 34cqw; margin: 0; text-align: center; line-height: 1; white-space: nowrap; pointer-events: none; }
+#view-live .rig .pedalkit .knoblabel { order: 0; font: 700 5.3cqw/1 var(--head); letter-spacing: .03em; text-transform: uppercase; color: var(--ink, #10161d); opacity: .88; transition: opacity .1s; }
+#view-live .rig .pedalkit .knobvalue { order: 0; min-width: 0; padding: .9cqw 2cqw; border-radius: 1.6cqw; border: 0; background: #0d0e10; box-shadow: none; text-shadow: none; text-transform: none; font: 700 5.4cqw/1 var(--head); color: #fff; opacity: 0; transition: opacity .1s; }
+#view-live .rig .pedalkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knobvalue { opacity: 1; }
+#view-live .rig .pedalkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 0; }
+.rig .pedalkit .knobdial:focus-within .knob { outline-offset: 0; }
+/* the small slide switches (two-way choices: TAIL, MODE ...) */
+#view-live .rig .pedalkit .pedalswitch { display: grid; justify-items: center; gap: 1.4cqw; width: 26cqw; }
+.rig .pswitch { all: unset; box-sizing: border-box; position: relative; width: 15cqw; height: 7.6cqw; border-radius: 99px; background: #101113; box-shadow: inset 0 0 0 .5cqw #0006, 0 .4cqw 0 #ffffff33; cursor: pointer; transition: background .15s; }
+.rig .pswitch::after { content: ""; position: absolute; inset: -2cqw -1cqw; }
+.rig .pswitch-thumb { position: absolute; top: 1cqw; left: 1cqw; width: 5.6cqw; height: 5.6cqw; border-radius: 50%; background: #f4f5f7; box-shadow: 0 .3cqw .6cqw #0008; transition: transform .15s; }
+.rig .pswitch[aria-checked="true"] { background: #101113; }
+.rig .pswitch[aria-checked="true"] .pswitch-thumb { transform: translateX(7.4cqw); background: #fff; box-shadow: 0 0 0 .7cqw var(--effect-color, #fff), 0 .3cqw .6cqw #0008; }
+.rig .pswitch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rig .pswitch:disabled { cursor: default; }
+#view-live .rig .pedalkit .pedalswitch .knoblabel { position: static; transform: none; font-size: 5cqw; }
+.rig .pedalkit .pedalswitch .togglevalue { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* "More controls": what did not fit on the pedal, in a small popover over the block */
+.rig .morepop { position: absolute; z-index: 30; left: 50%; top: 10%; transform: translateX(-50%); width: max(100%, 244px); max-height: 80%; overflow: auto; display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: #15171cf2; border: 1px solid var(--chip-line); color: var(--txt); box-shadow: 0 18px 40px #000c; cursor: default; font-size: 12px; text-align: left; }
+.rig .morehead { display: flex; align-items: center; gap: 8px; }
+.rig .morehead b { flex: 1; min-width: 0; font: 700 13px/1.2 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rig .morex { all: unset; box-sizing: border-box; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--muted); font-size: 12px; }
+.rig .morex:hover { background: #ffffff1a; color: var(--txt); }
+.rig .morex:focus-visible { outline: 2px solid var(--focus); }
+.rig .morebody { all: unset; display: grid; gap: 10px; min-width: 0; }
+.rig .morebody:disabled { opacity: .7; }
+.rig .moreknobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px 6px; justify-items: center; align-items: end; }
+.rig .moreknobs > .field { --knob: 46px; }
+.rig .moreknobs .knobvalue { order: -1; min-width: 0; background: none; font: 600 12px/1.1 var(--head); color: var(--txt); }
+.rig .moreknobs .knoblabel { order: 3; font: 700 10px/1.1 var(--head); letter-spacing: .08em; color: var(--muted); }
+.rig .morebody .picker { max-width: none; }
+.rig .morebody .picker select { min-width: 0; width: 100%; height: 32px; }
+.rig .morebody .inputlabel { margin: 0; font-size: 10px; letter-spacing: .14em; color: var(--muted); }
+.rig .morebody .noparams { margin: 0; font-size: 11px; color: var(--muted); }
+.rig .moreacts { display: flex; gap: 6px; justify-content: flex-end; }
+.rig .moreacts .btn { height: 26px; padding: 0 10px; font-size: 12px; }
+
+/* the amp strip: the amp's controls (a block you pick on the board only takes the strip when the chain has no amp) */
+.rig .inspector { grid-template-rows: auto minmax(0, 1fr); }
+.rig .inspectorhead { padding: 4px 12px 0; min-height: 30px; background: none; border: 0; }
+.rig .stripcap { flex: 1; min-width: 0; font: 600 12px/1.2 var(--head); letter-spacing: .02em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rig .headbtns .btn { height: 26px; padding: 0 10px; font-size: 12px; }
+.rig .inspector fieldset.pedalface { gap: clamp(10px, 1.6vw, 28px); padding: 0 clamp(14px, 2vw, 28px) 8px; }
+.rig .stripleft { position: relative; flex: none; width: clamp(150px, 15vw, 230px); display: grid; align-content: center; gap: 8px; }
+.rig .stripleft:empty { display: none; }
+.rig .stripleft:has(> .stripinput:only-child) { width: clamp(60px, 6vw, 90px); }
+.rig .stripinput { display: grid; justify-items: center; gap: 6px; }
+.rig .stripinput svg { width: clamp(30px, 3vw, 44px); height: auto; }
+.rig .stripinput .inputlabel { margin: 0; font: 700 10px/1 var(--head); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.rig .stripleft .typepick { display: grid; gap: 4px; }
+.rig .stripleft .picker { max-width: none; gap: 4px; }
+.rig .stripleft select, .rig .stripleft .picker select, .rig .stripleft .typepick select { width: 100%; min-width: 0; height: 32px; }
+.rig .stripleft .picker .noparams { font-size: 10px; line-height: 1.25; max-height: 2.5em; overflow: hidden; }
+.rig .stripleft .inputlabel { margin: 0; font-size: 10px; letter-spacing: .14em; }
+.rig .knobrow { flex: 1; min-width: 0; }
+.rig .knobrow > .field { --knob: clamp(34px, min(calc(100cqh - 46px), calc(100cqw / var(--n, 6) - 16px)), 80px); }
+.rig .knobrow .knobvalue { order: -1; min-width: 0; background: none; font: 600 15px/1.1 var(--head); color: var(--face-ink); }
+.rig .knobrow .knoblabel { order: 3; font: 700 12px/1.1 var(--head); letter-spacing: .12em; }
+.rig .stripright { position: relative; flex: none; display: flex; align-items: center; gap: 20px; padding-left: clamp(12px, 1.6vw, 26px); border-left: 1px solid #ffffff1f; align-self: stretch; }
+.rig .stripright .bandtitle { display: grid; gap: 4px; align-content: center; flex: none; max-width: clamp(220px, 34vw, 520px); }
+.rig .stripright .bandtitle h2 { font: italic 800 clamp(26px, 2.9vw, 44px)/1.04 var(--face-font, var(--head)); letter-spacing: -.02em; text-transform: none; color: var(--face-ink); text-shadow: none; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rig .stripright .bandtitle .eyebrow { margin: 0; font: 700 11px/1 var(--head); letter-spacing: .16em; text-transform: uppercase; color: var(--effect-color, var(--muted)); }
+.rig .stripsw { display: grid; justify-items: center; gap: 6px; }
+.rig .stripled { width: 9px; height: 9px; border-radius: 50%; background: #4a1512; box-shadow: inset 0 0 0 1px #0006; }
+.rig .stripled.lit { background: #ff3b30; box-shadow: 0 0 8px #ff3b30; }
+.rig .stripsw .switch { width: 58px; height: 32px; }
+.rig .stripsw .switch::after { top: 4px; left: 4px; width: 22px; height: 22px; }
+.rig .stripsw .switch[aria-checked="true"]::after { left: 30px; }
+.rig .stripsw .switch[aria-checked="true"] { background: #34c759; border-color: #34c759; }
+.rig .switchcap { font: 700 11px/1 var(--head); letter-spacing: .14em; color: var(--face-ink); }
+.rig .inspector fieldset.pedalface.bypassed .stripright .bandtitle { opacity: .7; }
+
+/* Short windows: a lower strip, smaller type */
+@media (max-height: 820px) {
+  .rig { grid-template-rows: minmax(0, 1fr) 146px; }
+  .rig .signal { padding: 42px 12px 54px; }
+  #view-live .rig .block-model { height: 26px; font-size: 11.5px; }
+}
+@media (max-height: 740px) {
+  .rig { grid-template-rows: minmax(0, 1fr) 134px; }
+  .rig .signal { padding: 38px 10px 50px; }
+  #view-live .rig .block-model { height: 24px; }
+  #view-live .rig .block-foot { top: calc(100% + 8px); gap: 4px; }
+  #view-live .rig .block-model { bottom: calc(100% + 8px); }
+  .rig .stripright .bandtitle h2 { font-size: 26px; }
+}
+@media (max-width: 900px) {
+  .rig .stripright { flex: 1 1 100%; border-left: 0; padding-left: 0; }
+}
+
+/* the title line: preset switcher, state and the edit tools stay on one row (the rig keeps its height) */
+@media (min-width: 900px) {
+  #view-live .editor-heading { flex-wrap: nowrap; gap: 12px; }
+  #view-live .editor-heading .headingbuttons { flex-wrap: nowrap; min-width: 0; gap: 10px; }
+  #view-live .editor-heading .presetmeta { flex: 0 1 auto; min-width: 0; }
+  .savebar { flex-wrap: nowrap; position: relative; }
+  .savebar .why { position: absolute; right: 0; top: calc(100% + 3px); flex: none; max-width: none; white-space: nowrap; z-index: 5; }
+  .edittools .btn { padding: 0 10px; }
+}
+@media (min-width: 761px) and (max-width: 1500px) { #view-live .editor-heading .presetmeta .presetstate, #view-live .editor-heading .presetmeta .demobadge { display: none; } }
+@media (min-width: 761px) and (max-width: 1300px) { #view-live .editor-heading .presetnavname { width: clamp(150px, 16vw, 240px); } .edittools { gap: 4px; } .edittools .iconbtn { width: 30px; } }
+@media (min-width: 900px) and (max-width: 1100px) { #view-live .editor-heading .presetnavname { width: 112px; } .edittools .btn, .savebar .btn { padding: 0 8px; font-size: 12px; } .savebar .savesplit #save-as-toggle { padding: 0 8px; } #view-live .editor-heading { gap: 8px; } #view-live .editor-heading .headingbuttons { gap: 6px; } }
+
+/* Every non-empty block is a size container: the controls on a pedal scale with its width (cqw). */
+.rig .chainstrip .block:not(.empty) { container-type: inline-size; }
+/* A narrow pedal (small windows) keeps its switch and the "more" button, without the state text, so neighbours never overlap. */
+@container (max-width: 125px) { .block-state-text { display: none; } .block-dot { display: none; } }
+
+/* ---------- Presets: the Library (all skins; Studio restyles it at the end of studio.css) ---------- */
+#view-presets .libhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+#view-presets .libhead h1 { font: 700 clamp(28px, 3vw, 40px)/1.1 var(--head); letter-spacing: -0.04em; margin: 0; }
+#view-presets .libbackup { display: flex; align-items: center; gap: 14px; text-align: right; }
+#view-presets .liblast, #view-presets .libsub { font-size: 12px; color: var(--muted); line-height: 1.5; }
+#view-presets .liblast[hidden] { display: none; }
+#view-presets .liblast b { color: var(--txt); font-weight: 700; }
+#view-presets .libbackup .btn { white-space: nowrap; }
+#view-presets .lib { display: grid; grid-template-columns: 230px minmax(0, 1fr) 320px; gap: 14px; align-items: stretch; min-height: 0; }
+#view-presets .libside, #view-presets .libmain, #view-presets .libdetail { background: var(--surface); border: 1px solid var(--stroke); border-radius: 14px; min-width: 0; min-height: 0; }
+#view-presets .libside { padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow: auto; scrollbar-width: thin; }
+#view-presets .libsidetitle, #view-presets .libtitle { font: 700 16px var(--head); margin: 0; letter-spacing: -0.015em; }
+#view-presets .libcard { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--stroke); background: var(--surface2); color: var(--txt); cursor: pointer; text-align: left; font: inherit; width: 100%; }
+#view-presets .libcard:hover { border-color: var(--stroke2); filter: brightness(1.12); }
+#view-presets .libcard svg { flex: none; color: var(--blue); }
+#view-presets .libcardtext { display: grid; gap: 2px; min-width: 0; }
+#view-presets .libcardtext b { font-size: 13.5px; font-weight: 700; }
+#view-presets .libcardtext small { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+#view-presets .libcard.disabled, #view-presets:has(#backup:disabled) #backup-card { opacity: .45; pointer-events: none; }
+#view-presets .libimportslot { display: grid; gap: 4px; }
+#view-presets .libimportslot select { height: 36px; }
+#view-presets .libnote { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 4px 0 0; }
+#view-presets .libside .why:empty { display: none; }
+#view-presets .libmain { display: flex; flex-direction: column; overflow: hidden; }
+#view-presets .libmainhead { display: flex; align-items: center; gap: 10px 14px; padding: 12px 14px; flex-wrap: wrap; }
+#view-presets .libmainhead .libsub { margin-right: auto; }
+#view-presets .libseg { display: inline-flex; padding: 3px; border-radius: 999px; background: #00000040; border: 1px solid var(--stroke); }
+#view-presets .libseg button { border: 0; background: transparent; color: var(--muted); font: 600 12.5px var(--head); padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+#view-presets .libseg button[aria-pressed="true"] { background: var(--blue); color: #04121d; }
+#view-presets .libsearch { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--stroke2); background: #00000030; color: var(--muted); min-width: 0; width: 230px; }
+#view-presets .libsearch input { all: unset; flex: 1; min-width: 0; color: var(--txt); font-size: 13px; }
+#view-presets .libsearch:focus-within { border-color: var(--focus); }
+#view-presets .libbar { display: flex; align-items: center; gap: 6px 14px; padding: 6px 14px; border-top: 1px solid var(--stroke); border-bottom: 1px solid var(--stroke); font-size: 13px; flex-wrap: wrap; }
+#view-presets .libbar[hidden] { display: none; }
+#view-presets .libact { border: 0; background: transparent; color: var(--txt); font: 600 13px var(--head); padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+#view-presets .libact:hover:not(:disabled) { background: #ffffff14; }
+#view-presets .libact:disabled { opacity: .45; cursor: not-allowed; }
+#view-presets .libact.danger { color: var(--bad); margin-left: auto; }
+#view-presets .libact[hidden] { display: none; }
+#view-presets .libscroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 0 8px 8px; }
+#view-presets .libtable { width: 100%; border-collapse: separate; border-spacing: 0 2px; font-size: 13.5px; }
+#view-presets .libtable th { position: sticky; top: 0; z-index: 1; background: var(--surface); text-align: left; font: 600 11px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 8px 8px; }
+#view-presets .libtable td { padding: 0 8px; height: 38px; white-space: nowrap; }
+#view-presets .libtable .c-check { width: 34px; padding-left: 10px; }
+#view-presets .libtable .c-slot { width: 44px; color: var(--muted); font-variant-numeric: tabular-nums; }
+#view-presets .libtable .c-name { font-weight: 700; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+#view-presets .libtable .c-chain { width: 1%; }
+#view-presets .libtable .c-amp { overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+#view-presets .librow { cursor: default; outline: none; }
+#view-presets .librow td:first-child { border-radius: 10px 0 0 10px; }
+#view-presets .librow td:last-child { border-radius: 0 10px 10px 0; }
+#view-presets .librow:hover td { background: #ffffff0a; }
+#view-presets .librow.sel td, #view-presets .librow:focus-visible td { background: #ffffff17; }
+#view-presets .librow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 10px; }
+#view-presets .librow.isempty .c-name { color: var(--muted); font-weight: 500; }
+#view-presets .libempty td { height: 80px; text-align: center; color: var(--muted); white-space: normal; }
+#view-presets .libchain { display: inline-flex; gap: 3px; vertical-align: middle; }
+#view-presets .libchain .sq { width: 13px; height: 13px; border-radius: 3px; background: var(--sq, #56606b); display: block; }
+#view-presets .libchain .sq.off { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sq, #56606b); opacity: .6; }
+#view-presets .libchain .sq.empty { background: #00000070; box-shadow: inset 0 0 0 1px var(--stroke); }
+#view-presets .libchain .sq.unknown { background: transparent; box-shadow: inset 0 0 0 1px var(--stroke2); opacity: .55; }
+#view-presets .ampdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff453a; margin-right: 8px; vertical-align: 1px; }
+#view-presets .ampname { display: inline-block; max-width: calc(100% - 96px); overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+#view-presets .libactive { float: right; color: var(--ok); font-size: 12px; font-weight: 600; margin-left: 10px; }
+#view-presets .libactive::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; box-shadow: 0 0 6px var(--ok); }
+/* the check box: a rounded square, filled when checked */
+#view-presets .libcheck { display: inline-block; position: relative; width: 18px; height: 18px; cursor: pointer; vertical-align: middle; }
+#view-presets .libcheck input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+#view-presets .libcheck i { position: absolute; inset: 0; border-radius: 6px; border: 1.5px solid var(--stroke2); pointer-events: none; }
+#view-presets .libcheck input:checked + i, #view-presets .libcheck input:indeterminate + i { background: var(--blue); border-color: var(--blue); }
+#view-presets .libcheck input:checked + i::after { content: ""; position: absolute; left: 5px; top: 1.5px; width: 4px; height: 8px; border: solid #04121d; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#view-presets .libcheck input:indeterminate + i::after { content: ""; position: absolute; left: 3.5px; right: 3.5px; top: 7px; height: 2px; background: #04121d; }
+#view-presets .libcheck input:focus-visible + i { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* detail */
+#view-presets .libdetail { padding: 18px 16px 14px; display: flex; flex-direction: column; overflow: hidden; }
+#view-presets .libdhead { display: flex; align-items: center; gap: 10px; }
+#view-presets .libdname { font: 700 clamp(24px, 2.4vw, 32px)/1.1 var(--head); letter-spacing: -0.03em; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-presets .libicon { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+#view-presets .libicon:hover:not(:disabled) { color: var(--txt); background: #ffffff14; }
+#view-presets .libdsub { color: var(--muted); font-size: 13px; margin: 4px 0 14px; }
+#view-presets .libdsec { font: 700 14px var(--head); margin: 0 0 8px; }
+#view-presets .libnone { color: var(--muted); font-size: 13px; line-height: 1.5; }
+#view-presets .libdchain { list-style: none; margin: 0 0 12px; padding: 4px 10px; border-radius: 12px; background: #00000038; border: 1px solid var(--stroke); flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-width: thin; }
+#view-presets .libdchain li { display: grid; grid-template-columns: 20px 36px minmax(0, 1fr) auto 10px; align-items: center; gap: 8px; height: 33px; font-size: 13px; }
+#view-presets .libdchain li.off { opacity: .6; }
+#view-presets .libdchain .sw { width: 14px; height: 14px; border-radius: 4px; background: var(--sq); display: block; margin: auto; }
+#view-presets .libdchain li.off .sw { background: transparent; box-shadow: inset 0 0 0 1.5px var(--sq); }
+#view-presets .libdchain .code { font-weight: 700; font-size: 12px; letter-spacing: .05em; color: var(--muted); }
+#view-presets .libdchain .fx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-presets .libdchain .val { color: var(--muted); font-size: 12px; white-space: nowrap; }
+#view-presets .libdchain .led { width: 7px; height: 7px; border-radius: 50%; background: #6b7480; }
+#view-presets .libdchain .led.on { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+#view-presets .libacts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: auto; }
+#view-presets .libacts > .btn { width: 100%; height: 42px; }
+#view-presets .libacts2 { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+#view-presets .libacts2 .btn { flex: 1 1 auto; min-width: 0; height: 36px; padding: 0 10px; white-space: nowrap; }
+#view-presets .libacts2 .btn.narrow { flex: 0 0 34px; width: 34px; padding: 0; }
+#view-presets .libacts2 .btn svg { display: block; }
+@media (min-width: 761px) {
+  .main:has(#view-presets:not([hidden])) { height: max(100dvh, 640px); }
+  .main:has(#view-presets:not([hidden])) .container { flex: 1; min-height: 0; max-width: none; padding: 12px 18px 14px; display: flex; flex-direction: column; }
+  .main:has(#view-presets:not([hidden])) .footer { padding-top: 8px; }
+  #view-presets:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #view-presets .lib { flex: 1; }
+}
+@media (max-width: 1240px) {
+  #view-presets .lib { grid-template-columns: minmax(0, 1fr) 290px; grid-template-rows: auto minmax(0, 1fr); }
+  #view-presets .libside { grid-column: 1 / -1; flex-direction: row; align-items: center; overflow: visible; padding: 8px 12px; flex-wrap: wrap; }
+  #view-presets .libsidetitle { margin-right: 6px; }
+  #view-presets .libcard { width: auto; padding: 7px 12px; flex: none; }
+  #view-presets .libcard small, #view-presets .libnote, #view-presets .libcard svg { display: none; }
+  #view-presets .libimportslot { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; flex: 1 1 240px; max-width: 310px; min-width: 200px; }
+  #view-presets .libimportslot select { width: 100%; min-width: 0; height: 32px; padding: 0 8px; gap: 4px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #view-presets .libmainhead { padding: 8px 12px; }
+  /* nine squares fit: the amp column takes the room that is left, so the table never scrolls sideways */
+  #view-presets .libtable th, #view-presets .libtable td { padding-inline: 6px; }
+  #view-presets .libtable .c-name { max-width: 140px; }
+  #view-presets .libtable .c-amp { width: 99%; max-width: 0; }
+  #view-presets .librow:not(:has(.libactive)) .ampname { max-width: calc(100% - 18px); }
+  #view-presets .librow:has(.libactive) .ampname { max-width: calc(100% - 78px); }
+  #view-presets .libchain, [data-skin="color"] #view-presets .libchain { gap: 2px; }
+  #view-presets .libchain .sq, [data-skin="color"] #view-presets .libchain .sq { width: 12px; height: 12px; }
+  #view-presets .libacts2 { flex-wrap: nowrap; gap: 4px; }
+  #view-presets .libacts2 .btn { padding: 0 6px; font-size: 12px; }
+  #view-presets .libacts2 .btn.narrow { flex-basis: 30px; width: 30px; min-width: 30px; }
+  #view-presets .libside .why { margin: 0; }
+  #view-presets .libsearch { width: 190px; }
+}
+@media (max-width: 760px) {
+  #view-presets .lib { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  #view-presets .libscroll { max-height: 60vh; }
+  #view-presets .libdetail { min-height: 360px; }
+  #view-presets .libtable .c-amp { display: none; }
+}
+
+/* Favorite effects: a star at the card's top-left, mirroring the "+" badge */
+.fx-dialog .fx-filter.fx-filter-fav { color: #ffd166; }
+.fx-dialog .fx-star { all: unset; box-sizing: border-box; position: absolute; top: 5px; left: 6px; z-index: 1; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #000a; color: #fff; font-size: 14px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .12s ease, color .12s ease; }
+.fx-dialog .fx-card:hover .fx-star, .fx-dialog .fx-card:focus-within .fx-star, .fx-dialog .fx-star:focus-visible, .fx-dialog .fx-star.on { opacity: 1; }
+.fx-dialog .fx-star.on { color: #ffc531; }
+.fx-dialog .fx-star:hover { background: #000d; }
+.fx-dialog .fx-star:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+@media (hover: none) { .fx-dialog .fx-star { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .fx-dialog .fx-star { transition: none; } }

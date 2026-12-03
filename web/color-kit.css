@@ -1,0 +1,75 @@
+/* Frost web: the board mechanics of the Color skins (color.js pedals; live.js colorKit / cabKit): 1 mm = var(--mm) inside a
+   pedal, the knob layers, the footswitch as the on/off button, the LED, the switches, the display. color.css sets the look. */
+[data-gear="color"] .rig .block .colorkit > * { --mm: calc(100cqw / var(--w)); }
+
+/* ---- the floor (color.css paints it) ---- */
+[data-gear="color"] .rig .signal, [data-gear="color"] .rig .signal.board { border: 0; }
+[data-gear="color"] .rig .signal::before, [data-gear="color"] .rig .signal::after { display: none; }
+/* a soft shadow, cast straight down */
+[data-gear="color"] .rig .block { --cast: drop-shadow(0 3px 3px #0009) drop-shadow(0 12px 10px #0008) drop-shadow(0 26px 22px #0007); }
+[data-gear="color"] #view-live .rig .block .gear-art svg.colorpedal { filter: var(--cast); }
+[data-gear="color"] #view-live .rig .block:hover .gear-art svg.colorpedal { filter: brightness(1.05) var(--cast); }
+/* switched off: the LED goes out and the pedal only dims a little */
+[data-gear="color"] #view-live .rig .block.off .gear-art svg.colorpedal { filter: brightness(.8) var(--cast); }
+[data-gear="color"] .rig .block .led-dark, [data-gear="color"] .rig .block.off .led-lit { display: none; }
+[data-gear="color"] .rig .block.off .led-dark { display: inline; }
+[data-gear="color"] .rig .block.off .pedalkit { opacity: 1; filter: brightness(.8); }
+[data-gear="color"] #view-live .rig .block.empty .gear-art svg { filter: none; }
+
+/* ---- knobs: three layers, only the middle one turns ---- */
+[data-gear="color"] #view-live .rig .colorkit .knobfield { height: calc(var(--knob) + 6 * var(--mm)); }
+[data-gear="color"] #view-live .rig .colorkit .knob { position: relative; }
+[data-gear="color"] #view-live .rig .colorkit .knob > img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; filter: none; }
+[data-gear="color"] #view-live .rig .colorkit .knoblabel, [data-gear="color"] #view-live .rig .colorkit .knobvalue { top: calc(var(--knob) * .93 + 3 * var(--mm)); }   /* a margin under the knob */
+[data-gear="color"] #view-live .rig .colorkit .knoblabel { font: 400 calc(5.6 * var(--mm))/1 var(--head); letter-spacing: .02em; color: #f2f0e9; opacity: .95; max-width: none; text-shadow: 0 0 1px #0008; }
+[data-gear="color"] #view-live .rig .colorkit .knobvalue { font-size: calc(4.4 * var(--mm)); padding: calc(.7 * var(--mm)) calc(1.4 * var(--mm)); border-radius: calc(1 * var(--mm)); }
+[data-gear="color"] #view-live .rig .colorkit .knobfield:is(:hover, :focus-within, :has(.knob.turning)) .knoblabel { opacity: 0; }
+
+[data-gear="color"] #view-live .rig .colorkit .knob > img.knob-cast { inset: -25%; width: 150%; height: 150%; max-width: none; }
+/* the cap turns with the value (--pct, set by live.js on .knob); the knob shows keyboard focus as a ring */
+[data-gear="color"] #view-live .rig .colorkit .knob > img.knob-sprite { transform: rotate(calc(-135deg + 270deg * var(--pct, .5))); }
+[data-gear="color"] #view-live .rig .colorkit .knobdial:focus-within .knob { outline: none; }
+[data-gear="color"] #view-live .rig .colorkit .knobdial:has(.knobinput:focus-visible) .knob { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; border-radius: 50%; }
+
+/* ---- the footswitch is the block's on / off switch (live.js): a clear button over its picture ---- */
+[data-gear="color"] #view-live .rig .footsw, [data-gear="color"] #view-live .rig .block-sw.footsw {
+  all: unset; box-sizing: border-box; position: absolute; z-index: 2; transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer; background: none; }
+[data-gear="color"] #view-live .rig .footsw .block-sw-thumb { display: none; }
+[data-gear="color"] #view-live .rig .footsw:hover:not(:disabled) { background: radial-gradient(circle, #ffffff2e 0 45%, transparent 68%); }
+[data-gear="color"] #view-live .rig .footsw:active:not(:disabled) { background: radial-gradient(circle, #0000006b 0 46%, transparent 66%); }
+[data-gear="color"] #view-live .rig .footsw:disabled { cursor: default; }
+[data-gear="color"] #view-live .rig .footsw:focus-visible { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
+
+/* ---- toggle switches ---- */
+[data-gear="color"] #view-live .rig .colorkit .pedalswitch { display: block; width: calc(14 * var(--mm)); height: calc(14 * var(--mm)); }
+[data-gear="color"] .rig .colorkit .pswitch { display: block; width: 100%; height: 100%; background: none; box-shadow: none; border-radius: 50%; }
+[data-gear="color"] .rig .colorkit .pswitch::after { inset: 0; }
+[data-gear="color"] .rig .colorkit .pswitch img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+[data-gear="color"] .rig .colorkit .pswitch .bat { object-fit: contain; filter: drop-shadow(0 calc(.8 * var(--mm)) calc(1 * var(--mm)) #000a); }
+[data-gear="color"] .rig .colorkit .pswitch:not([aria-checked="true"]) .bat { transform: scaleY(-1); }
+[data-gear="color"] #view-live .rig .colorkit .pedalswitch .knoblabel, [data-gear="color"] .rig .colorkit .swdown { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; font: 400 calc(var(--swt, 5.8) * var(--mm))/1 var(--head); color: #f2f0e9; text-transform: uppercase; pointer-events: none; }
+[data-gear="color"] #view-live .rig .colorkit .pedalswitch .knoblabel { top: calc(-5.4 * var(--mm)); opacity: .95; }
+[data-gear="color"] .rig .colorkit .swdown { top: calc(13.6 * var(--mm)); opacity: .95; }
+
+/* ---- the cabinet: its IR selector is the display ---- */
+[data-gear="color"] #view-live .rig .pedalkit.cabkit.colorkit > .cabpick { width: 80cqw; height: 13cqw; }
+[data-gear="color"] #view-live .rig .cabpick select, [data-gear="color"] #view-live .rig .cabpick select:not([multiple]):not([size]) { font-size: 4.6cqw; color: #eaf6ff; }
+
+/* ---- the display and the EQ sliders ---- */
+[data-gear="color"] .rig .colorkit .colordisplay { position: absolute; pointer-events: none; font-size: 0; }
+[data-gear="color"] .rig .colorkit .colordisplay svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #bfe3ff40); }
+[data-gear="color"] #view-live .rig .colorkit .sliderfield .eqlabel { font: 400 calc(5.4 * var(--mm))/1 var(--head); color: #f2f0e9; }
+[data-gear="color"] #view-live .rig .colorkit .sliderfield .eqcap { background: linear-gradient(180deg, color-mix(in srgb, var(--effect-color) 70%, #fff), var(--effect-color) 46%, color-mix(in srgb, var(--effect-color) 70%, #000) 54%, color-mix(in srgb, var(--effect-color) 88%, #000)); }
+
+/* ---- under the pedals: quieter selectors, so the pedals are what you see ---- */
+[data-gear="color"] .rig .block .block-model { background: #0b0806b8; box-shadow: 0 0 0 1px #ffffff1a; }
+[data-gear="color"] .rig .gear-chip, [data-gear="color"] .rig .block .gear-name { color: #ffffffd9; }
+
+/* ---- under the pedals: room for their shadow, and no slide switch for the amp (its footswitch does it) ---- */
+[data-gear="color"] #view-live .rig .block-model { top: calc(100% + 26px); }
+[data-gear="color"] #view-live .rig .block-foot { top: calc(100% + 26px + var(--mh) + 8px); }
+[data-gear="color"] .rig .signal { padding-bottom: 112px; }
+[data-gear="color"] .rig .stripsw .switch, [data-gear="color"] .rig .stripsw .switchcap { display: none; }
+
+/* the drawings inside a pedal (pictogram, display) keep their light when the pedal is off: only the LED goes out */
+[data-gear="color"] #view-live .rig .block .gear-art svg svg { filter: none; }
