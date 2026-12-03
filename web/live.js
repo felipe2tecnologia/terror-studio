@@ -38,14 +38,14 @@ export class LiveChain {
   }
   async setParam(s, p, v) { const r = await this.ask([0x7e, 0x15, s, p, v & 255, (v >> 8) & 255]); return !!(r && r[2]); }
   async setEnabled(s, on) { const r = await this.ask([0x7e, 0x16, s, on ? 1 : 0]); return !!(r && r[2]); }
-  /** Replace block `s`. The pedal rebuilds the block and reports not-ready for a moment (about 100-300 ms, measured on a
-   *  GP-5): parameter and switch writes sent in that window are refused, so this resolves only once it is ready again. */
+  /** Replace block `s`. A queued route can still report ready before the DSP starts rebuilding it.
+   *  Wait until editing resumes, then verify the resulting type (an accepted queue can still hit a DSP limit). */
   async setType(s, type, { timeout = 3000, delay = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
     const r = await this.ask([0x7e, 0x17, s, type]);
     if (!(r && r[2])) return false;
     for (const until = Date.now() + timeout; Date.now() < until;) {
       const c = await this.chain();
-      if (c?.ready) return true;
+      if (c?.ready && c.editable) return c.types[s] === type;
       await delay(40);
     }
     return false;
@@ -583,7 +583,7 @@ export class LiveView extends EventTarget {
   redo() { return this.step('redo'); }
   async step(dir) {
     const h = this.hist, src = dir === 'undo' ? h?.undo : h?.redo, dst = dir === 'undo' ? h?.redo : h?.undo;
-    if (!src?.length || !this.live || !this.chainState?.editable || this.busy || this.stepping || this.locked) return false;   // locked: the page is playing a saved version (Compare)
+    if (!src?.length || !this.live || !this.chainState?.editable || this.paused || this.busy || this.stepping || this.locked) return false;   // paused: an exclusive device operation; locked: Compare
     this.stepping = true;
     const e = src.pop(), v = dir === 'undo' ? e.from : e.to; let ok = true;
     try {

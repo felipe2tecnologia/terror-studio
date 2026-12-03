@@ -72,7 +72,7 @@ presets, models, cabinets) stay as the pedal shows them. Each language is one
 file in `web/lang/`; [its README](../web/lang/README.md) shows how to add one.
 
 The **Skin** picker beside it changes the look of the Editor's drawn gear and
-panels: **Frost** (the default), **Vintage** or **Noir**. It only changes the
+panels: **Frost** (the default), **Vintage**, **Noir**, **Color** or **Color Dark**. It only changes the
 website, never the pedal.
 
 In every skin each block keeps its category colour, the same as on the pedal's
@@ -148,12 +148,19 @@ Choose **Add a cabinet…** in the CAB dropdown to import one for this block.
 ### Save your live sound
 
 Live edits change the current sound but are **not stored in a preset**.
-To keep them from the website (Frost 32p or later):
+Use **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z) for edits made on this page.
+These controls pause during device operations, including saving and storage
+transfers. Effect replacement waits until the pedal finishes rebuilding the
+block and confirms the requested type before further settings are written.
 
-1. In **Live vs saved**, choose **Save as preset**: a preset number. It starts
-   on the preset currently loaded; numbers marked *(replace)* are in use.
-2. Enter a **Name** (up to 16 characters) and click **Save to pedal**.
-3. Confirm. The pedal saves the sound exactly as its own PRESETS → SAVE does.
+**Compare** temporarily plays the saved preset; press it again to return to
+your edits. **Discard** reloads the saved preset after confirmation.
+
+To keep edits from the website (Frost 32p or later), **Save to slot NN**
+(Ctrl+S) saves directly to the current slot under its existing name. For a
+different destination or name, choose **Save as…**, select a preset number,
+enter a name (up to 16 characters), and confirm the save. The pedal saves the
+sound exactly as its own PRESETS → SAVE does.
 
 On the pedal: press PARA on a selected block, open **PRESETS**, choose the
 destination number, then **SAVE**. Saving to an occupied number replaces it.

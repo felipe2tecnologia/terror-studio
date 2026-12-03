@@ -39,6 +39,13 @@ try {
   assert.equal(await v.redo(), true); assert.deepEqual(sent.at(-1), ['param', 1, 2, 9]);
   assert.equal(await v.redo(), true); assert.deepEqual(sent.at(-1), ['switch', 1, false]);
   assert.equal(v.canUndo, true);
+  // Exclusive save/read operations pause the view. Keyboard undo/redo must respect that lock too.
+  const sentBeforePause = sent.length, undoBeforePause = [...v.hist.undo], redoBeforePause = [...v.hist.redo];
+  v.paused = true;
+  assert.equal(await v.undo(), false); assert.equal(await v.redo(), false);
+  assert.equal(sent.length, sentBeforePause);
+  assert.deepEqual(v.hist.undo, undoBeforePause); assert.deepEqual(v.hist.redo, redoBeforePause);
+  v.paused = false;
   v.record({ kind: 'type', s: 0, p: 0, from: 1, to: 2 });   // a new edit drops the redo branch
   assert.equal(v.canRedo, false);
   // undo/redo of a type change puts the old effect's knobs and switch back

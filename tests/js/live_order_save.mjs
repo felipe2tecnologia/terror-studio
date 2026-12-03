@@ -45,3 +45,23 @@ answer=reply(6,1);note(await counted.chain());assert.deepEqual(popups,[2,1]); //
 answer=reply(6,0).subarray(0,26);const older=await new LiveChain(async()=>answer).chain();
 assert.equal(older.refusals,null);note(older);assert.deepEqual(popups,[2,1]);   // older firmware: no popup, no error
 console.log('live order and save checks passed');
+
+// A route is queued before editor.ready goes low: only editable confirms it has finished.
+const route = new LiveChain(async q => { assert.equal(q[1], 0x17); return Uint8Array.from([0x7e, 0x17, 1]); });
+const routeStates = [
+  { ready: true, editable: false, types: [3] },   // queued, old effect still visible
+  { ready: false, editable: false, types: [3] },  // DSP rebuild
+  { ready: true, editable: false, types: [5] },   // still reading the completed snapshot
+  { ready: true, editable: true, types: [5] },
+];
+let routePolls = 0;
+route.chain = async () => { assert.ok(routeStates.length); routePolls++; return routeStates.shift(); };
+assert.equal(await route.setType(0, 5, { delay: async () => {} }), true);
+assert.equal(routePolls, 4);
+// A queue acknowledgement is not proof that the DSP accepted the effect.
+route.chain = async () => ({ ready: true, editable: true, types: [3], refusals: 1, refused: 2 });
+assert.equal(await route.setType(0, 5, { delay: async () => {} }), false);
+// Lost readiness must also remain bounded.
+route.chain = async () => null;
+assert.equal(await route.setType(0, 5, { timeout: 5, delay: async () => new Promise(r => setTimeout(r, 10)) }), false);
+console.log('effect replacement completion checks passed');
