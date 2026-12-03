@@ -13,7 +13,7 @@ const after=await live.chain();assert.deepEqual(after.order,order);assert.deepEq
 assert.equal(await live.setOrder([0,0,1,2,3,4]),false);assert.deepEqual((await live.chain()).order,order);
 // nine slots: the demo pedal has nine blocks and a block can be dropped on positions 7..9 (moveTo used to stop at 6)
 assert.equal(before.order.length,9);assert.equal(live.slotCount,9);
-const moved=[],nine={chainState:{order:[0,1,2,3,4,5,6,7,8]},selected:null,act:f=>f(),live:{setOrder:async o=>{moved.push(o);return true;}}};
+const moved=[],nine={chainState:{order:[0,1,2,3,4,5,6,7,8]},selected:null,act:f=>f(),record(){},live:{setOrder:async o=>{moved.push(o);return true;}}};
 await LiveView.prototype.moveTo.call(nine,0,8);assert.deepEqual(moved.at(-1),[1,2,3,4,5,6,7,8,0]);
 await LiveView.prototype.moveTo.call(nine,8,6);assert.deepEqual(moved.at(-1),[0,1,2,3,4,5,8,6,7]);
 await LiveView.prototype.moveTo.call(nine,3,99);assert.deepEqual(moved.at(-1),[0,1,2,4,5,6,7,8,3]);   // clamped to the last position

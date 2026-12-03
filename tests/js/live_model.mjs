@@ -39,7 +39,7 @@ Object.assign(view,{ui:{models:()=>models,addFile:(...args)=>imports.push(args)}
 view.field=(s,i)=>{knobs.push(i);return new Element('input');};
 await view.renderInspector();
 const findText=(e,t)=>e?.textContent===t?e:(e?.children||[]).map(c=>findText(c,t)).find(Boolean);
-assert.ok(findText(view.inspector,'Replace effect'),'the block offers Replace effect');
+assert.ok(findText(view.inspector,'Change amp'),'the amp strip offers Change amp');
 assert.deepEqual(knobs,[1,2,3,4,5,6]); // MODEL is no longer a knob; 6 = QUALITY (9-slot work)
 const select=view.inspector.querySelector('[data-p="0"]');
 assert.equal(select.tag,'select');assert.equal(select.children.length,65);
@@ -73,7 +73,7 @@ document.activeElement=null;await view.refresh(await live.chain());assert.equal(
 view.queue=()=>assert.fail('Add model must not write a parameter');
 select.value='add';select.dispatchEvent(new Event('change'));
 assert.deepEqual(imports,[['amps',0]]);assert.equal(select.value,0);
-assert.equal(await live.setType(0,255),true);
+assert.equal(await live.setType(0,255),true);assert.equal(await live.setType(2,255),true);   // no amp left in the chain: the strip then shows the selected (empty) block
 view.chainState=await live.chain();await view.renderInspector();
 const add=findText(view.inspector,'Add Effect');
 assert.ok(add,'an empty block offers Add Effect');
