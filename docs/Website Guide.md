@@ -127,7 +127,7 @@ resource configuration it cannot accept; the previous block then remains.
 When it refuses an effect because the chain would overload the audio processor,
 the page shows the same **DSP LIMIT** popup as the pedal's screen (or **CHAIN
 TOO BIG** when the effects do not fit its effect memory). Remove an effect or
-choose a lighter one. The popup is included in the initial Frost 0.1.0 preview.
+choose a lighter one. The popup explains why the selected effect cannot be added.
 Six visible slots do not guarantee that every heavy chain fits the DSP budget.
 See the [Effects list](Effects%20list.md) for every effect and its controls,
 and the [User Guide](User%20Guide.md) for pedal-side position changes.

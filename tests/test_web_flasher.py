@@ -7,7 +7,7 @@ IMAGES=sorted((ROOT/'build').glob('gp5-line31y*-adc/build/GP5_Frost_line_test.bi
 CONFIGURED=os.environ.get('FROST_TEST_FIRMWARE')
 IMAGE=Path(CONFIGURED).resolve() if CONFIGURED else (IMAGES[-1] if IMAGES else None)
 if CONFIGURED and not IMAGE.is_file():raise FileNotFoundError(IMAGE)
-VERSION=re.search(r'#define FROST_VERSION "([^"]+)"',(ROOT/'firmware/version.h').read_text(encoding='utf-8'))[1]
+VERSION=os.environ.get('FROST_TEST_VERSION') or re.search(r'#define FROST_VERSION "([^"]+)"',(ROOT/'firmware/version.h').read_text(encoding='utf-8'))[1]
 requires_image=unittest.skipUnless(shutil.which('node') and IMAGE,'Node.js and a staged Frost image needed')
 class WebFlasherTests(unittest.TestCase):
     @requires_image

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Published firmware tag, e.g. v0.1.0 (blank: editor only)'
+        description: 'Published firmware tag from the build manifest (blank: editor only)'
         required: false
         default: ''
         type: string
@@ -63,7 +63,7 @@ jobs:
             image="Frost_GP5_${version}.bin"
             gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern "$image" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/frost-release"
             node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages" --firmware "$RUNNER_TEMP/frost-release/$image" --checksums "$RUNNER_TEMP/frost-release/SHA256SUMS.txt" --version "$version"
-            FROST_TEST_FIRMWARE="$RUNNER_TEMP/frost-release/$image" PYTHONPATH=tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_web_flasher test_pages -v
+            FROST_TEST_FIRMWARE="$RUNNER_TEMP/frost-release/$image" FROST_TEST_VERSION="$version" PYTHONPATH=tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_web_flasher test_pages -v
           else
             node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages"
           fi
