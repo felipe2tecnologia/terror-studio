@@ -295,6 +295,11 @@ and with **EXP OFF**, the WAH stays where its **PEDAL** control is set (a fixed
 "cocked" wah). The pedal's position is not stored in presets, and moving the
 pedal does not change the PEDAL control.
 
+Terror Studio: an **EPITCH** block with **MODE PEDAL** takes CC 11 the same way.
+Heel is MIN, toe MAX (INVERT swaps them); the pitch moves toward the pedal at a
+steady speed, the whole way up in ATTACK ms and down in RELEASE ms, so short
+times follow the foot and long ones glide like a whammy's ricochet.
+
 The pedal position travels on its own light command to the audio processor,
 not as a parameter write, so sweeping it costs almost nothing even on a full
 chain.
@@ -456,6 +461,7 @@ The twelve bytes are three actions (press, double press, hold) of four bytes eac
 | 3 | CC | a switch the pedal toggles from its own state: 86 tuner, 90 bypass all, 20 to 25 the effect at that chain position |
 | 4 | CC, value A, value B | that CC with A and B in turn |
 | 5 | — | the current preset's CTL effects, each switched the other way (as the GP-5's own footswitch in FOOTSWITCH CTL) |
+| 6 | CC, value A, value B | Terror Studio, press only: "while held". That CC = A at once on the press, = B on the release. With CC 11 and an EPITCH in MODE PEDAL it is a whammy: the pitch glides to MAX while held and back when let go. Such a footswitch has no double press, hold or pair |
 
 A press runs at once when the footswitch has no double press and no hold. With a
 hold it runs on release; with a double press, 0.4 s after release. A **tap tempo**

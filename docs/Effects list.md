@@ -162,7 +162,7 @@ approximations, and high-gain aliasing is reduced rather than eliminated.
 | OCTAVE | Polyphonic Octaver | DRY, SUB OCT, OCT UP | Electro-Harmonix POG |
 | DROP | Drop Tune | DROP, MIX | — |
 | BASS | Bass Simulator: a bass line from the guitar, one octave down, as analog octave dividers do it; SUB is the octave below, DRY the guitar, TONE rounds it. Single notes only | SUB, DRY, TONE, LEVEL | Boss OC-2 style octave divider |
-| EPITCH | Envelope Pitch Shifter (by Caliel666): guitar level sweeps continuously between signed pitch endpoints (up to +/-12 semitones); MIX below 100 keeps the guitar under it | MIN, MAX, INVERT, ATTACK, RELEASE, THRESH, NOISE, MIX | — |
+| EPITCH | Envelope Pitch Shifter (by Caliel666): guitar level sweeps continuously between signed pitch endpoints (up to +/-12 semitones); MIX below 100 keeps the guitar under it. MODE ENV / ENV+NOISE follow the guitar (with or without pitch dither); MODE PEDAL follows the expression pedal (CC 11) or a "Whammy while held" footswitch, going to MAX in ATTACK ms and back in RELEASE ms | MIN, MAX, INVERT, ATTACK, RELEASE, THRESH, MODE, MIX | DigiTech Whammy style (MODE PEDAL) |
 
 ## Common controls
 
