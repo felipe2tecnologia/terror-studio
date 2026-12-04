@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Frost: pedal pictograms for the firmware</title>
+<!-- Regenerates firmware/controller/fx_icons.h from the website's pictograms (web/color_icons.js): each one drawn at
+     48 x 48 px with the website's stroke (2.4), pixels at least 45 % covered kept, one bit a pixel. Serve the repository
+     root (for example `python -m http.server 8000` there), open http://localhost:8000/tools/fx_icons.html and save the
+     text below as firmware/controller/fx_icons.h. -->
+<style>body{font:13px system-ui;margin:16px}pre{white-space:pre-wrap;font-size:10px}</style>
+<p id="state">Rendering…</p>
+<pre id="out"></pre>
+<script type="module">
+import { ICONS } from '../web/color_icons.js';
+const fx = await (await fetch('../web/effects.json')).json();
+const N = Object.keys(fx.effects).length, S = 48, lines = [];
+for (let t = 0; t < N; t++) {
+  const e = fx.effects[t], ic = e && ICONS[e.short];
+  const bytes = new Uint8Array(S * S / 8);
+  if (ic) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 48 48" fill="none" stroke="#000" color="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`;
+    const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); await img.decode();
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0, S, S);
+    const d = g.getImageData(0, 0, S, S).data;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (d[(y * S + x) * 4 + 3] >= 115) bytes[y * 6 + (x >> 3)] |= 0x80 >> (x & 7);
+  }
+  lines.push('    {' + [...bytes].map(b => '0x' + b.toString(16).padStart(2, '0')).join(',') + `},   /* ${t} */`);
+}
+document.getElementById('out').textContent = [
+  '#ifndef FROST_FX_ICONS_H', '#define FROST_FX_ICONS_H',
+  "/* The effects' pictograms of the website (web/color_icons.js, drawn in a 48 x 48 box with a 2.4 stroke), as 48 x 48",
+  ' * one-bit pictures for the pedal screen (STOMP). Generated, do not edit by hand: tools/fx_icons.html renders',
+  ' * color_icons.js in a browser at 48 px, keeps the pixels at least 45 % covered and prints this file. One entry per',
+  ' * effect type (the ids of effects.json), 6 bytes a row, the leftmost pixel in the top bit. */',
+  '#define FROST_FX_ICON_SIZE 48u',
+  `static const uint8_t frost_fx_icons[${N}][${S * S / 8}]={`, ...lines, '};', '#endif', ''].join('\n');
+document.getElementById('state').textContent = `${N} pictograms. Save the text below as firmware/controller/fx_icons.h.`;
+</script>

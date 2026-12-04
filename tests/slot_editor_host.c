@@ -1,12 +1,13 @@
 #include <stdint.h>
 #include "gp5_firmware.h"
+#include "engine/metadata.h"
 static uint32_t GP5_CYCLES_LAST,GP5_CYCLES_WORST,GP5_LATE_BLOCKS;
 #define GP5_BLOCK 64u
 #define GP5_FULL_SCALE 2147483648.0f
-static uint8_t response[80];static unsigned response_bytes,reply_count;
+static uint8_t response[128];static unsigned response_bytes,reply_count;
 static uint32_t gp5_get32(const uint8_t *p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
 static void gp5_ack(void){response_bytes=0;++reply_count;}
-static void gp5_reply(const uint8_t *p,uint32_t n){unsigned i;response_bytes=n;++reply_count;for(i=0;i<n && i<80;++i)response[i]=p[i];}
+static void gp5_reply(const uint8_t *p,uint32_t n){unsigned i;response_bytes=n;++reply_count;for(i=0;i<n && i<128;++i)response[i]=p[i];}
 #ifdef FROST_HOST_FAST_CONTROL
 #define FROST_CONTROL_SCHEDULER 1
 static void send_frame(const uint8_t *p,unsigned n){gp5_reply(p,n);}
@@ -14,7 +15,7 @@ static void send_frame(const uint8_t *p,unsigned n){gp5_reply(p,n);}
 /* 32h: stand-in for the pedal's overlay-pool admission (frost_ovl_fits, ARM
  * only): a route or preset containing host_full_type does not fit. */
 static unsigned host_full_type=255u;
-static int host_route_admit(const unsigned *t){unsigned i;for(i=0;i<6u;++i)if(host_full_type!=255u && t[i]==host_full_type)return 0;return 1;}
+static int host_route_admit(const unsigned *t){unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)if(host_full_type!=255u && t[i]==host_full_type)return 0;return 1;}
 #define FROST_ROUTE_ADMIT(t) host_route_admit(t)
 /* 32i: the real load table and estimate; the budget is a variable so other
  * tests keep their chains (default: unlimited). */
@@ -100,6 +101,7 @@ API void ge_advance(unsigned ms){now+=ms;}
 API void ge_site_command(void){fw_site_command();}   /* a website command, as bank_host.inc marks it */
 API void ge_pump(unsigned n){while(n--){ge_tick();ge_audio(1);now+=20;}}
 API unsigned ge_ready(void){return fw_editor_ready();}
+API unsigned ge_expression(void){return frost_expression_q;}
 API void ge_midi(unsigned cin,unsigned status,unsigned d1,unsigned d2){uint8_t p[4]={(uint8_t)cin,(uint8_t)status,(uint8_t)d1,(uint8_t)d2};fw_midi_event(p);}
 API unsigned ge_midi_bypass(void){return midi_bypass;}
 API unsigned ge_midi_volume(void){return midi_volume;}
@@ -121,6 +123,7 @@ API unsigned ge_tap_mode(void){return tap_mode;}
 API unsigned ge_now(void){return now;}
 API unsigned ge_led(void){return fw_active();}
 API unsigned ge_led_choice(unsigned off){return off?globals.led_off:globals.led_on;}
+API unsigned ge_chain_size(void){return globals.chain_size;}
 API void ge_tap_note(unsigned n){globals.tap_note=n;}
 API void ge_tempo_light(unsigned n){globals.tempo_light=n;}
 API void ge_tap_tempo(unsigned n){globals.tap_tempo=n;}
@@ -173,7 +176,7 @@ API unsigned ge_paint(void){unsigned i;for(i=0;i<11;++i)if(!fw_draw(0,0))return 
 API unsigned ge_pixel(unsigned i){return i<12800?pixels[i]:0;}
 API int ge_queue(unsigned slot,unsigned p,int value){return editor_queue_parameter(&editor,slot,p,value);}
 API int ge_queue_raw(unsigned slot,unsigned p,int value)
-{if(slot>=6 || p>=3)return 0;return editor_queue_raw(&editor,slot,p,editor_bits((float)value/(float)ge_dsp_scale(slot,p)));}
+{if(slot>=FROST_SLOT_COUNT || p>=3)return 0;return editor_queue_raw(&editor,slot,p,editor_bits((float)value/(float)ge_dsp_scale(slot,p)));}
 API int ge_human_meta(unsigned type,unsigned p,unsigned field)
 {const FrostControlEffect *d=frost_control_find(type);const FrostControlParameter *c;
  if(!d || p>=d->count)return -999;c=&d->p[p];
@@ -186,13 +189,14 @@ API float ge_dsp_meta(unsigned type,unsigned p,unsigned field)
 API const char *ge_human_hint(unsigned type,unsigned p){return frost_control_hint(type,p);}
 API const char *ge_human_text(unsigned slot,unsigned p)
 {static char out[32];const FrostControlEffect *d=frost_control_find(editor.types[slot]);formatted(out,&d->p[p],editor_integer(&editor,slot,p));return out;}
-API int ge_type_change(unsigned slot,unsigned type){uint8_t types[6],order[6];unsigned i;
-    for(i=0;i<6;++i){types[i]=editor.types[i];order[i]=editor.order[i];}types[slot]=(uint8_t)type;
+API int ge_type_change(unsigned slot,unsigned type){uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;
+    for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=editor.types[i];order[i]=editor.order[i];}types[slot]=(uint8_t)type;
     return editor_queue_route(&editor,types,order,editor.pre);}
 API int ge_wire(unsigned cmd,const uint8_t *p,unsigned n){response_bytes=0;return fw_command(cmd,p,n);}
-/* beta.12: the website's reorder (7E 1F o0..o5); returns its ok byte. */
-API unsigned ge_web_order(unsigned o0,unsigned o1,unsigned o2,unsigned o3,unsigned o4,unsigned o5)
-{uint8_t q[8]={0x7e,0x1f,(uint8_t)o0,(uint8_t)o1,(uint8_t)o2,(uint8_t)o3,(uint8_t)o4,(uint8_t)o5},r[8]={0};return fw_files_host(q,8,r,sizeof r)==3u?r[2]:255u;}
+/* beta.12: the website's reorder (7E 1F + one order byte per slot); returns its ok byte. */
+API unsigned ge_web_order(const uint8_t *o,unsigned n)
+{uint8_t q[2+FROST_SLOT_COUNT]={0x7e,0x1f},r[8]={0};unsigned i;if(n>FROST_SLOT_COUNT)return 255u;for(i=0;i<n;++i)q[2+i]=o[i];
+ return fw_files_host(q,2+n,r,sizeof r)==3u?r[2]:255u;}
 static uint8_t prepared[128];static unsigned prepared_bytes;
 API unsigned ge_prepare(void){prepared_bytes=fw_editor_request(prepared);return prepared_bytes;}
 API void ge_deliver(void){uint8_t r[48],status;unsigned n=dsp_link_raw(prepared,prepared_bytes,r,sizeof(r),100,&status);fw_editor_reply(status==1?r:0,status==1?n:0);}
@@ -205,7 +209,7 @@ API void ge_load_budget(uint32_t cycles){host_load_budget=cycles;}
 API uint32_t ge_load_default(void){return FROST_LOAD_BUDGET_DEFAULT;}
 API uint32_t ge_load_estimate(const unsigned *types){return frost_load_estimate(types);}
 API uint32_t ge_load_estimate_modes(const unsigned *types,const unsigned *modes){return frost_load_estimate_modes(types,modes);}
-API uint32_t ge_load_chain(void){unsigned i,t[6];for(i=0;i<6;++i)t[i]=frost_chain.slots[i].type;return frost_load_estimate(t);}
+API uint32_t ge_load_chain(void){unsigned i,t[FROST_SLOT_COUNT];for(i=0;i<FROST_SLOT_COUNT;++i)t[i]=frost_chain.slots[i].type;return frost_load_estimate(t);}
 API unsigned ge_popup(void){return popup_kind;}
 API const char *ge_message(void){const char *m=editor_message();return m?m:"";}
 API unsigned ge_preset_next(void){return preset_client.next;}
@@ -245,6 +249,17 @@ API int ge_muted(void){int32_t x[64]={0},l[64],r[64];unsigned i,before=reply_cou
 API unsigned ge_host(const uint8_t *q,unsigned n,uint8_t *out)
 {static uint8_t pl[100];unsigned r,i;pl[0]=0x7e;pl[1]=n>=2?q[1]:0;r=fw_files_host(q,n,pl,sizeof pl);for(i=0;i<r && i<100;++i)out[i]=pl[i];return r;}
 API unsigned ge_files_byte(unsigned off){return off<sizeof(host_files)?host_files[off]:0;}
+/* 9-slot work: carry a whole simulated flash between builds with different slot counts. */
+API unsigned ge_files_size(void){return sizeof(host_files);}
+API void ge_files_get(uint8_t *out){unsigned k;for(k=0;k<sizeof(host_files);++k)out[k]=host_files[k];}
+API void ge_files_set(const uint8_t *in){unsigned k;for(k=0;k<sizeof(host_files);++k)host_files[k]=in[k];++files_epoch;}
+API unsigned ge_slot_count(void){return FROST_SLOT_COUNT;}
+API unsigned ge_make_ir_group(unsigned g){char name[8];unsigned k;name[0]='i';name[1]='r';name[2]='-';name[3]=(char)('0'+g/10u);name[4]=(char)('0'+g%10u);name[5]=name[6]=name[7]=0;
+ for(k=0;k<3u*FROST_IR_RECORD_BYTES;++k)store_buf[k]=(uint8_t)k;return (unsigned)store_write_group(FROST_IR_FIRM,name,3u*FROST_IR_RECORD_BYTES);}
+API unsigned ge_ir_slots(void){return FROST_IR_SLOTS;}
+API unsigned ge_file_exists(unsigned ir,unsigned g){char name[8];
+ if(ir){name[0]='i';name[1]='r';name[2]='-';name[3]=(char)('0'+g/10u);name[4]=(char)('0'+g%10u);name[5]=name[6]=name[7]=0;return files_find(FROST_IR_FIRM,name)!=0;}
+ store_group_name(name,'p','s',(char)(g>=100u?'n':'t'),g%100u);return files_find(FROST_PST_FIRM,name)!=0;}
 API unsigned ge_rx_resets(void){return host_rx_resets;}
 API unsigned ge_fcm_client(unsigned field)
 {FrostFcmClient *c=&fcm_client;unsigned v[]={c->state,c->known,c->held_index,c->held_crc,c->failures,c->index,c->crc,c->known_b,c->held_index_b,c->held_crc_b,c->cur};return field<11?v[field]:0;}
@@ -304,7 +319,7 @@ API unsigned ge_settings_pos(void){return settings_pos;}
 API unsigned ge_settings_count(void){return settings_count(settings_menu);}
 
 API unsigned ge_ctl_mask(void){ctl_sync();return ctl_mask;}
-API void ge_set_ctl_mask(unsigned m){unsigned i;ctl_mask=m&63u;for(i=0;i<6u;++i)ctl_types[i]=editor.types[i];}
+API void ge_set_ctl_mask(unsigned m){unsigned i;ctl_mask=m&((1u<<FROST_SLOT_COUNT)-1u);for(i=0;i<FROST_SLOT_COUNT;++i)ctl_types[i]=editor.types[i];}
 API unsigned ge_ctl_mode(void){return globals.footswitch_ctl;}
 
 API const char *ge_firmware_name(void){static char s[24];settings_value(SET_FIRMWARE,s);return s;}

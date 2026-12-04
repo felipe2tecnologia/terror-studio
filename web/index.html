@@ -9,9 +9,14 @@
 <link rel="icon" href="terror_logo.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.10.0">
-<link rel="stylesheet" href="rig.css?v=1.10.0">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css?v=1.14.0">
+<link rel="stylesheet" href="rig.css?v=1.14.0">
+<link rel="stylesheet" href="color-shell.css?v=1.14.0">
+<link rel="stylesheet" href="color-kit.css?v=1.14.0">
+<link rel="stylesheet" href="color.css?v=1.14.0">
+<link rel="stylesheet" href="color-ui.css?v=1.14.0">
+<link rel="stylesheet" href="color-dark.css?v=1.14.0">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -46,11 +51,14 @@
 
 <div class="main">
   <header class="topbar">
+    <div class="studiobrand"><img src="frost_logo_clear.png" alt="Frost Studio" width="61" height="40"></div>
+    <div class="studiopreset" id="studio-preset-slot"></div>
     <div class="breadcrumb" id="breadcrumb">STUDIO / LIVE EDITOR</div>
     <div class="topright">
-      <select class="skinpick" id="skin" aria-label="Skin"><option value="terror">Skin · Terror</option><option value="frost">Skin · Frost</option><option value="vintage">Skin · Vintage</option><option value="noir">Skin · Noir</option></select>
+      <button class="studiosearch" id="studio-search" type="button" title="Search presets (Ctrl+K)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+      <select class="skinpick" id="skin" aria-label="Skin"><option value="terror">Skin · Terror</option><option value="frost">Skin · Frost</option><option value="vintage">Skin · Vintage</option><option value="noir">Skin · Noir</option><option value="color">Skin · Color</option><option value="colordark">Skin · Color Dark</option></select>
       <label class="lang"><span class="langicon" aria-hidden="true">🌐</span><select data-lang-select aria-label="Language"><option value="en">English</option></select></label>
-      <div class="status" id="status" data-kind="off" role="status" aria-live="polite"><span class="dot"></span><span id="status-text">Not connected</span></div>
+      <div class="status" id="status" data-kind="off" role="status" aria-live="polite"><span class="dot"></span><b class="statusdev">GP-5</b><span id="status-text">Not connected</span></div>
       <a class="btn primary" id="install-start" href="#firmware">Install Terror Studio</a>
       <button class="btn ghost" id="connect">Connect GP-5</button>
     </div>
@@ -63,12 +71,13 @@
     <section id="view-live" class="view" aria-labelledby="h-live">
       <div class="heading editor-heading">
         <h1 id="h-live" class="sr">Editor</h1>
+        <div class="studiotitle" id="studio-preset-title" aria-hidden="true"><span class="stnum" id="studio-title-num"></span><span class="stname" id="studio-title-name"></span></div>
         <div class="eyebrow">Live editor</div>
         <div class="headingbuttons">
           <div class="presetnav" id="preset-nav" role="group" aria-label="Preset on the pedal" hidden>
             <button class="btn small ghost" id="preset-prev" type="button" aria-label="Load the previous preset" title="Previous preset">◀</button>
             <button class="presetnavname" id="preset-nav-open" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="preset-pick" title="Choose a preset">
-              <span id="preset-nav-name" aria-live="polite">No preset</span><span class="presetcaret" aria-hidden="true">▾</span>
+              <span class="presetdot" id="preset-dirty" hidden aria-hidden="true" title="Unsaved changes"></span><span class="presetnum" id="preset-nav-num" hidden></span><span id="preset-nav-name" aria-live="polite">No preset</span><span class="presetcaret" aria-hidden="true">▾</span>
             </button>
             <button class="btn small ghost" id="preset-next" type="button" aria-label="Load the next preset" title="Next preset">▶</button>
             <button class="btn small ghost presetshare" id="preset-share" type="button" title="Share this preset (as saved on the pedal) with the community">Share</button>
@@ -78,7 +87,11 @@
               <div class="presetpickfoot" id="preset-pick-count" role="status"></div>
             </div>
           </div>
-          <span id="edit-state" class="pill" hidden></span>
+          <div class="presetmeta">
+            <span id="edit-state" class="presetstate" role="status" hidden></span>
+            <span id="compare-banner" class="comparebanner" role="status" hidden><b>Playing the saved version</b><small>Your edits are kept. Press Compare to go back to them.</small></span>
+            <span id="demo-badge" class="demobadge" hidden title="Nothing is sent to a pedal or stored: presets live in this page until you reload it.">Demo · simulated pedal</span>
+          </div>
         </div>
         <button class="btn small ghost" id="spectrum-toggle" type="button" aria-pressed="false" title="See the guitar's frequencies live, after the effects, while you turn the knobs">Spectrum</button>
         <span class="draghint"><span class="draggrip" aria-hidden="true"></span>Drag &amp; drop pedals to reorder</span>
@@ -107,11 +120,23 @@
               <span class="micro" id="chain-mode-note"></span>
             </div>
             <span class="dspload" id="dsp-load" hidden title="Estimated DSP load of this chain, added up as the pedal does: at 100% the pedal refuses one more effect (DSP LIMIT)"><span class="dspbar" aria-hidden="true"><i></i></span><span class="dsptext"></span></span>
+            <div class="edittools" id="edit-tools" role="group" aria-label="Edit tools">
+              <button id="undo-edit" class="btn small ghost iconbtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><span class="glyph">↶</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h8a5 5 0 010 10H8"/></svg></button>
+              <button id="redo-edit" class="btn small ghost iconbtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><span class="glyph">↷</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l4 4-4 4"/><path d="M17 8H9a5 5 0 000 10h3"/></svg></button>
+              <button id="compare-saved" class="btn small ghost" type="button" aria-pressed="false" title="Hear the saved version, then come back to your edits" disabled><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M11 3l3 3-3 3"/><path d="M17 14H6M9 11l-3 3 3 3"/></svg>Compare</button>
+              <button id="discard-edits" class="btn small ghost" type="button" title="Throw the edits away and reload the saved preset" disabled>Discard</button>
+              <button id="stock-compare" class="btn small ghost" type="button" aria-pressed="false" aria-controls="stock-panel" title="Show where your Frost blocks would sit in the stock GP-5 chain (layout only)">Stock GP-5</button>
+            </div>
             <div class="savebar" id="savebox">
-              <span class="savestate" id="save-state">No changes from this page yet.</span>
-              <label><span class="inputlabel">Save as preset</span><select id="save-slot"></select></label>
-              <label><span class="inputlabel">Name</span><input id="save-name" maxlength="16" placeholder="e.g. MY CLEAN" autocomplete="off"></label>
-              <button id="save-preset" class="btn primary" disabled>Save to pedal</button>
+              <div class="savesplit">
+                <button id="save-preset" class="btn primary" type="button" title="Save to the current slot (Ctrl+S)" disabled>Save to slot</button>
+                <button id="save-as-toggle" class="btn ghost" type="button" aria-expanded="false" aria-controls="save-as" title="Save under another slot or name"><span class="glyph">Save as…</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
+              </div>
+              <div class="saveas" id="save-as" role="group" aria-label="Save as" hidden>
+                <label><span class="inputlabel">Slot</span><select id="save-slot"></select></label>
+                <label><span class="inputlabel">Name</span><input id="save-name" maxlength="16" placeholder="e.g. MY CLEAN" autocomplete="off"></label>
+                <button id="save-as-go" class="btn primary" type="button" disabled>Save</button>
+              </div>
               <span id="save-why" class="why"></span>
             </div>
           </div>
@@ -128,6 +153,7 @@
           </div>
           <div class="spectrum" id="spectrum" role="group" aria-label="Spectrum of the guitar, after the effects"></div>
         </div>
+        <section class="stockpanel" id="stock-panel" aria-label="Stock GP-5 layout comparison" hidden></section>
         <div class="inspector" id="inspector" aria-live="polite"></div>
         <dialog class="fx-dialog" id="fx-dialog" aria-labelledby="fx-title">
           <div class="fx-dialoghead"><div><div class="eyebrow">Frost collection</div><h2 id="fx-title">Effects library</h2><p id="fx-target">Select a slot</p></div>
@@ -232,31 +258,42 @@
       </section>
     </section>
 
-    <!-- Presets -->
+    <!-- Presets (Library) -->
     <section id="view-presets" class="view" aria-labelledby="h-presets" hidden>
-      <div class="heading"><div><div class="eyebrow">Saved sounds</div><h1 id="h-presets">Presets.</h1><p>Load a saved sound to play it, reorder, rename or delete presets, and back up everything on the pedal to a file. Loading replaces unsaved live edits. Song parts reference preset numbers: moving, replacing or deleting a preset changes what those parts play.</p></div></div>
-      <div class="grid2 wide">
-        <div class="panel pad">
-          <div class="panelhead flat"><div><div class="paneltitle">On the pedal</div><div class="micro" id="presets-summary">Connect to read the pedal.</div></div></div>
-          <label class="search"><span class="sr">Search presets</span><input id="preset-search" type="search" placeholder="Search by name or number" autocomplete="off" spellcheck="false" disabled></label>
-          <ul id="preset-list" class="library"></ul>
+      <div class="libhead">
+        <h1 id="h-presets">Presets<span class="libstop">.</span></h1>
+        <div class="libbackup">
+          <div class="libbackupinfo"><div id="lib-last" class="liblast" hidden></div><div id="lib-count" class="libsub"></div></div>
+          <button id="backup" class="btn primary" disabled><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14v2h12v-2"/></svg><span>Back up now</span></button>
         </div>
-        <div class="panel pad">
-          <div class="paneltitle">Backup</div>
-          <p class="hint">One file with every preset, AMP model and cabinet. Restoring replaces them all on the pedal.</p>
-          <div class="actions">
-            <button id="backup" class="btn primary" disabled>Back up everything</button>
-            <label class="btn ghost" id="restore-label">Restore backup<input id="restore-file" type="file" accept=".frostbackup,application/json" hidden></label>
-          </div>
+      </div>
+      <div class="lib">
+        <aside class="libside" aria-labelledby="lib-side-title">
+          <h2 id="lib-side-title" class="libsidetitle">On this computer</h2>
+          <button id="backup-card" class="libcard" type="button"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v8h11V8M8 11.5h4"/></svg><span class="libcardtext"><b>Back up everything</b><small>One file: every preset, AMP model and cabinet.</small></span></button>
+          <label class="libcard" id="restore-label"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V4M6.5 7.5L10 4l3.5 3.5M4 14v2h12v-2"/></svg><span class="libcardtext"><b>Restore backup</b><small>Replaces everything on the pedal with the file.</small></span><input id="restore-file" type="file" accept=".frostbackup,application/json" hidden></label>
+          <label class="libcard" id="import-label"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14v2h12v-2"/></svg><span class="libcardtext"><b>Import preset</b><small>A .frostpreset file, into the slot below.</small></span><input id="import-file" type="file" accept=".frostpreset,application/json" hidden></label>
+          <label class="libimportslot"><span class="inputlabel">Import into</span><select id="import-slot"></select></label>
           <p id="backup-state" class="why"></p>
-          <div class="paneltitle gap">Single presets</div>
-          <p class="hint">Download one preset as a file with its row's <b>Download</b> button, or import a preset file into a preset number. The file keeps the effects and settings and carries the AMP models and cabinets the preset uses; on import you choose the MODEL and CAB numbers to store them at.</p>
-          <div class="inputrow">
-            <label><span class="inputlabel">Import into</span><select id="import-slot"></select></label>
-            <label class="btn ghost" id="import-label">Import preset<input id="import-file" type="file" accept=".frostpreset,application/json" hidden></label>
+          <p class="libnote">Song parts refer to preset numbers: moving, replacing or deleting a preset changes what those parts play. To save the current sound, use <b>Save to slot</b> or <b>Save as…</b> in the Editor.</p>
+        </aside>
+        <section class="libmain" aria-labelledby="lib-main-title">
+          <div class="libmainhead">
+            <h2 id="lib-main-title" class="libtitle">On GP-5</h2><span id="presets-summary" class="libsub">Connect to read the pedal.</span>
+            <div class="libseg" role="group" aria-label="Show presets"><button type="button" data-f="all" aria-pressed="true">All</button><button type="button" data-f="used" aria-pressed="false">Used</button><button type="button" data-f="empty" aria-pressed="false">Empty</button></div>
+            <label class="libsearch"><span class="sr">Filter presets</span><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><input id="preset-search" type="search" placeholder="Filter by name or amp" autocomplete="off" spellcheck="false" disabled></label>
           </div>
-          <div class="help">To save the current sound, use <b>Save to pedal</b> in the Live editor, or on the pedal: <b>PRESETS → SAVE</b>.</div>
-        </div>
+          <div id="lib-bar" class="libbar" hidden>
+            <label class="libcheck"><input id="lib-all" type="checkbox" aria-label="Select all shown"><i></i></label><b id="lib-selcount">1 selected</b>
+            <button type="button" class="libact" id="lib-export">Export</button>
+            <button type="button" class="libact" id="lib-move">Move to…</button>
+            <button type="button" class="libact danger" id="lib-clear">Clear…</button>
+          </div>
+          <div class="libscroll">
+            <table class="libtable"><thead><tr><th class="c-check"></th><th class="c-slot">Slot</th><th class="c-name">Name</th><th class="c-chain">Chain</th><th class="c-amp">Amp</th></tr></thead><tbody id="preset-list"></tbody></table>
+          </div>
+        </section>
+        <aside class="libdetail" id="lib-detail" aria-label="Selected preset"></aside>
       </div>
     </section>
 
@@ -292,7 +329,7 @@
 
     <!-- About -->
     <section id="view-about" class="view" aria-labelledby="h-about" hidden>
-      <div class="heading"><div><div class="eyebrow">Open, experimental, community-driven</div><h1 id="h-about">About Terror Studio.</h1><p>Terror Studio adds a live looper, the M-VAVE Chocolate Plus footswitch controller, GP-5 light colours and a Portuguese interface to Frost, the custom firmware for the Valeton GP-5: a six-slot effects chain with AMP models, cabinet IRs, presets, tuner and drop tune.</p></div></div>
+      <div class="heading"><div><div class="eyebrow">Open, experimental, community-driven</div><h1 id="h-about">About Terror Studio.</h1><p>Terror Studio adds a live looper, the M-VAVE Chocolate Plus footswitch controller, GP-5 light colours and a Portuguese interface to Frost, the custom firmware for the Valeton GP-5: a nine-slot effects chain with AMP models, cabinet IRs, presets, tuner and drop tune.</p></div></div>
       <div class="grid2">
         <div class="panel pad support">
           <div class="paneltitle">Built on Frost</div>
@@ -318,7 +355,7 @@
       </div>
     </section>
 
-    <footer class="footer">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI). <span class="credit">Terror Studio is built on <a href="https://github.com/freelender/frost-gp5" target="_blank" rel="noopener">Frost</a> by aLeX (freelender) and <a href="https://github.com/OpenGP5/OpenGP5" target="_blank" rel="noopener">OpenGP5</a>, under the MIT license.</span></footer>
+    <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI)."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI).</span><span class="credit">Terror Studio is built on <a href="https://github.com/freelender/frost-gp5" target="_blank" rel="noopener">Frost</a> by aLeX (freelender) and <a href="https://github.com/OpenGP5/OpenGP5" target="_blank" rel="noopener">OpenGP5</a>, under the MIT license.</span><span class="stline"><span id="studio-live-text">Live: every change plays on the pedal, nothing is stored until you save</span><i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
   </main>
 </div>
 </div>
@@ -339,6 +376,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.10.0"></script>
+<script type="module" src="app.js?v=1.14.0"></script>
 </body>
 </html>

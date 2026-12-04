@@ -6,6 +6,7 @@
  * runs the controller's exchange-done handler. Host check, not a pedal test. */
 #define FROST_IR_LINK 1
 #define FROST_IRL_HOST 1
+#define FROST_IRL_CAPTURE 1   /* the first-bad-frame capture (diagnostic builds) */
 #include "../engine/bundle.c"
 #include <string.h>
 #if defined(_WIN32)
@@ -20,6 +21,19 @@ static float ws_spectrum[FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE];
 #endif
 static unsigned ln_assets_busy;
 #define FROST_IRL_ASSETS_BUSY ln_assets_busy
+#ifdef FROST_IRL_TIMED
+/* Timed wire (2026-12-01): every block advances a cycle clock by ln_next (one period by
+ * default). An exchange started less than LN_SLAVE_REARM after the previous one catches the
+ * slave before its interrupt re-armed it: the slave stays shifted, as on the pedal. */
+#define LN_SLAVE_REARM 262000u
+#ifndef FROST_IRL_NEAR_GAP
+#define FROST_IRL_NEAR_GAP 240000u
+#endif
+static uint32_t ln_clock,ln_next=278494u,ln_kick_clock,ln_kick_seen;
+#undef FROST_IRL_CLOCK
+#define FROST_IRL_CLOCK() ln_clock
+API void ln_gap(unsigned cycles){ln_next=cycles;}
+#endif
 #include "../firmware/dsp/ir_link.h"
 #include "../firmware/controller/ir_link.h"
 #ifdef FROST_USB_AUDIO
@@ -40,7 +54,7 @@ static unsigned ln_starts_seen,ln_lag,ln_deliver=1,ln_ctl_skip,ln_shifted,ln_ms,
 API void ln_init(unsigned two)
 {
     ln_assets_busy=0;
-    unsigned types[6]={FROST_IR,255,255,255,255,255};
+    unsigned types[FROST_SLOT_COUNT];{unsigned k;for(k=0;k<FROST_SLOT_COUNT;++k)types[k]=k?255u:FROST_IR;}
     memset(&frost_chain,0,sizeof frost_chain);memset(&ws,0,sizeof ws);
     if(two)types[1]=FROST_IR;
     frost_chain_init(&frost_chain);
@@ -57,8 +71,11 @@ API void ln_init(unsigned two)
 #endif
     frost_ir_remote_pending=2u;frost_ir_bypass=0;frost_ir_bypass_pending=2u;frost_ir_remote_fn=frost_irl_stream;
     frost_irl_init();irl_start();
-    ln_starts_seen=frost_irl_host_starts;ln_lag=0;ln_deliver=1;ln_ctl_skip=0;frost_irl_host_busy=0;ln_shifted=0;ln_ms=0;ln_lost_seen=irl.lost;irl_seen_blocks=0;irl_quiet_since=0;
+    ln_starts_seen=frost_irl_host_starts;ln_lag=0;ln_deliver=1;ln_ctl_skip=0;frost_irl_host_busy=0;ln_shifted=0;ln_ms=0;ln_lost_seen=irl.lost;irl_seen_blocks=0;irl_quiet_since=0;irl_local_pending=0;irl_local_rearms=0;
     irl_flash_depth=irl_flash_writes=0;irl_host_pause_fail=irl_host_resume_fail=irl_host_controls=0;
+#ifdef FROST_IRL_TIMED
+    ln_clock=0;ln_next=278494u;ln_kick_seen=0;
+#endif
 }
 API int ln_load(unsigned slot,const float *h,unsigned taps)
 {
@@ -66,6 +83,29 @@ API int ln_load(unsigned slot,const float *h,unsigned taps)
     return frost_ir_load(frost_chain.slots[slot].state.ir,h,taps);
 }
 API float ln_level(unsigned slot){return frost_chain.slots[slot].target[0];}
+API unsigned ln_parameter(unsigned slot,unsigned p,float value){return frost_chain_set(&frost_chain,slot,p,value);}
+/* Last complete payload, immediately before TAG: exercise every permitted
+ * slave offset, including the end of the allocated RX frame. */
+API unsigned ln_payload_words(unsigned lag,uint32_t *out)
+{
+    unsigned i,b,offset=lag+4u*(1u+FROST_IRL_W_TAG-FROST_IRL_BLOCK);
+    uint8_t *bytes=(uint8_t *)frost_irl_host_rx;const uint8_t *p=bytes+offset;
+    if(lag>FROST_IRL_PAD)return 0;
+    memset(bytes,0xa5,sizeof frost_irl_host_rx);
+    for(i=0;i<FROST_IRL_BLOCK;++i){
+        uint32_t value=0x80000000u^(i*0x9e3779b9u);
+        for(b=0;b<4u;++b)bytes[offset+4u*i+b]=(uint8_t)(value>>(8u*b));
+    }
+    if(!((uintptr_t)p&3u)){
+        const uint32_t *words=(const uint32_t *)(const void *)p;
+        for(i=0;i<FROST_IRL_BLOCK;++i)out[i]=words[i];
+    }else{
+        FrostIrlReader reader=frost_irl_reader(p);
+        for(i=0;i<FROST_IRL_BLOCK;++i)out[i]=frost_irl_next(&reader);
+        if((const uint8_t *)reader.word>bytes+sizeof frost_irl_host_rx)return 0;
+    }
+    return 1;
+}
 static void ln_wire(void)
 {
 #ifdef FROST_USB_AUDIO
@@ -90,11 +130,17 @@ API int ln_block(const float *in,float *out)
 #ifdef FROST_USB_AUDIO
     for(unsigned i=0;i<64;++i)FROST_MEDIA_RECORD[i]=((FROST_IRL->block+1u)<<16)|i;
 #endif
+#ifdef FROST_IRL_TIMED
+    ln_clock+=ln_next;ln_next=278494u;
+#endif
     frost_irl_block_begin();
     r=frost_chain_process_guarded(&frost_chain,in,out,64,0);
     frost_irl_block_end();
 
     {unsigned kicked=frost_irl_host_starts!=ln_starts_seen;
+#ifdef FROST_IRL_TIMED
+     if(kicked){if(ln_kick_seen && ln_clock-ln_kick_clock<LN_SLAVE_REARM)ln_shifted=1;ln_kick_clock=ln_clock;ln_kick_seen=1;}
+#endif
      if(kicked){ln_starts_seen=frost_irl_host_starts;if(ln_deliver)ln_wire();}
      /* the controller's main loop: 1.45 ms per block, its 20 ms re-arm when no
       * valid frame arrived. A re-arm while the DSP keeps clocking lands
@@ -124,7 +170,7 @@ API unsigned ln_finish_busy(void)
     return frost_irl_host_finishes-before;
 }
 API void ln_commit_alone(unsigned on){frost_chain_commit_alone=on;}
-API int ln_route(const unsigned *types){unsigned order[6]={0,1,2,3,4,5};return frost_chain_request_route(&frost_chain,types,order,6);}
+API int ln_route(const unsigned *types){unsigned order[FROST_SLOT_COUNT],t[FROST_SLOT_COUNT],i;for(i=0;i<FROST_SLOT_COUNT;++i){order[i]=i;t[i]=i<6u?types[i]:255u;}return frost_chain_request_route(&frost_chain,t,order,6);}
 API unsigned ln_type(unsigned i){return frost_chain.slots[i].type;}
 API unsigned ln_remote(void){return frost_ir_remote;}
 API unsigned ln_transition(void){return frost_chain.transition;}
@@ -132,10 +178,12 @@ API unsigned ln_stat(unsigned i)
 {
     const FrostIrlState *s=FROST_IRL;
     uint32_t v[]={s->frames_ok,s->frames_bad,s->busy,s->switches,s->block,s->ready,s->version[0],s->version[1],
-                  irl.blocks,irl.refused,irl.ready,s->good_run,s->bad_run,frost_irl_host_starts,s->resyncs,irl.lost};
+                  irl.blocks,irl.refused,irl.ready,s->good_run,s->bad_run,frost_irl_host_starts,s->resyncs,irl.lost,
+                  s->kick_skips,s->kick_min,s->kick_near};
     return i<sizeof v/sizeof v[0]?v[i]:0;
 }
 API float ln_scale(unsigned j){return FROST_IRL->scale[j];}
+API unsigned ln_capture(unsigned i){return i?FROST_IRL->cap[i-1u]:FROST_IRL->cap_n;}   /* 0: entries, then the 15 words */
 /* Kernel alone: q[512] taps, in[64] new inputs per call; history kept. */
 static IrcStream ln_k;
 API void ln_kernel_reset(const int16_t *q){unsigned i;irc_clear(&ln_k);for(i=0;i<256;++i)ln_k.q[i]=(uint16_t)q[2*i]|((uint32_t)(uint16_t)q[2*i+1]<<16);}

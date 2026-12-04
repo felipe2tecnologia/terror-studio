@@ -10,23 +10,24 @@
 #pragma GCC optimize ("Os")
 #endif
 #ifdef FROST_LOAD_ADMIT
-/* beta.10: SPACE MODE of each slot for the load estimate (route changes keep
- * the slot's current mode; a new SPACE starts at its default). */
+/* beta.10: SPACE MODE (and NAM QUALITY, 9-slot work) of each slot for the load
+ * estimate (route changes keep the slot's current value; a new block starts at
+ * its default). */
 FROST_XCODE static void frost_slots_modes(const FrostChain *chain,const unsigned *types,unsigned *modes)
 {
-    unsigned i;
-    for(i=0;i<FROST_SLOTS;++i)modes[i]=types[i]==FROST_RV6 && chain->slots[i].type==FROST_RV6?
-        (unsigned)(chain->slots[i].target[3]+0.5f):FROST_LOAD_MODE_UNKNOWN;
+    unsigned i,k;
+    for(i=0;i<FROST_SLOTS;++i){k=frost_load_mode_param(types[i]);
+        modes[i]=k<FROST_PARAMETERS && chain->slots[i].type==types[i]?(unsigned)(chain->slots[i].target[k]+0.5f):FROST_LOAD_MODE_UNKNOWN;}
 }
-/* A MODE edit of SPACE in slot: refused only when the chain would not fit and
- * the new mode costs more than the current one. */
+/* A SPACE MODE or NAM QUALITY edit in slot: refused only when the chain would
+ * not fit and the new value costs more than the current one. */
 unsigned frost_slots_mode_fits(const FrostChain *chain,unsigned slot,float mode);
 FROST_XCODE unsigned frost_slots_mode_fits(const FrostChain *chain,unsigned slot,float mode)
 {
-    unsigned i,types[FROST_SLOTS],modes[FROST_SLOTS],m=(unsigned)(mode+0.5f);
+    unsigned i,t=chain->slots[slot].type,types[FROST_SLOTS],modes[FROST_SLOTS],m=mode>0.0f?(unsigned)(mode+0.5f):0u;
     for(i=0;i<FROST_SLOTS;++i)types[i]=chain->slots[i].type;
     frost_slots_modes(chain,types,modes);
-    if(m>4u || modes[slot]>4u || frost_load_rv6_mode[m]<=frost_load_rv6_mode[modes[slot]])return 1;
+    if(m>=(t==FROST_RV6?5u:2u) || modes[slot]>=(t==FROST_RV6?5u:2u) || frost_load_mode_cost(t,m)<=frost_load_mode_cost(t,modes[slot]))return 1;
     modes[slot]=m;return frost_load_fits_modes(types,modes);
 }
 #endif
@@ -44,9 +45,18 @@ FROST_COLD unsigned frost_slots_request_route(FrostSlotProtocol *s,FrostChain *c
     if(!FROST_ROUTE_ADMIT(types))return FROST_SLOT_CHAIN_FULL;
 #endif
 #ifdef FROST_LOAD_ADMIT
-    {unsigned modes[FROST_SLOTS];frost_slots_modes(chain,types,modes);if(!frost_load_fits_modes(types,modes))return FROST_SLOT_DSP_LIMIT;}
+    unsigned lite=0;
+    {unsigned i,modes[FROST_SLOTS];frost_slots_modes(chain,types,modes);
+     if(!frost_load_fits_modes(types,modes)){
+         /* 9-slot work: a NAM added to a full chain starts in LITE when that fits. */
+         for(i=0;i<FROST_SLOTS;++i)if(types[i]==FROST_FCM && chain->slots[i].type!=FROST_FCM){modes[i]=1u;lite|=1u<<i;}
+         if(!lite || !frost_load_fits_modes(types,modes))return FROST_SLOT_DSP_LIMIT;
+     }}
 #endif
     if(!frost_chain_request_route(chain,types,order,pre_count))return FROST_SLOT_BAD_ROUTE;
+#ifdef FROST_LOAD_ADMIT
+    chain->pending_policy_value=lite;   /* applied at the route commit (engine/chain.c) */
+#endif
     frost_slots_legacy_changed(s);return FROST_SLOT_APPLIED;
 }
 FROST_COLD unsigned frost_slots_request_preset(FrostSlotProtocol *s,FrostChain *chain,const FrostPreset *preset,uint32_t expected_revision)
@@ -60,7 +70,8 @@ FROST_COLD unsigned frost_slots_request_preset(FrostSlotProtocol *s,FrostChain *
      if(!FROST_ROUTE_ADMIT(types))return FROST_SLOT_CHAIN_FULL;
 #endif
 #ifdef FROST_LOAD_ADMIT
-     {unsigned modes[FROST_SLOTS];for(i=0;i<FROST_SLOTS;++i)modes[i]=types[i]==FROST_RV6?(unsigned)(preset->parameters[i][3]+0.5f):FROST_LOAD_MODE_UNKNOWN;
+     {unsigned k,modes[FROST_SLOTS];for(i=0;i<FROST_SLOTS;++i){k=frost_load_mode_param(types[i]);
+      modes[i]=k<FROST_PARAMETERS?(unsigned)(preset->parameters[i][k]+0.5f):FROST_LOAD_MODE_UNKNOWN;}
       if(!frost_load_fits_modes(types,modes))return FROST_SLOT_DSP_LIMIT;}
 #endif
     }
@@ -90,7 +101,7 @@ FROST_CTL_RAM static unsigned frost_slots_apply(FrostSlotProtocol *s,FrostChain 
     if(v[3]!=s->revision)return FROST_SLOT_STALE_REVISION;
     if(s->revision==UINT32_MAX)return FROST_SLOT_REVISION_EXHAUSTED;
     if(v[2]==FROST_SLOT_ENABLE_MASK){
-        if(v[4] || v[5]!=FROST_EMPTY || v[6]!=FROST_SLOT_UNUSED || v[7]>63u)return FROST_SLOT_BAD_FRAME;
+        if(v[4] || v[5]!=FROST_EMPTY || v[6]!=FROST_SLOT_UNUSED || v[7]>(1u<<FROST_SLOTS)-1u)return FROST_SLOT_BAD_FRAME;
         for(i=0;i<FROST_SLOTS;++i)if(chain->slots[i].type==FROST_EMPTY && (v[7]&(1u<<i)))return FROST_SLOT_BAD_VALUE;
         for(i=0;i<FROST_SLOTS;++i)if(chain->slots[i].type!=FROST_EMPTY)(void)frost_chain_enable(chain,i,(v[7]>>i)&1u);
     }else{
@@ -100,7 +111,7 @@ FROST_CTL_RAM static unsigned frost_slots_apply(FrostSlotProtocol *s,FrostChain 
         union { uint32_t u;float f; } value;value.u=v[7];
         if(v[6]>=d->parameter_count)return FROST_SLOT_BAD_PARAMETER;
 #ifdef FROST_LOAD_ADMIT
-        if(slot->type==FROST_RV6 && v[6]==3u && !frost_slots_mode_fits(chain,v[4],value.f))return FROST_SLOT_DSP_LIMIT;
+        if(v[6]==frost_load_mode_param(slot->type) && !frost_slots_mode_fits(chain,v[4],value.f))return FROST_SLOT_DSP_LIMIT;
 #endif
         if(!frost_chain_set(chain,v[4],v[6],value.f))return FROST_SLOT_BAD_VALUE;
     }else{
@@ -125,7 +136,7 @@ static void frost_route_snapshot(const FrostSlotProtocol *s,const FrostChain *ch
         frost_wire_put32(reply+28,chain->pre_count);
         for(i=0;i<FROST_SLOTS;++i){
             reply[32+i]=(uint8_t)chain->slots[i].type;
-            reply[38+i]=(uint8_t)chain->order[i];
+            reply[32+FROST_SLOTS+i]=(uint8_t)chain->order[i];
         }
     }
 }
@@ -151,25 +162,25 @@ static unsigned frost_route_apply(FrostSlotProtocol *s,FrostChain *chain,const u
     /* Route retries must precede BUSY: accepted routes are asynchronous. */
     if(s->cached && v[1]==s->last_write[1]){
         if(s->cached!=FROST_CACHE_ROUTE)return FROST_SLOT_BAD_REQUEST_ID;
-        for(i=0;i<8;++i)if(v[i]!=s->last_write[i])return FROST_SLOT_BAD_REQUEST_ID;
+        for(i=0;i<FROST_SLOT_RECEIPT_WORDS;++i)if(v[i]!=s->last_write[i])return FROST_SLOT_BAD_REQUEST_ID;
         return FROST_SLOT_REPLAYED;
     }
     status=frost_slots_request_route(s,chain,types,order,v[3],v[2]);
     if(status!=FROST_SLOT_APPLIED)return status;
-    for(i=0;i<8;++i)s->last_write[i]=v[i];
+    for(i=0;i<FROST_SLOT_RECEIPT_WORDS;++i)s->last_write[i]=v[i];
     s->cached=FROST_CACHE_ROUTE;
     return chain->transition?FROST_SLOT_ACCEPTED:FROST_SLOT_APPLIED;
 }
 void frost_route_command(FrostSlotProtocol *s,FrostChain *chain,
     const uint8_t *request,unsigned bytes,uint8_t *reply)
 {
-    uint32_t v[8]={0};unsigned i,types[FROST_SLOTS],order[FROST_SLOTS];
+    uint32_t v[FROST_SLOT_RECEIPT_WORDS]={0};unsigned i,types[FROST_SLOTS],order[FROST_SLOTS];
     unsigned status=FROST_SLOT_BAD_FRAME,valid=0;
     if(request && bytes>=12)v[1]=frost_wire_get32(request+8);
     if(request && bytes==FROST_ROUTE_WRITE_REQUEST_BYTES && request[0]==0x42 && request[1]==0x7f &&
        request[2]==FROST_ROUTE_WRITE_REQUEST_BYTES && !request[3]){
-        for(i=0;i<7;++i)v[i]=frost_wire_get32(request+4+4*i);
-        for(i=0;i<FROST_SLOTS;++i){types[i]=request[20+i];order[i]=request[26+i];}
+        for(i=0;i<FROST_ROUTE_WRITE_WORDS;++i)v[i]=frost_wire_get32(request+4+4*i);
+        for(i=0;i<FROST_SLOTS;++i){types[i]=request[20+i];order[i]=request[20+FROST_SLOTS+i];}
         valid=1;status=frost_route_apply(s,chain,v,types,order);
     }
     frost_route_snapshot(s,chain,reply,FROST_ROUTE_WRITE_COMMAND,v[1],status,valid);

@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "effect.h"
 #include "hot_code.h"
 #include "../effects/gain/gain.h"
@@ -25,10 +26,26 @@ static void overdrive_reset(FrostEffectState *s)
 { frost_overdrive_reset(&s->overdrive); }
 FROST_HOT FROST_LARGE_ONLY static float overdrive_sample(FrostEffectState *s,float x,const float *p)
 { return frost_overdrive_sample(&s->overdrive,x,p); }
-static void delay_reset(FrostEffectState *s){frost_delay_reset(s->delay);}
+/* Boot-region callback (memory rule: its size must not change). frost_delay_reset, written so
+ * the base is one add of a modified immediate: with the ring's position under 64 KB
+ * (half-rate delays, 2026-12-01) GCC otherwise picks a movw sequence 12 bytes longer.
+ * Same stores, same order: position, valid, distance; the release build pads to the old 24 bytes. */
+typedef char frost_delay_reset_shape[(offsetof(FrostDelay,position)==FROST_DELAY_RESET_BASE+0x90u &&
+    offsetof(FrostDelay,valid)==FROST_DELAY_RESET_BASE+0x94u && offsetof(FrostDelay,distance)==FROST_DELAY_RESET_BASE+0x98u)?1:-1];
+static void delay_reset(FrostEffectState *s)
+{
+    char *b=(char *)s->delay+FROST_DELAY_RESET_BASE;
+    __asm__("" : "+r"(b));
+    *(unsigned *)(void *)(b+0x90u)=0;*(unsigned *)(void *)(b+0x94u)=0;*(float *)(void *)(b+0x98u)=0.0f;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    __asm__ volatile("nop.w");   /* the old body was 24 bytes; this one is 20 without it */
+#endif
+}
 FROST_HOT FROST_LARGE_ONLY static float delay_sample(FrostEffectState *s,float x,const float *p)
 {return frost_delay_sample(s->delay,x,p);}
 static void modulation_reset(FrostEffectState *s){frost_modulation_reset(s->modulation);}
+/* frost_chorus_block reads the FrostModulation pointer at the start of the state. */
+typedef char frost_chorus_block_state[offsetof(FrostEffectState,modulation)==0?1:-1];
 FROST_HOT FROST_LARGE_ONLY static float chorus_sample(FrostEffectState *s,float x,const float *p)
 {return frost_chorus_sample(s->modulation,x,p);}
 FROST_HOT FROST_LARGE_ONLY static float flanger_sample(FrostEffectState *s,float x,const float *p)
@@ -46,8 +63,10 @@ FROST_HOT static float reverb_sample(FrostEffectState *s,float x,const float *p)
 /* 32l: in LARGE on the pedal (VARS is full); the overlay pool gave up 256 bytes for it. */
 #if defined(GP5_LARGE) && defined(__arm__) && defined(GP5_FIRMWARE)
 FrostOvlKernel frost_ovl_kernel[FROST_EFFECTS] GP5_LARGE;
+FrostBlockFn frost_ovl_block[FROST_EFFECTS] GP5_LARGE;
 #else
 FrostOvlKernel frost_ovl_kernel[FROST_EFFECTS];
+FrostBlockFn frost_ovl_block[FROST_EFFECTS];
 #endif
 #define FROST_WRAP_OVL(name,member,kernel,resetfn,type) static void name##_reset(FrostEffectState *s){resetfn(&s->member);} FROST_HOT FROST_LARGE_ONLY static float name##_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->member,x,p,type);}
 #else
@@ -260,6 +279,15 @@ FROST_XCODE float frost_x_bass_sample(FrostEffectState *s,float x,const float *p
 #else
 FROST_XCODE float frost_x_bass_sample(FrostEffectState *s,float x,const float *p){return frost_bass_sample(&s->bass,x,p);}
 #endif
+/* effects/wah: its own overlay module, the same wrapper pattern. */
+FROST_XCODE void frost_x_wah_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_wah_reset(FrostEffectState *s){frost_wah_reset(&s->wah);}
+FROST_XCODE float frost_x_wah_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_wah_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->wah,x,p,FROST_WAH);}
+#else
+FROST_XCODE float frost_x_wah_sample(FrostEffectState *s,float x,const float *p){return frost_wah_sample(&s->wah,x,p);}
+#endif
 /* effects/envelope_pitch (ENVPITCH, by Caliel666): its own overlay module, the BASS wrapper pattern (the wrappers
  * live in flash, not in the DSP's fast code). */
 FROST_XCODE void frost_x_envpitch_reset(FrostEffectState *s);
@@ -451,6 +479,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_HM2,"SAW",0,FROST_LIB_HM2,0,frost_x_hm2,sizeof(FrostDrive2),0),
     FROST_LIB_ENTRY(FROST_FZ2,"BLAST",0,FROST_LIB_FZ2,0,frost_x_fz2,sizeof(FrostDrive2),0),
     FROST_LIB_ENTRY(FROST_BASS,"BASS",0,FROST_LIB_BASS,0,frost_x_bass,sizeof(FrostBass),0),
+    FROST_LIB_ENTRY(FROST_WAH,"WAH",0,FROST_LIB_WAH,0,frost_x_wah,sizeof(FrostWah),0),
     FROST_LIB_ENTRY(FROST_ENVPITCH,"EPITCH",0,FROST_LIB_ENVPITCH,0,frost_x_envpitch,sizeof(FrostEnvPitch),sizeof(FrostModulation))
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
@@ -510,6 +539,22 @@ void frost_instance_reset_history(FrostInstance *s)
 }
 FROST_HOT static float effect_smooth(float current,float target)
 { return current+0.004525f*(target-current); }
+/* A float glide can stop just below an IR cutoff boundary (for example
+ * 19999.785 Hz when HIGH CUT targets its 20000 Hz off value). At that fixed
+ * point use the requested cutoff, so off/on endpoints remain reachable.
+ * Keep the glide and the stored smoothing state unchanged. */
+static inline __attribute__((always_inline)) float ir_cut_value(const FrostInstance *s,unsigned p)
+{
+    const float current=s->current[p],target=s->target[p];
+    return effect_smooth(current,target)==current?target:current;
+}
+/* Keep this control resolution out of the resident fallback mixer. Its
+ * placement affects following DSP-flash code and physical chain timing. */
+const float *frost_ir_cut_current(FrostInstance *s,const float *in,float *out);
+FROST_XCODE FROST_NOINLINE const float *frost_ir_cut_current(FrostInstance *s,const float *in,float *out)
+{
+    return frost_ir_cut_block(s->state.ir_cut.cut,ir_cut_value(s,1),ir_cut_value(s,2),in,out);
+}
 /* 27a: one out-of-line copy (was inlined at four sites) bounds DSP flash;
  * arithmetic is entirely inside this function, so results are unchanged. */
 FROST_HOT FROST_CORE FROST_NOINLINE static float instance_step(FrostInstance *s,const FrostEffect *d,float input)
@@ -642,10 +687,16 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_ir_f
 #endif
 {
     float y[FROST_IR_FFT_BLOCK];unsigned n;FrostIR *ir=s->state.ir;
+#if defined(FROST_IR_LINK) && defined(__arm__) && defined(GP5_FIRMWARE)
+    /* The shared cutoff resolver removes 20 bytes of argument setup here.
+     * Keep this cold fallback mixer at 328 bytes on the pinned compiler:
+     * following resident code has measured layout-sensitive reverb timing. */
+    __asm__ volatile(".rept 10\n\tnop\n\t.endr");
+#endif
     if(instance_settled(s,d)){
         const float wet=s->wet,level=s->current[0];
         frost_ir_fft_block(ir,x,y);
-        (void)frost_ir_cut_block(s->state.ir_cut.cut,s->current[1],s->current[2],y,y);   /* 32c LOW/HIGH CUT */
+        (void)frost_ir_cut_current(s,y,y);   /* LOW/HIGH CUT */
         s->current[FROST_PARAMETERS]=s->wet_target;s->suspended=0;
         for(n=0;n<FROST_IR_FFT_BLOCK;++n){
             float in=x[n];
@@ -655,7 +706,7 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_ir_f
         return FROST_IR_FFT_BLOCK;
     }
     frost_ir_fft_block(ir,x,y);
-    (void)frost_ir_cut_block(s->state.ir_cut.cut,s->current[1],s->current[2],y,y);
+    (void)frost_ir_cut_current(s,y,y);
     frost_ir_fft_replay=y;
     for(n=0;n<FROST_IR_FFT_BLOCK;++n){
         x[n]=instance_step(s,d,x[n]);
@@ -688,7 +739,7 @@ FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM unsigned frost_instance_ir_remote(Frost
         for(n=0;n<FROST_IR_FFT_BLOCK;++n){x[n]=instance_step(s,d,x[n]);if(!frost_signal_valid(x[n]))return n;}
         return FROST_IR_FFT_BLOCK;
     }
-    y=frost_ir_cut_block(s->state.ir_cut.cut,s->current[1],s->current[2],y,cut);   /* 32c LOW/HIGH CUT */
+    y=frost_ir_cut_current(s,y,cut);   /* LOW/HIGH CUT */
     if(instance_settled(s,d)){
         const float wet=s->wet,level=s->current[0];
         s->current[FROST_PARAMETERS]=s->wet_target;s->suspended=0;
@@ -957,7 +1008,15 @@ FROST_AUDIO_RAM unsigned frost_tail_process(FrostInstance *s,float *x,unsigned c
 FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstance *s,float *x,unsigned count)
 {
     unsigned n;const FrostEffect *d=frost_effect_find(s->type);
-    if(!d || (frost_ir_bypass && s->type==FROST_IR))return count;
+    if(!d || (frost_ir_bypass && s->type==FROST_IR)){
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+        /* Keeps this function at its 1248 bytes: 4 bytes less moved every later LARGE
+         * function (chain loop, fw_process) and the whole pedal ran ~7k cycles slower
+         * per block, even with an empty chain (2026-12-02). Never runs in a normal chain. */
+        __asm__ volatile("nop.w\n\tnop.w");
+#endif
+        return count;
+    }
 #ifndef FROST_NO_TAILS   /* only host tests that compare block kernels with the per-sample reference */
     if(s->wet_target!=1.0f || s->wet!=1.0f){n=frost_tail_process(s,x,count);if(n!=FROST_TAIL_PASS)return n;}   /* beta.10 tails */
 #endif
@@ -1013,8 +1072,12 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
         case FROST_DELUXE:case FROST_TWIN:case FROST_AC30:case FROST_JC120:case FROST_JCM800:case FROST_RECTIFIER:case FROST_5150:
             if(frost_amphead_block_kernel)return fcm_settled(s,x,count,wet,frost_amphead_block_kernel);break;
         case FROST_SL100:if(frost_sl100_block_kernel)return fcm_settled(s,x,count,wet,frost_sl100_block_kernel);break;   /* beta.14 */
+        /* 9-slot work: CHORUS settles through its block entry (bit-identical); overlay
+         * types with a block entry (TS, DIGI, GE-7, drives) through frost_ovl_block. */
+        case FROST_CHORUS:return fcm_settled(s,x,count,wet,frost_chorus_block);
         default:
 #ifdef FROST_OVERLAYS
+            if(s->type<FROST_EFFECTS && frost_ovl_block[s->type])return fcm_settled(s,x,count,wet,frost_ovl_block[s->type]);
             if(s->type<FROST_EFFECTS && frost_ovl_kernel[s->type])return ovl_settled(s,x,count,wet,frost_ovl_kernel[s->type]);
 #endif
             break;

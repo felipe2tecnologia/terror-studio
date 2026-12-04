@@ -21,7 +21,7 @@ For a new effect, follow [Build an effect](docs/Build%20effect.MD).
 | presets/ | Factory presets and compatibility identities |
 | assets/branding/ | Approved logo and embedded startup image |
 | docs/ | Seven maintained user/developer guides, including the effects list and MIDI commands |
-| build/ | Transient output; empty in a prepared source checkout |
+| build/ | Ignored versioned release bundles and transient host-test output |
 
 ## Development workflow
 
@@ -52,7 +52,8 @@ redistributable. Retain attribution when adapting third-party source.
 - Keep the approved Frost logo and blue colours.
 - Converted capture models are approximations; Frost does not run native NAM.
   AMP plus five effects is a target, not a guarantee for every chain.
-- docs/ holds only the seven maintained guides; build/ stays empty. A new or
+- docs/ holds only the seven maintained guides; keep release bundles in ignored
+  build/frost-<version>/ folders and archive transient test output. A new or
   changed effect also updates the [Effects list](docs/Effects%20list.md).
 
 ## Reporting problems
@@ -63,7 +64,10 @@ changes the result. Share personal backups privately.
 
 ## Releases and deployment
 
-Use firmware/version.h for release identity. Source preparation does not
+Edit only FROST_VERSION in firmware/version.h for release identity. Run
+`python tools/build.py beta` or `python tools/build.py release` to produce a
+complete ignored build/frost-<version>/ bundle; see the build guide for setup.
+ Source preparation does not
 publish a release. Device writes and website deployment require separate
 explicit authorization. The Pages workflow is manual; source pushes do not
 automatically deploy the site. The manual Pages workflow can bundle the single

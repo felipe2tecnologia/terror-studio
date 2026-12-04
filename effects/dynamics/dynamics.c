@@ -54,24 +54,31 @@ static const float ge7_k[FROST_GE7_BANDS][2]={
     {-0.612287686f,0.499205866f}};
 void frost_ge7_reset(FrostGE7 *s)
 {unsigned i;for(i=0;i<FROST_GE7_BANDS;++i)s->s[i][0]=s->s[i][1]=0.0f;for(i=0;i<=FROST_GE7_BANDS;++i){s->db[i]=0.0f;s->k[i]=1.0f;}}
-FROST_HOT FROST_NOINLINE FROST_OVL(ge7) float frost_ge7_sample(FrostGE7 *s,float x,const float *p)
+/* 9-slot work: one call per block. The knob check runs once, then each band runs over
+ * the whole block with its state and coefficients in registers (the bands are a plain
+ * cascade, so the order of operations per sample is unchanged: bit-identical). The
+ * per-sample entry is a one-sample block (one copy of the model in the overlay). */
+FROST_HOT FROST_NOINLINE FROST_OVL(ge7) void frost_ge7_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    unsigned i;
-    /* 31o: both loops fully unrolled (target GCC only). The coefficients then
-     * come from the overlay's own literal pool (RAM) rather than the flash
-     * table, without loop overhead; expressions and order are unchanged. */
-    FROST_UNROLL(8)
-    for(i=0;i<=FROST_GE7_BANDS;++i)if(p[i]!=s->db[i]){s->db[i]=p[i];s->k[i]=frost_db_to_gain(p[i]);}
-    FROST_UNROLL(7)
+    FrostGE7 *s=(FrostGE7 *)state;unsigned i,f;(void)p_start;
+    for(i=0;i<=FROST_GE7_BANDS;++i){union {float f;uint32_t u;} a,b;a.f=p[i];b.f=s->db[i];
+        if(a.u!=b.u){s->db[i]=p[i];s->k[i]=frost_db_to_gain(p[i]);}}
+    for(f=0;f<n;++f)y[f]=x[f];
     for(i=0;i<FROST_GE7_BANDS;++i){
-        float k1=ge7_k[i][0],k2=ge7_k[i][1],v,u,a,K=s->k[i];
-        v=x-k2*s->s[i][1];u=v-k1*s->s[i][0];
-        a=k2*v+s->s[i][1];
-        s->s[i][1]=k1*u+s->s[i][0];s->s[i][0]=u;
-        x=0.5f*(1.0f+K)*x+0.5f*(1.0f-K)*a;
+        const float k1=ge7_k[i][0],k2=ge7_k[i][1],K=s->k[i],g0=0.5f*(1.0f+K),g1=0.5f*(1.0f-K);float s0=s->s[i][0],s1=s->s[i][1];
+        for(f=0;f<n;++f){
+            float xv=y[f],v,u,a;
+            v=xv-k2*s1;u=v-k1*s0;
+            a=k2*v+s1;
+            s1=k1*u+s0;s0=u;
+            y[f]=g0*xv+g1*a;
+        }
+        s->s[i][0]=s0;s->s[i][1]=s1;
     }
-    return frost_rail(x*s->k[FROST_GE7_BANDS],12.0f);
+    {const float kl=s->k[FROST_GE7_BANDS];for(f=0;f<n;++f)y[f]=frost_rail(y[f]*kl,12.0f);}
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(ge7) float frost_ge7_sample(FrostGE7 *s,float x,const float *p)
+{float y;frost_ge7_block(s,&x,&y,1u,p,0);return y;}
 /* NS-2-style suppressor with an internal sidechain: the detector reads a
  * 100 Hz high-passed copy of the block input (rumble does not hold it open),
  * fast peak attack / 15 ms detector release, open/close hysteresis (close at
@@ -84,11 +91,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ns2) float frost_ns2_sample(FrostNS2 *s,float
 {
     float sc=frost_absf(frost_hp(&s->hp,x,frost_onepole(100.0f))),thr,target,close;
     if(p[2]>0.5f)return 0.0f;
+    /* 9-slot work: threshold and release follow THRESH/DECAY only (cached). */
+    if(frost_knobs_changed(&s->kc,p,2u)){s->thr=frost_db_to_gain(-80.0f+0.6f*p[0]);s->close=0.6f*s->thr;s->rel=time_coef(5.0f*frost_exp2(p[1]*0.0864f));}
     s->env+=(sc-s->env)*(sc>s->env?0.5f:time_coef(15.0f));
-    thr=frost_db_to_gain(-80.0f+0.6f*p[0]);close=0.6f*thr;
+    thr=s->thr;close=s->close;
     if(s->open){if(s->env<close)s->open=0;}else if(s->env>thr)s->open=1;
     if(s->open)target=1.0f;else{float r=s->env/close;r*=r;target=r*r;if(target>1.0f)target=1.0f;}
-    s->gain+=(target-s->gain)*(target>s->gain?time_coef(0.5f):time_coef(5.0f*frost_exp2(p[1]*0.0864f)));
+    s->gain+=(target-s->gain)*(target>s->gain?time_coef(0.5f):s->rel);
     return x*s->gain;
 }
 #include "../../engine/overlay_far_off.h"

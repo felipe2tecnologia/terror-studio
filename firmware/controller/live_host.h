@@ -3,7 +3,8 @@
 /* Live editing from the website (web/live.js, docs/Build%20Firmware.md): USB host
  * commands handled by the controller, through the same editor queue as the
  * PARA knob, so the pedal screen, SAVE and the DSP stay consistent.
- *   7E 18             chain:   7E 18 ok types[6] order[6] enabled[6] revision u32 editable
+ *   7E 18             chain:   7E 18 ok types[N] order[N] enabled[N] revision u32 editable (N = FROST_SLOT_COUNT;
+ *                              the reply length, 3N+10, tells the website N)
  *                              refusals refused   (beta.12: refusal counter mod 256, and why:
  *                              1 CHAIN TOO BIG, 2 DSP LIMIT, 0 none; the website's popup)
  *   7E 14 slot        slot:    7E 14 ok slot type enabled position count values[8] (int16, UI units)
@@ -11,24 +12,25 @@
  *   7E 16 slot on     enable/bypass                                  -> 7E 16 ok
  *   7E 17 slot type   change the slot's effect type (255 = empty)    -> 7E 17 ok
  *   7E 19 slot        IR CAB: ok slot cab busy error exists name[16]
- *   7E 1A slot cab    set IR CAB 0..63 through the pedal asset client -> 7E 1A ok
+ *   7E 1A slot cab    set IR CAB 0..FROST_IR_SLOTS (63, or 42 above six slots) -> 7E 1A ok
  * 7E 1F (chain order) and 7E 20 (save live sound to a preset) are handled in
  * slot_editor.h fw_files_host (32p).
  * ok = 1 accepted, 0 refused (busy, bad slot/parameter). Values use the
  * pedal's control integers (engine/control_catalog.h: value / scale + unit). */
 static unsigned live_host(const uint8_t *q,unsigned n,uint8_t *pl,unsigned max)
 {
-    unsigned i,ok=0,slot=n>=3?q[2]:6u;
+    unsigned i,ok=0,slot=n>=3?q[2]:FROST_SLOT_COUNT;
     if(n<2 || q[0]!=0x7e || q[1]<0x14 || q[1]>0x1a)return 0;
     pl[0]=0x7e;pl[1]=q[1];
-    if(q[1]==0x18 && n==2 && max>=28u){
+    if(q[1]==0x18 && n==2 && max>=10u+3u*FROST_SLOT_COUNT){
+        const unsigned at=3u+3u*FROST_SLOT_COUNT;
         pl[2]=editor.ready;
-        for(i=0;i<6;++i){pl[3+i]=editor.types[i];pl[9+i]=editor.order[i];pl[15+i]=editor.desired_enabled[i];}
-        for(i=0;i<4;++i)pl[21+i]=(uint8_t)(editor.revision>>(8*i));
-        pl[25]=(uint8_t)(editor_editable(&editor) && fw_editor_ready());
-        pl[26]=(uint8_t)editor.refusals;pl[27]=(uint8_t)refusal_code();return 28;
+        for(i=0;i<FROST_SLOT_COUNT;++i){pl[3+i]=editor.types[i];pl[3+FROST_SLOT_COUNT+i]=editor.order[i];pl[3+2*FROST_SLOT_COUNT+i]=editor.desired_enabled[i];}
+        for(i=0;i<4;++i)pl[at+i]=(uint8_t)(editor.revision>>(8*i));
+        pl[at+4]=(uint8_t)(editor_editable(&editor) && fw_editor_ready());
+        pl[at+5]=(uint8_t)editor.refusals;pl[at+6]=(uint8_t)refusal_code();return at+7u;
     }
-    if(slot>=6u){pl[2]=0;return 3;}
+    if(slot>=FROST_SLOT_COUNT){pl[2]=0;return 3;}
     if(q[1]==0x19 && n==3 && max>=25u){
         unsigned cab=ir_cabs[slot];uint32_t crc=0,rec=cab?store_ir_record(cab-1u,&crc):0;const char *name="BUILT IN";
         if(editor.types[slot]!=FROST_IR){pl[2]=0;return 3;}
@@ -40,7 +42,7 @@ static unsigned live_host(const uint8_t *q,unsigned n,uint8_t *pl,unsigned max)
         pl[24]=(uint8_t)globals.cab_override;return 25;
     }
     if(q[1]==0x1a && n==4){
-        if(editor.types[slot]==FROST_IR && q[3]<64u && fw_editor_ready() && editor_editable(&editor)){
+        if(editor.types[slot]==FROST_IR && q[3]<=FROST_IR_SLOTS && fw_editor_ready() && editor_editable(&editor)){
             ir_cabs[slot]=q[3];ir_file_client.held_cab[slot]=64;ir_file_client.next_check=0;changed=1;++generation;ok=1;
         }
         pl[2]=(uint8_t)ok;return 3;
@@ -63,8 +65,8 @@ static unsigned live_host(const uint8_t *q,unsigned n,uint8_t *pl,unsigned max)
     }else if(q[1]==0x17 && n==4){
         unsigned type=q[3];
         if((type<FROST_EFFECTS || type==FROST_EMPTY) && editor_editable(&editor)){
-            uint8_t types[6],order[6];
-            for(i=0;i<6;++i){types[i]=editor.types[i];order[i]=editor.order[i];}
+            uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];
+            for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=editor.types[i];order[i]=editor.order[i];}
             types[slot]=(uint8_t)type;ok=(unsigned)editor_queue_route(&editor,types,order,editor.pre);if(ok){changed=1;++generation;}
         }
     }else return 0;

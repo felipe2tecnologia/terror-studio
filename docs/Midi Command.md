@@ -62,6 +62,9 @@ LEVEL is its second control. The CC number changes if COMP+ moves:
 | Block 4 | **57** | **13** |
 | Block 5 | **65** | **13** |
 | Block 6 | **73** | **13** |
+| Block 7 | **103** | **13** |
+| Block 8 | **111** | **13** |
+| Block 9 | **13** | **13** |
 
 There is no permanent “COMP+ CC number.” MIDI addresses the **block position**
 and the **control within that block**. A different preset can put a different
@@ -80,6 +83,9 @@ change LEVEL, MIX or any other control.
 | 4 | **23** | **0** | **127** |
 | 5 | **24** | **0** | **127** |
 | 6 | **25** | **0** | **127** |
+| 7 | **26** | **0** | **127** |
+| 8 | **27** | **0** | **127** |
+| 9 | **28** | **0** | **127** |
 
 Example: COMP+ in block 1 → **CC 20, value 127** turns it on.
 **CC 20, value 0** turns it off. **CC 33, value 13** changes its LEVEL to 10.
@@ -93,7 +99,7 @@ Empty blocks cannot be enabled.
 
 ## Find the CC number for a control
 
-1. Find the effect's **block position**, 1–6.
+1. Find the effect's **block position**, 1–9.
 2. Find the control's **number in that effect**, using the
    [effect control lookup](#effect-control-lookup) below. The website's inspector
    also shows the controls in this order.
@@ -108,6 +114,12 @@ Empty blocks cannot be enabled.
 | 4 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 |
 | 5 | 64 | 65 | 66 | 67 | 68 | 69 | 70 | 71 |
 | 6 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 |
+| 7 | 102 | 103 | 104 | 105 | 106 | 107 | 108 | 109 |
+| 8 | 110 | 111 | 112 | 113 | 114 | 115 | 116 | 117 |
+| 9 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 |
+
+Blocks 7–9 could not continue after CC 79 (CC 80 and up are already used), so
+they have their own numbers: block 9 starts at CC 12.
 
 Example: DELAY is in **block 5** and MIX is **control 3**.
 Row 5, control 3 gives **CC 66**. To set MIX to 25, send **value 32**.
@@ -187,7 +199,7 @@ the named effect being in the stated block.
 | COMP+ PICKUP humbucker | Block 1 | **36** | **127** | PICKUP **HUMBKR** |
 | DELAY MIX 25 | Block 5 | **66** | **32** | MIX **25** |
 | DIGI feedback 30 | Block 5 | **65** | **38** | F.BACK **30** |
-| DIGI time about 400 ms | Block 5 | **66** | **62** | TIME **398 ms** (nearest selectable value) |
+| DIGI time about 400 ms | Block 5 | **66** | **66** | TIME **398 ms** (nearest selectable value) |
 | IR VOL 80 | Block 4 | **56** | **102** | VOL **80** |
 | CHORUS rate 1.00 Hz | Block 6 | **72** | **24** | RATE **1.00 Hz** |
 | SPACE mode Plate | Block 6 | **75** | **64** | MODE **PLATE** |
@@ -230,7 +242,7 @@ Choose **CC**, channel **1**:
 | Tuner OFF | **86** | **0** |
 | Next stored preset | **87** | **127** |
 | Previous stored preset | **88** | **127** |
-| Scene (several blocks together) | **89** | See the scene table below |
+| Scene (several blocks together) | **89** (blocks 1–6), **118** (blocks 7–9) | See the scene table below |
 | Global bypass ON (dry sound) | **90** | **127** |
 | Global bypass OFF (processed sound) | **90** | **0** |
 | Follow incoming MIDI Clock | **91** | **127** |
@@ -271,6 +283,29 @@ selects block 5, parameter 3. That target remains until reassigned or restarted;
 it follows chain position across patch changes, not an effect name.
 The default CC 11 target after restart is block 1, parameter 1.
 Expression routing and volume are volatile and are not stored in presets.
+
+### Expression pedal and WAH
+
+A **WAH** block with **EXP ON** (the default) takes **CC 11** directly: heel
+(value 0) is about 350 Hz, toe (127) about 2.2 kHz, whichever block the WAH
+is in. Its position glides over about 8 ms, so a pedal that sends 128 steps
+sweeps smoothly. While a WAH with EXP ON is in the chain, CC 11 goes only to
+it, not to the CC 80/81 target. Until the pedal first moves after start-up,
+and with **EXP OFF**, the WAH stays where its **PEDAL** control is set (a fixed
+"cocked" wah). The pedal's position is not stored in presets, and moving the
+pedal does not change the PEDAL control.
+
+The pedal position travels on its own light command to the audio processor,
+not as a parameter write, so sweeping it costs almost nothing even on a full
+chain.
+
+**M-VAVE Chocolate Plus:** plug the expression pedal into the Chocolate Plus
+EXP jack and set the expression output to **CC 11** on **channel 1**, heel
+0 and toe 127, in the maker's CubeSuite app. If the WAH does not move at all,
+reverse the expression **polarity** in CubeSuite: pedals are wired either way, and
+a pedal wired the other way sends nothing until the polarity matches. The Frost website's Controller
+page does not set up the expression input yet. Connect the Chocolate's USB
+HOST port to the GP-5 as described below.
 
 ## Tap tempo and MIDI Clock
 
@@ -317,7 +352,8 @@ A scene lets one button switch several effects together. Set its message to
 **CC**, channel **1**, **CC number 89**. The MIDI value describes which blocks
 should be on. You do not need to enter binary numbers. Add the values
 for the blocks you want on: block 1 = 1, block 2 = 2, block 3 = 4,
-block 4 = 8, block 5 = 16, block 6 = 32. All other blocks turn off.
+block 4 = 8, block 5 = 16, block 6 = 32. The other blocks of 1–6 turn off;
+blocks 7–9 keep their state.
 
 For example, to turn on only blocks **1, 3 and 6**, add **1 + 4 + 32 = 37**.
 Configure the button for **CC 89, value 37**. Blocks 2, 4 and 5 will turn off.
@@ -329,7 +365,17 @@ Configure the button for **CC 89, value 37**. Blocks 2, 4 and 5 will turn off.
 | 47 | Blocks 1–4 and 6 on, block 5 off |
 | 63 | Every occupied block on |
 
-Empty blocks stay off. All six DSP enable targets change in one transaction,
+Blocks 7–9 have their own scene: **CC 118**, with block 7 = 1, block 8 = 2,
+block 9 = 4 (values 0–7). It leaves blocks 1–6 as they are. To set all nine
+blocks, send CC 89 and CC 118 from the same button.
+
+| CC 118 value | Scene |
+|---|---|
+| 0 | Blocks 7–9 off |
+| 5 | Blocks 7 and 9 on, block 8 off |
+| 7 | Blocks 7–9 on |
+
+Empty blocks stay off. All enable targets of a scene change in one transaction,
 with the normal effect bypass smoothing. Scenes preserve parameter values and
 are not separately named/stored scene snapshots. Program these masks into your
 controller's switches; save the resulting state as a normal preset if needed.
@@ -537,6 +583,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | CHORUS | **1 RATE** (0.05–5 hz); **2 DEPTH** (0–100); **3 MIX** (0–100) |
 | FLANGE | **1 RATE** (0.05–5 hz); **2 DEPTH** (0–100); **3 RESO** (-100–100) |
 | ENVWAH | **1 SENS** (0–100); **2 MANUAL** (0–100); **3 DECAY** (10–1000 ms); **4 MODE** (UP / DOWN / SHARP / HUMAN / TEMPO); **5 VOWEL 1** (A / E / I / O / U); **6 VOWEL 2** (A / E / I / O / U); **7 RATE** (0.25–5 hz); **8 MIX** (0–100) |
+| WAH | **1 PEDAL** (0–100, heel to toe); **2 Q** (0–100); **3 LEVEL** (0–100); **4 EXP** (OFF, ON) |
 | FOXY | **1 SPEED** (0.05–8 hz); **2 DEPTH** (0–100); **3 REGEN** (0–100); **4 STAGES** (6 STAGE / 10 STAGE); **5 MANUAL** (0–100); **6 MODE** (AUTO / MANUAL); **7 MIX** (0–100) |
 
 ### Dynamics / Eq
@@ -576,7 +623,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | CALI | **1 GAIN** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 PRESENCE** (0–100); **6 MASTER** (0–100); **7 LEVEL** (0–100) |
 | BROWN | **1 GAIN** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 PRESENCE** (0–100); **6 MASTER** (0–100); **7 LEVEL** (0–100) |
 | SL-100 | **1 MODE** (CLEAN / CLEAN BRT / CRUNCH / CRUNCH BRT / LEAD); **2 GAIN** (0–100); **3 BASS** (0–100); **4 MID** (0–100); **5 TREBLE** (0–100); **6 PRESENCE** (0–100); **7 MASTER** (0–100); **8 LEVEL** (0–100) |
-| NAM | **1 MODEL** (0–63); **2 GAIN** (-12–12 dB); **3 LEVEL** (0–100); **4 BASS**, **5 MIDDLE**, **6 TREBLE** (-12–12 dB each) |
+| NAM | **1 MODEL** (0–63); **2 GAIN** (-12–12 dB); **3 LEVEL** (0–100); **4 BASS**, **5 MIDDLE**, **6 TREBLE** (-12–12 dB each); **7 QUALITY** (2X, LITE) |
 
 ### Pitch
 

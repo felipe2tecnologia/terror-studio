@@ -1,7 +1,7 @@
 // First visit: a welcome that says what Terror Studio, Frost and OpenGP5 are, and a guided tour (tour.js) that walks
 // through every page of the site, opening each one, down to how to install and update the firmware. The tour opens
 // again from Tutorial in the menu. Nothing here touches the pedal.
-import { Tour } from './tour.js?v=1.10.0';
+import { Tour } from './tour.js?v=1.14.0';
 
 const SEEN = 'terror.welcome';
 const $ = s => document.querySelector(s);
@@ -20,7 +20,7 @@ export function siteSteps(go) {
     { target: () => $('.lang'), title: 'Language and look',
       text: 'Switch between English and Portuguese here. Next to it, the skin changes the colours of the studio.' },
     { enter: () => go('live'), target: () => shown('#live-panel') || shown('#live-empty'), title: 'Editor',
-      text: 'The effects chain of the preset playing on the pedal, in six slots. Click a block to change its effect and knobs live: the pedal follows at once. When the sound is right, save it as a preset. Without a pedal, Try the demo shows how it works.' },
+      text: 'The effects chain of the preset playing on the pedal, in nine slots. Click a block to change its effect and knobs live: the pedal follows at once. When the sound is right, save it as a preset. Without a pedal, Try the demo shows how it works.' },
     page('models', '#view-models .heading', 'NAMs & IRs',
       'Amp models and cabinets stored on the pedal. Drop a NAM capture to turn it into an amp model, or a .wav impulse response to make a cabinet, then choose it in the Editor. Each one can be renamed, downloaded or shared with the community.'),
     page('presets', '#view-presets .heading', 'Presets',
@@ -62,7 +62,7 @@ function welcomeDialog(go) {
       <p>A free studio for the Valeton GP-5, right in the browser: edit sounds live, loop with a drum machine, play with a footswitch controller and share with other players.</p></div></div>
     <div class="welcomegrid">
       <article><h3>Terror Studio</h3><p>This site and its firmware, by felipe2tecnologia: the looper with drum machine, the M-VAVE Chocolate Plus footswitch controller, the GP-5 light colours, the community and the Portuguese interface. Built on Frost, and it keeps receiving Frost's updates.</p></article>
-      <article><h3>Frost</h3><p>The custom firmware for the GP-5 by aLeX (freelender): a six-slot effects chain with amp models made from NAM captures, cabinet IRs, presets, tuner and drop tune, and the editor this site grew from.</p></article>
+      <article><h3>Frost</h3><p>The custom firmware for the GP-5 by aLeX (freelender): a nine-slot effects chain with amp models made from NAM captures, cabinet IRs, presets, tuner and drop tune, and the editor this site grew from.</p></article>
       <article><h3>OpenGP5</h3><p>The open platform Frost runs on, with the GP-5's audio link and the web installer this site uses to put firmware on the pedal.</p></article>
     </div>
     <p class="welcomenote">Free and open source (MIT). Not made by Valeton. Nothing is installed on your pedal unless you confirm it on the Firmware page.</p>

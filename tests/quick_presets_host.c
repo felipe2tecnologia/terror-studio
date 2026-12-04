@@ -28,7 +28,7 @@ API unsigned qp_fast_dispatch(const uint8_t *p,unsigned n,uint8_t *r)
 API void qp_poison_pending_assets(void)
 {unsigned i,j;for(i=0;i<2u;++i){frost_chain.pending_preset.ir_taps[i]=512u;for(j=0;j<FROST_IR_MAX;++j)frost_chain.pending_preset.ir_coefficients[i][j]=9.0f;}}
 API unsigned qp_unused_assets_zero(void)
-{unsigned i,j,used=0;for(i=0;i<6u;++i)used+=frost_chain.pending_preset.types[i]==FROST_IR;
+{unsigned i,j,used=0;for(i=0;i<FROST_SLOT_COUNT;++i)used+=frost_chain.pending_preset.types[i]==FROST_IR;
  for(i=used;i<2u;++i){if(frost_chain.pending_preset.ir_taps[i])return 0;for(j=0;j<FROST_IR_MAX;++j)if(frost_chain.pending_preset.ir_coefficients[i][j]!=0.0f)return 0;}return 1;}
 API void qp_drop_mutation(unsigned count){drop_count=0;qp_hide=count?2u:0u;}
 API void qp_hide_quick(unsigned hide){qp_hide=hide;preset_client.quick_known=0;}
@@ -41,11 +41,18 @@ API unsigned qp_record(unsigned i,uint8_t *p){unsigned k;if(i>=20u)return 0;for(
 API unsigned qp_state(void){return preset_client.state;}
 API unsigned qp_factory(void)
 {
-    unsigned g,i,k;char name[8];
-    for(g=0;g<2u;++g){
-        for(k=0;k<3960u;++k)store_buf[k]=0;
-        for(i=g*15u;i<20u && i<(g+1u)*15u;++i)for(k=0;k<264u;++k)store_buf[(i%15u)*264u+k]=frost_factory_records[i][k];
-        store_group_name(name,'p','s','t',g);if(!store_write_group(FROST_PST_FIRM,name,3960))return 0;
+    unsigned g,i,k;char name[8];   /* the 20 factory records in this build's storage format */
+    for(g=0;g*FROST_PST_SLOTS<20u;++g){
+        for(k=0;k<FROST_PST_SLOTS*FROST_PST_BYTES;++k)store_buf[k]=0;
+        for(i=g*FROST_PST_SLOTS;i<20u && i<(g+1u)*FROST_PST_SLOTS;++i){
+            uint8_t *d=store_buf+(i%FROST_PST_SLOTS)*FROST_PST_BYTES;
+#if FROST_SLOT_COUNT>6u
+            if(!store_convert_record(frost_factory_records[i],d))return 0;
+#else
+            for(k=0;k<264u;++k)d[k]=frost_factory_records[i][k];
+#endif
+        }
+        store_group_name(name,'p','s',FROST_PST_LETTER,g);if(!store_write_group(FROST_PST_FIRM,name,FROST_PST_SLOTS*FROST_PST_BYTES))return 0;
     }
     return 1;
 }

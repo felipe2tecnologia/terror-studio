@@ -3,8 +3,59 @@
 # Build Firmware
 
 This guide builds Frost from source without accessing a pedal. Run commands
-from the repository root. Keep compilers, stages and output in an external
-work directory so the source checkout and its `build/` folder remain clean.
+from the repository root. Compilers, build stages and audit files stay in an
+external work directory. Finished release bundles go into `build/frost-<version>/`
+(ignored by Git).
+
+## Quick build: beta or release
+
+Edit only `FROST_VERSION` in `firmware/version.h` to set the base `X.Y.Z`
+version. The pedal display, embedded firmware identity, filenames and generated
+website manifest are derived from it. No guide or website version needs editing.
+The website's JavaScript cache version is independent of firmware releases.
+
+After installing the Linux/WSL prerequisites in section 1 and Node.js 22+ on
+this terminal's PATH, run either command from Frost/ (PowerShell or Linux):
+
+```sh
+python tools/build.py beta
+python tools/build.py release
+```
+
+Beta appends `-beta.1`; use `python tools/build.py beta --beta-number 2` for
+another beta of the same base version. Release uses the base version unchanged.
+On Windows the helper invokes the Linux compilers through WSL automatically.
+The first run fetches missing pinned platform checkouts, verified compiler
+archives and the public cabinet; it needs internet access. Later builds reuse
+these dependencies. Defaults live in `../local-build/`; `--work` or `FROST_WORK`
+can select another external directory. `--platform`, `--media-platform`,
+`--toolchains` and `--cab-ir` can reuse existing dependencies.
+
+Each command builds the same complete audio-capable USB audio/BLE profile,
+checks the firmware container and verifies browser identity/checksum and
+simulated transfer of every section. No physical pedal is accessed.
+
+The output folder contains:
+
+- `Frost_GP5_<version>.bin`: firmware to attach to a release.
+- `Frost_GP5_<version>.zip`: the same firmware, seven guides, public images,
+  notices, release notes and firmware checksum for testers/users.
+- `web/` and `Frost_Website_<version>.zip`: the static site with that verified
+  firmware and its generated download manifest.
+- `SHA256SUMS.txt`: checksums for all delivered files, including both ZIPs.
+- `manifest.json`: version, channel, tag, Git revision, dirty-source status,
+  firmware identity and packaged file hashes.
+- `build-input.json`: exact staged source/tool hashes and build settings.
+- `RELEASE_NOTES.md`: supplied with `--notes /path/to/notes.md`, or a generated
+  draft to complete before publication.
+
+Existing output folders are never overwritten. Archive an earlier build or use
+a new version/beta number. The external stage path is printed for ELF/memory
+inspection. Beta/release chooses the version suffix and publication metadata;
+a release build still needs physical qualification and reviewed release notes.
+Building never flashes, publishes or deploys.
+
+The sections below document dependency setup and the underlying manual commands.
 
 ## 1. Supported build environment
 
@@ -179,6 +230,26 @@ Review failures instead of ignoring memory overflows. Keep the stage's
 The playable image contains DSP, DSP-data and controller app sections; it
 does not replace user asset/preset storage.
 
+The chain length is `FROST_SLOT_COUNT` in `engine/metadata.h` (9; a host
+harness can build 6 with `-DFROST_SLOT_COUNT=6u`). It sets the wire and
+storage formats; `tools/slot_layout.py` mirrors them for the tools and tests:
+
+| | Six slots (storage 2) | Nine slots (storage 3) |
+|---|---|---|
+| Preset record | version 1, 264 B, CTL mask byte 27 | version 2: `FP 2 N`, 40 + 36N = 364 B, CTL u16 at 30 |
+| Preset files | `pst-0..pst-3`, 15 records each | `psn-0..psn-5`, 11 records each |
+| Cabinet slots | 63 (`ir-00..ir-20`) | 42 (`ir-00..ir-13`) |
+| Quick-preset frame | 34-B header, up to 274 B | 43-B header, up to 400 B |
+
+Nine-slot firmware upgrades six-slot storage once at boot, before the first
+preset loads (`store_migrate_tick` in `firmware/controller/preset_store.h`):
+it erases `ir-14..ir-20`, rebuilds `psn-*` from the `pst-*` records with blocks
+7–9 empty, then erases `pst-*`; a power cut repeats the unfinished step.
+`tools/frost_store.py` and `web/store.js` convert records the same way
+(`tests/test_nine_slot_storage.py` checks all three against each other).
+The DIGI/TAPE delay line holds 800 ms (PING 400 ms per hop) in the DSP's LARGE RAM
+with nine slots: the echo paths run at 22,050 Hz, so the line needs half the memory.
+
 To verify the actual release file through the website flasher simulation:
 
 ```sh
@@ -189,8 +260,9 @@ FROST_TEST_FIRMWARE="$FROST_WORK/gp5-release/build/GP5_Frost_line_test.bin" \
 This checks file identity, corrupt-file rejection and transfer of every section
 into a simulated pedal. It does not access or flash a physical device.
 
-Check `firmware/version.h` for the canonical semantic version and uppercase
-display spelling. Custom builds have their own checksum, even if they retain
+Check `firmware/version.h` for the canonical base version. The build helper
+derives the channel suffix and uppercase display spelling. Custom builds have
+their own checksum, even if they retain
 the same version text. A checksum identifies bytes; it is not a signature.
 
 ### USB audio and BLE MIDI integration
@@ -317,7 +389,7 @@ deploy, flash, establish audible continuity or approve a stable release.
 
 ## 10. Publish a preview release and deploy GitHub Pages
 
-The release has one firmware file, `Frost_GP5_0.1.1.bin`, containing
+The release has one firmware file, `Frost_GP5_<version>.bin`, containing
 USB audio, USB MIDI, BLE MIDI and all effect/preset/IR changes. The matching
 ZIP contains this same image plus the seven guides and public images.
 This is a preview release. USB audio/BLE and audible preset-switching
@@ -325,12 +397,12 @@ qualification remain open;
 include the supplied release notes and mark the GitHub release as a prerelease.
 
 1. Commit the release preparation on `main`, review it, and push `main` to
-   `origin`. Wait for **Actions → Host checks** to pass. Keep binaries,
+   `origin`. Wait for **Actions → Host checks** to pass. Keep binaries in ignored `build/frost-<version>/` bundles; keep
    captures and compiler output outside the source repository.
-2. Open the repository's **Releases → Draft a new release**. Choose a new tag
-   **v0.1.1**, targeting the release commit on `main`. Use the title
-   **Frost 0.1.1**, paste the supplied `RELEASE_NOTES.md`, and select
-   **Set as a pre-release**. Attach the `.bin`, matching `.zip`,
+2. Open the repository's **Releases → Draft a new release**. Use the
+   **tag from `manifest.json`**, targeting the release commit on `main`. Use
+   `Frost <version>` as the title and paste the reviewed `RELEASE_NOTES.md`.
+   For beta builds, select **Set as a pre-release**. Attach the `.bin`, matching `.zip`,
    `SHA256SUMS.txt` and `manifest.json` from the single release folder.
    Publish after reviewing the notes and remaining physical checks.
 3. In **Settings → Pages → Build and deployment**, set **Source** to
@@ -338,8 +410,8 @@ include the supplied release notes and mark the GitHub release as a prerelease.
    Pages availability for your account. Do not choose `/docs`: that folder
    contains Markdown guides, not the browser application.
 4. Open **Actions → Web tools (GitHub Pages) → Run workflow**. Choose branch
-   **main**, enter **v0.1.1** in **release_tag**, and run it. The tag
-   must match the firmware version on this branch. Approve the `github-pages`
+   **main**, enter the same release tag in **release_tag**, and run it. The tag
+   must match the selected firmware's embedded version. Approve the `github-pages`
    environment if your repository requires it.
 5. The workflow runs source/converter/pedal-file checks, downloads only the
    named `.bin` and `SHA256SUMS.txt` from that release, verifies the firmware
@@ -376,9 +448,11 @@ Keep logs, screenshots, compiler files, private assets and one-off scripts in
 `FROST_WORK`. Do not add development diaries or reports to docs/.
 
 ```sh
-python tools/check_repository.py --require-empty-build
+python tools/check_repository.py
 ```
 
-The source tree's `build/` folder must be empty at handoff. Source pushes,
+Keep finished bundles in ignored `build/frost-<version>/` folders. Archive
+transient host-test output with `tools/clean_build.py`; it preserves these bundles
+by default (`--include-releases` explicitly archives them too). Source pushes,
 host tests and emulator runs do not constitute a physical firmware qualification
 or authorize deployment.

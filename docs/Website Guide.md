@@ -72,7 +72,7 @@ presets, models, cabinets) stay as the pedal shows them. Each language is one
 file in `web/lang/`; [its README](../web/lang/README.md) shows how to add one.
 
 The **Skin** picker beside it changes the look of the Editor's drawn gear and
-panels: **Frost** (the default), **Vintage** or **Noir**. It only changes the
+panels: **Frost** (the default), **Vintage**, **Noir**, **Color** or **Color Dark**. It only changes the
 website, never the pedal.
 
 In every skin each block keeps its category colour, the same as on the pedal's
@@ -93,7 +93,7 @@ a list of every stored preset with a search box (name or number); one click
 loads a preset, and ↑/↓, Enter and Esc work from the keyboard. Like **Load**,
 the arrows and the list ask first when you have unsaved changes from this page.
 
-The chain strip shows the six slots in input-to-output order. Click a block
+The chain strip shows the pedal's blocks (nine; six with older firmware) in input-to-output order. Click a block
 to select it; the inspector below shows its controls. Left/right keyboard
 arrows also move the selection between blocks.
 
@@ -117,12 +117,17 @@ a preset.
    focused knob. Labelled choices are drop-downs. Changes play immediately.
 5. Use **Remove** to clear the block after confirming.
 
+Knob drags keep their controls in place while values are sent. Rapid turns
+send the latest value, and brief pedal write refusals retry automatically.
+Saving or loading waits for queued knob values to finish. A persistent
+refusal is reported so you can retry after the pedal's operation ends.
+
 The pedal can refuse an unsupported combination, such as a second amp or a
 resource configuration it cannot accept; the previous block then remains.
 When it refuses an effect because the chain would overload the audio processor,
 the page shows the same **DSP LIMIT** popup as the pedal's screen (or **CHAIN
 TOO BIG** when the effects do not fit its effect memory). Remove an effect or
-choose a lighter one. The popup is included in the initial Frost 0.1.0 preview.
+choose a lighter one. The popup explains why the selected effect cannot be added.
 Six visible slots do not guarantee that every heavy chain fits the DSP budget.
 See the [Effects list](Effects%20list.md) for every effect and its controls,
 and the [User Guide](User%20Guide.md) for pedal-side position changes.
@@ -139,8 +144,8 @@ import form for this block.
 
 ### Cabinet selector
 
-An IR block has an additional **CAB** selector. CAB 00 is built in; 01–63
-refer to imported cabinets. The status explains whether the cabinet is loading,
+An IR block has an additional **CAB** selector. CAB 00 is built in; 01–42
+(01–63 with six-slot firmware) refer to imported cabinets. The status explains whether the cabinet is loading,
 missing or globally bypassed. An empty/missing custom cabinet uses the built-in
 fallback. Uploading a cabinet does not select it automatically.
 Choose **Add a cabinet…** in the CAB dropdown to import one for this block.
@@ -148,12 +153,19 @@ Choose **Add a cabinet…** in the CAB dropdown to import one for this block.
 ### Save your live sound
 
 Live edits change the current sound but are **not stored in a preset**.
-To keep them from the website (Frost 32p or later):
+Use **Undo / Redo** (Ctrl+Z / Ctrl+Shift+Z) for edits made on this page.
+These controls pause during device operations, including saving and storage
+transfers. Effect replacement waits until the pedal finishes rebuilding the
+block and confirms the requested type before further settings are written.
 
-1. In **Live vs saved**, choose **Save as preset**: a preset number. It starts
-   on the preset currently loaded; numbers marked *(replace)* are in use.
-2. Enter a **Name** (up to 16 characters) and click **Save to pedal**.
-3. Confirm. The pedal saves the sound exactly as its own PRESETS → SAVE does.
+**Compare** temporarily plays the saved preset; press it again to return to
+your edits. **Discard** reloads the saved preset after confirmation.
+
+To keep edits from the website (Frost 32p or later), **Save to slot NN**
+(Ctrl+S) saves directly to the current slot under its existing name. For a
+different destination or name, choose **Save as…**, select a preset number,
+enter a name (up to 16 characters), and confirm the save. The pedal saves the
+sound exactly as its own PRESETS → SAVE does.
 
 On the pedal: press PARA on a selected block, open **PRESETS**, choose the
 destination number, then **SAVE**. Saving to an occupied number replaces it.
@@ -238,7 +250,7 @@ uses the default rather than restoring the deleted capture.
 1. Open **NAMs & IRs → Cabinet IRs → Add cabinet**, then drop a cabinet
    `.wav` into the import box.
 2. Read the parsed-file information, enter a name (up to 15 characters) and
-   choose **CAB 01–63**.
+   choose **CAB 01–42** (01–63 with six-slot firmware).
 3. Click **Write to pedal**, confirm any replacement and wait.
 4. Choose **Use in this block** when offered, or select an IR block in the
    Editor and choose that CAB number. Enable
@@ -284,7 +296,7 @@ The built-in MODEL 00 and CAB 00 are not included.
 To **import** a preset file, choose the destination in **Import into**, then
 **Import preset** and the file. Importing to a used number replaces that preset
 after confirmation. When the file contains AMP models or cabinets, the same
-window asks where to store each one, with a list of MODEL or CAB 01–63 that
+window asks where to store each one, with a list of MODEL 01–63 or CAB 01–42 that
 shows what each number holds now:
 
 - **already here:** this number holds the identical file. It is not written

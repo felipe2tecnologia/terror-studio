@@ -28,6 +28,7 @@
 #include "../effects/sl100/sl100.h"
 #include "../effects/drives2/drives2.h"
 #include "../effects/bass/bass.h"
+#include "../effects/wah/wah.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -90,6 +91,7 @@ typedef union {
     FrostSl100 sl100;   /* beta.14 */
     FrostDrive2 drive2;   /* effects/drives2 (SD-1, MT-2, HM-2, FZ-2 styles) */
     FrostBass bass;       /* effects/bass */
+    FrostWah wah;         /* effects/wah */
     FrostEnvPitch envpitch;   /* effects/envelope_pitch (ENVPITCH, by Caliel666) */
 
 } FrostEffectState;
@@ -117,6 +119,9 @@ extern const FrostEffect frost_effects[FROST_EFFECTS];
 /* 31i: loaded overlay kernel per type (NULL = not loaded); see firmware frost_ovl_load. */
 typedef float (*FrostOvlKernel)(void *state,float input,const float *parameters);
 extern FrostOvlKernel frost_ovl_kernel[FROST_EFFECTS];
+/* 9-slot work: loaded block entry per type (NULL = none), filled with the
+ * kernels by frost_ovl_load; a settled slot runs it once per block. */
+extern FrostBlockFn frost_ovl_block[FROST_EFFECTS];
 /* Per-sample entry for a loaded overlay kernel; input passes if not loaded.
  * Defined late in the unit (firmware) so table wrappers stay tiny tail calls. */
 float frost_ovl_call(void *state,float x,const float *p,unsigned type);

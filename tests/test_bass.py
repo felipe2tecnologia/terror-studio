@@ -37,7 +37,7 @@ class BassTests(unittest.TestCase):
         d=json.loads((ROOT/'web/effects.json').read_text())
         self.assertEqual([p['name'] for p in d['effects'][str(BASS)]['params']],['SUB','DRY','TONE','LEVEL'])
         self.assertEqual(d['effects'][str(BASS)]['category'],8)
-        self.assertEqual(d['picker'][8],[DROP,POG,BASS,67])   # 67: EPITCH (ENVPITCH) after it
+        self.assertEqual(d["picker"][8],[DROP,POG,BASS,68])   # 68: EPITCH (ENVPITCH) after it (67 is WAH)
     def test_one_octave_down_from_low_e_to_g(self):
         for f0 in (82.41,110.,146.83,196.):
             y=self.render(note(f0,FS))[FS//4:]

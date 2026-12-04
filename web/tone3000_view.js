@@ -4,7 +4,7 @@
 // one button that sends it through the same import as a dropped file. Text search over the whole catalog is TONE3000's
 // own Select flow (the API keeps search for commercial apps). Creator, license and "Powered by TONE3000" are shown
 // wherever a tone is, as TONE3000's design requirements ask.
-import * as T from './tone3000.js?v=1.10.0';
+import * as T from './tone3000.js?v=1.14.0';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const own = (tag, cls, text) => { const e = el(tag, cls, text); e.dataset.i18nSkip = ''; return e; };   // names people wrote

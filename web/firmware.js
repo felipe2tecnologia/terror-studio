@@ -3,7 +3,7 @@
 // SHA-256 come from firmware/manifest.json next to this page.
 import * as F from './flasher/gp5flash.js';
 import { webMidiPorts } from './flasher/webmidi.js';
-import { serverUrl } from './community.js?v=1.10.0';
+import { serverUrl } from './community.js?v=1.14.0';
 const $ = id => document.getElementById(id);
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 let frost = null, chosen = null, busy = false, hooks = {};

@@ -39,8 +39,8 @@ Object.assign(view,{ui:{models:()=>models,addFile:(...args)=>imports.push(args)}
 view.field=(s,i)=>{knobs.push(i);return new Element('input');};
 await view.renderInspector();
 const findText=(e,t)=>e?.textContent===t?e:(e?.children||[]).map(c=>findText(c,t)).find(Boolean);
-assert.ok(findText(view.inspector,'Replace effect'),'the block offers Replace effect');
-assert.deepEqual(knobs,[1,2,3,4,5,6]); // MODEL is no longer a knob; 6 is the Terror STEREO switch (engine/stereo.h)
+assert.ok(findText(view.inspector,'Change amp'),'the amp strip offers Change amp');
+assert.deepEqual(knobs,[1,2,3,4,5,6,7]); // MODEL is no longer a knob; 6 = QUALITY (9-slot work), 7 = the Terror STEREO switch (engine/stereo.h)
 const select=view.inspector.querySelector('[data-p="0"]');
 assert.equal(select.tag,'select');assert.equal(select.children.length,65);
 assert.equal(select.value,1);
@@ -55,6 +55,7 @@ let edits=0;view.ui.edited=()=>edits++;view.ui.refused=()=>assert.fail('edit ref
 select.value='63';select.dispatchEvent(new Event('change'));
 globalThis.setTimeout=nativeTimeout;
 await send();
+await view.paramWork;
 assert.deepEqual(sent.at(-1),[0x7e,0x15,0,0,63,0]);
 assert.equal((await live.slot(0)).values[0],63);assert.equal(edits,1);
 // A change on the pedal updates the selected name.
@@ -73,7 +74,7 @@ document.activeElement=null;await view.refresh(await live.chain());assert.equal(
 view.queue=()=>assert.fail('Add model must not write a parameter');
 select.value='add';select.dispatchEvent(new Event('change'));
 assert.deepEqual(imports,[['amps',0]]);assert.equal(select.value,0);
-assert.equal(await live.setType(0,255),true);
+assert.equal(await live.setType(0,255),true);assert.equal(await live.setType(2,255),true);   // no amp left in the chain: the strip then shows the selected (empty) block
 view.chainState=await live.chain();await view.renderInspector();
 const add=findText(view.inspector,'Add Effect');
 assert.ok(add,'an empty block offers Add Effect');

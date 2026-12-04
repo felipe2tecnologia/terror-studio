@@ -8,7 +8,9 @@ import shutil
 import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
-def stage(platform,destination,controller='generic',bank=None,audio_input='synthetic',audio_output='muted',cab_ir=None,hot_ram=False,service_window_cycles=None,control_scheduler=False,cab_ir_taps=128,large_code=False,dsp_64k=False,flash_hash=False,xflash=False,overlays=False,reverb_int16=False,dsp_usage=False,fcm_bench=False,ir_link=False,media_platform=None):
+def stage(platform,destination,controller='generic',bank=None,audio_input='synthetic',audio_output='muted',cab_ir=None,hot_ram=False,service_window_cycles=None,control_scheduler=False,cab_ir_taps=128,large_code=False,dsp_64k=False,flash_hash=False,xflash=False,overlays=False,reverb_int16=False,dsp_usage=False,fcm_bench=False,ir_link=False,media_platform=None,channel='release',beta_number=1):
+    from version import build_version,staged_header
+    release_version=build_version(ROOT,channel,beta_number)
     if audio_output not in ('muted','line-test'):raise ValueError('Unknown audio output profile')
     line_test=audio_output=='line-test'
     if type(control_scheduler) is not bool or (control_scheduler and (not line_test or hot_ram or service_window_cycles not in (None,16384))):
@@ -73,7 +75,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     shutil.copytree(platform,destination,ignore=shutil.ignore_patterns('.git','fw-build','build','out','__pycache__'))
     for p in destination.rglob('*.sh'):p.write_bytes(p.read_bytes().replace(b'\r\n',b'\n'))
     fw=destination/'firmwares/frost';dsp=fw/'dsp';dsp.mkdir(parents=True)
-    for name in ('firmware.h','global_eq.h','recall_gate.h','output.h','input.h','link_rx.h','link_rx.inc','control_service.inc','stack_watch.h','stack_boot.inc','timing_watch.h','link_tx.h','link_tx.inc','link_tx_platform.inc','line_output.h','fault_report.inc','flash_probe.h','ir_files.h','ir_link.h','media_audio.h'):
+    for name in ('firmware.h','global_eq.h','recall_gate.h','output.h','input.h','link_rx.h','link_rx.inc','link_crc.h','control_service.inc','stack_watch.h','stack_boot.inc','timing_watch.h','link_tx.h','link_tx.inc','link_tx_platform.inc','line_output.h','fault_report.inc','flash_probe.h','ir_files.h','ir_link.h','media_audio.h'):
         shutil.copy2(ROOT/'firmware/dsp'/name,dsp/name)
     if audio_input=='adc':
         p=dsp/'firmware.h';p.write_text('#define FROST_AUDIO_ADC 1\n'+p.read_text())
@@ -91,8 +93,8 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     for name in ('metadata.h','control_catalog.h','human_controls.h','library.h'):
         shutil.copy2(ROOT/'engine'/name,fw/'nds32/engine'/name)
     (fw/'nds32/firmware/protocol').mkdir(parents=True)
-    shutil.copy2(ROOT/'firmware/version.h',fw/'nds32/firmware/version.h')
-    for name in ('settings.h','slot_wire.h','sync_wire.h','preset_wire.h','quick_preset_wire.h','preset_read_wire.h','policy_wire.h','bank_read_wire.h','line_wire.h','dsp_usage_wire.h','fcm_wire.h','global_wire.h','tuner_wire.h','ir_wire.h','ir_link_wire.h','media_audio.h'):
+    (fw/'nds32/firmware/version.h').write_text(staged_header(ROOT,channel,beta_number),encoding='utf-8')
+    for name in ('settings.h','slot_wire.h','sync_wire.h','preset_wire.h','quick_preset_wire.h','preset_read_wire.h','policy_wire.h','bank_read_wire.h','line_wire.h','dsp_usage_wire.h','fcm_wire.h','global_wire.h','expression_wire.h','tuner_wire.h','ir_wire.h','ir_link_wire.h','media_audio.h'):
         shutil.copy2(ROOT/'firmware/protocol'/name,fw/'nds32/firmware/protocol'/name)
     ui=fw/'nds32/firmware.c';ui.write_text(('#define FROST_FACTORY_PRESETS 1\n' if controller=='generic' and line_test else '')+('#define FROST_IR_LINK 1\n#define FROST_EMPTY_BOOT_CHAIN 1\n' if ir_link else '')+('#define FROST_LINE_TEST 1\n' if line_test else '')+('#define FROST_DSP_USAGE 1\n' if dsp_usage else '')+('#define FROST_SLOT_EDITOR 1\n' if controller=='generic' else '')+
         ('#define FROST_USER_BANK 1\n' if bank_header is not None else '')+'#define FROST_CHAIN_BENCH 1\n'+ui.read_text())
@@ -188,7 +190,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         # the dsp-data image carries them. Module list must match firmware.h FROST_OVL_MODULES.
         link=destination/'platform/dsp/link.ld';ltext=link.read_text();needle='  .large (NOLOAD) :'
         if ltext.count(needle)!=1:raise ValueError('Pinned DSP linker .large anchor mismatch')
-        ovl=''.join('  .ovl_%s : ALIGN(8) { __ovl_%s_start = .; KEEP(*(.ovl.%s)) . = ALIGN(4); __ovl_%s_end = .; } > XFLASH\n'%(i,i,i,i) for i in ['ts', 'bd2', 'klon', 'bb', 'ocd', 'rat', 'distplus', 'dynacomp', 'compplus', 'ge7', 'ns2', 'phase90', 'univibe', 'tr2', 'mistress', 'm117', 'vb2', 'dd3', 'dm2', 'pog', 'fcm', 'drop', 'ns1x', 'multiband', 'highpass', 'lowpass', 'autowah', 'treble_boost', 'foxx', 'tape', 'vintage_fuzz', 'acoustic', 'ampheads', 'rotary', 'ringmod', 'crusher', 'harmtrem', 'muff', 'boost', 'swell', 'cali_eq', 'pingpong', 'sl100', 'sd1', 'mt2', 'hm2', 'fz2', 'bass', 'envpitch'])
+        ovl=''.join('  .ovl_%s : ALIGN(8) { __ovl_%s_start = .; KEEP(*(.ovl.%s)) . = ALIGN(4); __ovl_%s_end = .; } > XFLASH\n'%(i,i,i,i) for i in ['ts', 'bd2', 'klon', 'bb', 'ocd', 'rat', 'distplus', 'dynacomp', 'compplus', 'ge7', 'ns2', 'phase90', 'univibe', 'tr2', 'mistress', 'm117', 'vb2', 'dd3', 'dm2', 'pog', 'fcm', 'drop', 'ns1x', 'multiband', 'highpass', 'lowpass', 'autowah', 'treble_boost', 'foxx', 'tape', 'vintage_fuzz', 'acoustic', 'ampheads', 'rotary', 'ringmod', 'crusher', 'harmtrem', 'muff', 'boost', 'swell', 'cali_eq', 'pingpong', 'sl100', 'sd1', 'mt2', 'hm2', 'fz2', 'bass', 'wah', 'envpitch'])
         link.write_text(ltext.replace(needle,ovl+'  .frost_global_eq : ALIGN(4) { *(.frost_global_eq) *(.frost_xcode) *(.frost_xdata) *(.frost_legacy_reverb_code) } > XFLASH\n'+needle))
         builder=destination/'platform/dsp/build.py';btext=builder.read_text();n5='"--only-section=.lcode", str(elf), str(xbin)'
         if btext.count(n5)!=1:raise ValueError('Pinned dsp-data objcopy mismatch')
@@ -205,16 +207,18 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     inputs={str(p.relative_to(ROOT)).replace('\\','/'):hashlib.sha256(p.read_bytes()).hexdigest()
             for name in ('engine','effects','firmware','assets/branding','tests/fixtures')
             for p in (ROOT/name).rglob('*') if p.is_file()}
-    (destination/'frost-input.json').write_text(json.dumps(dict(platform_commit=revision,media=media,release_version=re.search(r'#define FROST_VERSION "([^"]+)"',(ROOT/'firmware/version.h').read_text())[1],inputs=inputs,
+    (destination/'frost-input.json').write_text(json.dumps(dict(platform_commit=revision,media=media,release_version=release_version,channel=channel,beta_number=beta_number,inputs=inputs,
         platform_adaptations=dict(dsp_tx='queued1024-drain16-reserve516',startup_prepare='one-private-block-reset-before-DMA',audio_timing_trace='first8-worst-firstlate-last',stack_watermark='4KiB-before-C',raw_uart_pacing='8bytes-3ticks-over16',dsp_rx_recovery='bounded-v1',panel_madctl='0xA8',pixel_packing='RGB565',raw_flash_commands=False,
             bank_bridge='7E46' if controller=='generic' else None),
-        staging_tools={name:hashlib.sha256((ROOT/'tools'/name).read_bytes()).hexdigest() for name in ('prepare_gp5.py','platform_compat.py','media_compat.py')},
+        staging_tools={name:hashlib.sha256((ROOT/'tools'/name).read_bytes()).hexdigest() for name in ('prepare_gp5.py','platform_compat.py','media_compat.py','version.py')},
         purpose='Audio-capable unity-master line-input test; no native NAM' if line_test else 'Muted effects-only diagnostic; no NAM',ir_link=ir_link,audio_output=audio_output,output_package='GP5_Frost_line_test.bin' if line_test else 'GP5_Frost_muted.bin',line_test_cap_q16=65536 if line_test else 0,service_window_cycles=service_window_cycles or 16384,control_scheduler=control_scheduler,dsp_usage=dsp_usage,fcm_bench=fcm_bench,reverb_int16=reverb_int16,hot_ram=hot_ram,audio_input=audio_input,controller_profile=controller,user_bank=bank_info,cab_ir=None if cab_info is None else dict(cab_info,header_sha256=hashlib.sha256(cab_header.encode()).hexdigest()),hard_muted=not line_test,hardware_ready=False),indent=2)+'\n')
     for p in destination.rglob("*.sh"):p.write_bytes(p.read_bytes().replace(b"\r\n",b"\n"))
     return destination
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--channel',choices=('beta','release'),default='release')
+    p.add_argument('--beta-number',type=int,default=1)
     p.add_argument('--platform',type=Path,default=ROOT/'.deps/OpenGP5')
     p.add_argument('--stage',type=Path,default=ROOT/'build/gp5-muted')
     p.add_argument('--media-platform',type=Path,help='Pinned OpenGP5Media checkout: enable experimental USB audio and BLE-MIDI')
@@ -236,4 +240,4 @@ if __name__=='__main__':
     p.add_argument('--dsp-usage',action='store_true',help='31m: top-right DSP block-load meter from existing reports, no polling')
     p.add_argument('--xflash',action='store_true',help='31g: LARGE-code load image in a Frost-owned section 0x67 at DSP 0x14000 (needs --large-code)')
     p.add_argument('--dsp-64k',action='store_true',help='31e experiment: 64 KB DSP section and read-only flash hash command (needs --large-code)')
-    a=p.parse_args();print(stage(a.platform,a.stage,a.controller,a.bank,a.audio_input,a.audio_output,a.cab_ir,a.hot_ram,a.service_window_cycles,a.control_scheduler,a.cab_ir_taps,a.large_code,a.dsp_64k,a.flash_hash,a.xflash,a.overlays,a.reverb_int16,a.dsp_usage,a.fcm_bench,a.ir_link,a.media_platform))
+    a=p.parse_args();print(stage(a.platform,a.stage,a.controller,a.bank,a.audio_input,a.audio_output,a.cab_ir,a.hot_ram,a.service_window_cycles,a.control_scheduler,a.cab_ir_taps,a.large_code,a.dsp_64k,a.flash_hash,a.xflash,a.overlays,a.reverb_int16,a.dsp_usage,a.fcm_bench,a.ir_link,a.media_platform,a.channel,a.beta_number))

@@ -11,7 +11,8 @@ def package(stage,baseline,out,notes=None,candidate=False):
     info=json.loads((stage/'frost-input.json').read_text(encoding='utf-8'))
     if not info.get('media'):raise ValueError('Release firmware must include USB audio and BLE MIDI (--media-platform)')
     version=info['release_version']
-    assert version==re.search(r'#define FROST_VERSION "([^"]+)"',(ROOT/'firmware/version.h').read_text(encoding='utf-8'))[1]
+    from version import build_version
+    assert version==build_version(ROOT,info.get('channel','release'),info.get('beta_number',1))
     assert re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.\d+)?',version)
     sys.path.insert(0,str(stage/'tools'));import gp5tool
     image=stage/'build/GP5_Frost_line_test.bin';data=image.read_bytes()
@@ -40,7 +41,8 @@ def package(stage,baseline,out,notes=None,candidate=False):
     assert all(not row.get('file') for row in json.loads((site/'firmware/manifest.json').read_text(encoding='utf-8')))
     for filename in ('LICENSE','THIRD_PARTY_NOTICES.md'):shutil.copy2(ROOT/filename,site/filename)
     hashes=lambda folder:{p.relative_to(folder).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder.rglob('*')) if p.is_file()}
-    display=re.search(r'#define FROST_VERSION_DISPLAY "([^"]+)"',(ROOT/'firmware/version.h').read_text(encoding='utf-8'))[1]
+    display_match=re.search(r'#define FROST_VERSION_DISPLAY "([^"]+)"',(ROOT/'firmware/version.h').read_text(encoding='utf-8'))
+    display=display_match[1] if display_match else version.upper()
     assert display==version.upper(), 'Display/release versions disagree'
     manifest=dict(version=version,display=display,website_version=web_version,firmware_sha256=digest,firmware_bytes=len(data),baseline_sha256=hashlib.sha256(baseline.read_bytes()).hexdigest(),profile=profile,qualification='candidate-pending-hardware-qualification' if candidate else 'branding-only-against-accepted-baseline',dsp_byte_identical_to_baseline=dsp_identical,changed_sections=changed,source_inputs=info['inputs'],build_tools=info.get('staging_tools',{}),platform_commit=info['platform_commit'],media=info.get('media'),cab_ir=info.get('cab_ir'),prepared=datetime.date.today().isoformat(),flashed=False,published=False,testers=hashes(testers),website=hashes(site))
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n',encoding='utf-8',newline='\n')

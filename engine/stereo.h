@@ -44,7 +44,7 @@ extern unsigned frost_side_slot;         /* slot index of the stereo block, >= F
  * side to the other one. While a pair plays, PING plays mono. frost_pair_plan
  * (engine/chain.c) decides all of this at the start of every block, so a
  * STEREO edit takes effect at once. */
-#define FROST_PAIR_PARAM 6u
+#define FROST_PAIR_PARAM 7u
 extern unsigned frost_side_pair;         /* 1 while a pair owns the side signal */
 /* A native amp head (no cabinet: an IR after the pair folds it to mono, so the
  * pair is for an external IR per side) and an amp block that may join a pair. */

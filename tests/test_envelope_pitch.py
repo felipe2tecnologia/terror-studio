@@ -145,9 +145,9 @@ class EnvelopePitchTests(unittest.TestCase):
     def test_registry_menu_and_short_name(self):
         import json
         d=json.loads((ROOT/'web/effects.json').read_text())
-        e=d['effects']['67']
+        e=d['effects']['68']
         self.assertEqual(e['short'],'EPITCH');self.assertLessEqual(len(e['short']),6)   # the pedal's block boxes hold six letters
         self.assertEqual([p['name'] for p in e['params']],['MIN','MAX','INVERT','ATTACK','RELEASE','THRESH','NOISE','MIX'])
-        self.assertEqual(d['picker'][8][-1],67)   # on the pedal's own PITCH menu too
+        self.assertEqual(d['picker'][8][-1],68)   # on the pedal's own PITCH menu too
 
 if __name__=='__main__':unittest.main()

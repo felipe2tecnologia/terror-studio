@@ -13,6 +13,8 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import frost_layout as L
 
 FS=44100
 EMPTY=255
@@ -69,7 +71,7 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[1,1,3,3,3,3,3,3,3])
         counts={TS:4,BD2:3,KLON:3,BB:3,OCD:4,DS1:3,RAT:3,DISTPLUS:2,DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
                 PH90:2,CE2:2,
-                MISTRESS:4,M117:4,VIBE:4,VB2:4,TR2:3,POG:3,DYNA:2,COMPPLUS:5,GE7:8,NS2:3,FCM:7}   # Terror: +STEREO on the AMP (dual AMP)
+                MISTRESS:4,M117:4,VIBE:4,VB2:4,TR2:3,POG:3,DYNA:2,COMPPLUS:5,GE7:8,NS2:3,FCM:8}   # 9-slot work: NAM +QUALITY; Terror: +STEREO (dual AMP)
         self.assertEqual({t:c.lib_parameter_count(t) for t in counts},counts)
         for t in counts:
             names=[c.lib_parameter_name(t,p) for p in range(counts[t])]
@@ -89,7 +91,7 @@ class LibraryTests(unittest.TestCase):
         # Workspace layouts fit inside the unchanged sample memories.
         for mode in range(5):self.assertLessEqual(c.lib_rv6_samples(mode),c.lib_reverb_capacity())
         self.assertLessEqual(c.lib_spring_samples(),c.lib_reverb_capacity())
-        self.assertEqual((c.lib_delay_bytes(),c.lib_mod_bytes(),c.lib_reverb_bytes()),(70812,4624,21232))
+        self.assertEqual((c.lib_delay_bytes(),c.lib_mod_bytes(),c.lib_reverb_bytes()),(44224,4624,21232))
     # ---------------- drives ----------------
     def test_drive_models_are_distinct_topologies(self):
         x=pluck(8192);outs={t:self.render(t,x) for t in DRIVES}
@@ -182,7 +184,7 @@ class LibraryTests(unittest.TestCase):
             x=[0.]*3000+[1.]+[0.]*80000
             y=self.render(DD3,x,{2:ms,1:50.,0:100.},settle=44100)
             peaks=self.impulse_times(y[3001:],.05)
-            self.assertAlmostEqual(peaks[0],ms*44.1,delta=3,msg=ms)
+            self.assertAlmostEqual(peaks[0],ms*44.1+4,delta=3,msg=ms)   # +4: half-rate echo path (0.09 ms)
         # F.BACK 50 -> each repeat at 0.97*0.5 of the previous (500 Hz burst, in band).
         burst=[.3*math.sin(2*math.pi*500*i/FS) if i<882 else 0. for i in range(44100)]
         y=self.render(DD3,burst,{2:320.,1:50.,0:100.},settle=44100);d=round(320*44.1)
@@ -255,6 +257,25 @@ class LibraryTests(unittest.TestCase):
     def test_rv6_block_equals_sample_bitwise(self):
         self.c.lib_rv6_block_matches.restype=ct.c_int
         for seed in (1,7,2501,99):self.assertEqual(self.c.lib_rv6_block_matches(60000,seed),-1)
+    def test_ts_digi_chorus_block_entries_equal_the_sample_kernels_bitwise(self):
+        """9-slot work: the settled block entries of TS, DIGI and CHORUS give the
+        per-sample kernels' output and state bit for bit (DIGI over 3 s: ring wraps
+        at 800 ms, HOLD on and off)."""
+        self.c.lib_block_matches.restype=ct.c_int
+        for t,total in ((9,60000),(17,140000),(6,60000)):
+            for seed in (1,7,2501):self.assertEqual(self.c.lib_block_matches(t,total,seed),-1,(t,seed))
+    def test_overlay_block_entries_equal_the_sample_entries_bitwise(self):
+        """Block entries against per-sample calls, with random chunks and knobs."""
+        self.c.lib_block_entry_matches.restype=ct.c_int
+        for t in (9,10,11,12,15,16,17,31,13,63,64,65,42,18):
+            total=180000 if t in (17,42,18) else 50000
+            for seed in (3,11,4093):self.assertEqual(self.c.lib_block_entry_matches(t,total,seed),-1,(t,seed))
+    def test_drive_model_replacement_invalidates_cached_coefficients(self):
+        self.c.lib_drive_reset_reuse.restype=ct.c_int
+        for old in (10,11,12,13,14,15,16):
+            for new in (10,11,12,13,14,15,16):
+                self.assertEqual(self.c.lib_drive_reset_reuse(old,new),-1,(old,new))
+
     def test_rv6_modes_decay_tails_and_stability(self):
         impulse=[0.]*1000+[1.]+[0.]*(44100*2)
         tails={}
@@ -323,11 +344,11 @@ class LibraryTests(unittest.TestCase):
         self.chain([CE2,EMPTY],c=0);again=self.run_(x,c=0);self.assertEqual(solo,again)
     def test_live_route_swap_keeps_classes_exclusive(self):
         c=self.c;self.chain([0,1,2,3,CE2,EMPTY])
-        types=(ct.c_uint*6)(0,1,2,3,VB2,POG);order=(ct.c_uint*6)(*range(6))
+        types=(ct.c_uint*L.N)(*L.slots(0,1,2,3,VB2,POG));order=(ct.c_uint*L.N)(*range(L.N))
         self.assertEqual(c.lib_route(0,types,order,6),1);self.run_([0.]*512)
         self.assertEqual([c.lib_type(0,i) for i in range(6)],[0,1,2,3,VB2,POG])
         self.assertNotEqual(c.lib_workspace_ptr(0,4),c.lib_workspace_ptr(0,5))
-        bad=(ct.c_uint*6)(CE2,1,2,3,VB2,POG);self.assertEqual(c.lib_route(0,bad,order,6),0)
+        bad=(ct.c_uint*L.N)(*L.slots(CE2,1,2,3,VB2,POG));self.assertEqual(c.lib_route(0,bad,order,6),0)
     def test_block_partition_and_reference_identity_for_every_model(self):
         x=pluck(4096)+[2.*math.sin(i*.01) for i in range(2048)]
         for t in range(9,34):
@@ -339,12 +360,12 @@ class LibraryTests(unittest.TestCase):
     def test_route_fades_stage_major_match_reference_for_every_model(self):
         """Live type changes fade out/commit/fade in on 64-sample blocks for
         every model; guarded output must equal the per-sample reference."""
-        x=pluck(4096);order=(ct.c_uint*6)(*range(6))
+        x=pluck(4096);order=(ct.c_uint*L.N)(*range(L.N))
         for t in range(9,34):
             outs=[]
             for reference in (False,True):
                 self.chain([0,1,2,3,EMPTY,EMPTY]);self.run_(x[:640],reference=reference)
-                route=(ct.c_uint*6)(0,1,2,3,t,EMPTY);self.assertEqual(self.c.lib_route(0,route,order,6),1)
+                route=(ct.c_uint*L.N)(*L.slots(0,1,2,3,t,EMPTY));self.assertEqual(self.c.lib_route(0,route,order,6),1)
                 y=self.run_(x[640:640+512],reference=reference);self.assertEqual(self.c.lib_transition(0),0)
                 self.assertEqual(self.c.lib_enable(0,4,1),1);y+=self.run_(x[1152:],reference=reference)
                 outs.append(y)
@@ -376,26 +397,27 @@ class LibraryTests(unittest.TestCase):
         from preset_download import request as down,decode as down_decode
         c=self.c;self.chain([0,1,2,3,EMPTY,EMPTY])
         x=lambda p:ct.string_at(c.lib_download(0,p,len(p)),48)
-        d=down_decode(x(down(1,0)));self.assertEqual(d['data'][1],1071)
+        d=down_decode(x(down(1,0)));self.assertEqual(d['data'][1],L.PRESET_WORDS)
         self.chain([GE7,RV6,TS,3,EMPTY,EMPTY],params={0:{0:4.5,7:-2.},1:{3:4.},2:{3:1.}})
-        d=down_decode(x(down(2,0)));self.assertEqual(d['data'][1],1101);rev=d['revision'];words=[]
-        for i in range(0,1101,5):words+=list(down_decode(x(down(3+i,1,rev,i)))['data'][:min(5,1101-i)])
+        d=down_decode(x(down(2,0)));self.assertEqual(d['data'][1],L.PRESET_MAX_WORDS);rev=d['revision'];words=[]
+        for i in range(0,L.PRESET_MAX_WORDS,5):words+=list(down_decode(x(down(3+i,1,rev,i)))['data'][:min(5,L.PRESET_MAX_WORDS-i)])
         self.assertEqual(checksum(words),d['data'][0]);self.assertEqual(words[0],2)
         # Upload the same version-2 body into a legacy-routed second fixture.
         self.chain([0,1,2,3,EMPTY,EMPTY],c=1);u=lambda p:up_decode(ct.string_at(c.lib_upload(1,p,len(p)),48))
         crc=checksum(words);self.assertEqual(u(up(1,BEGIN,1,1,data=[crc]))['status'],0)
-        for n,i in enumerate(range(0,1101,5)):self.assertEqual(u(up(2+n,WRITE,1,1,i,words[i:i+5]))['status'],0)
-        self.assertEqual(u(up(1000,COMMIT,1,1,1071,[crc]))['status'],18) # v2 body must commit at 1101
-        self.assertEqual(u(up(1001,COMMIT,1,1,1101,[crc]))['status'],15);self.run_([0.]*512,c=1)
+        for n,i in enumerate(range(0,L.PRESET_MAX_WORDS,5)):self.assertEqual(u(up(2+n,WRITE,1,1,i,words[i:i+5]))['status'],0)
+        self.assertEqual(u(up(1000,COMMIT,1,1,L.PRESET_WORDS,[crc]))['status'],18) # v2 body must commit at L.PRESET_MAX_WORDS
+        self.assertEqual(u(up(1001,COMMIT,1,1,L.PRESET_MAX_WORDS,[crc]))['status'],15);self.run_([0.]*512,c=1)
         self.assertEqual([c.lib_type(1,i) for i in range(3)],[GE7,RV6,TS]);self.assertEqual(c.lib_target(1,0,7),-2.)
         # A later version-1 upload clears the appended staging words.
         v1=[1,44100,6,0,1,2,3,255,255]+list(range(6))+[1,1,1,1,0,0]+[0]*6
         v1+=[struct.unpack('<I',struct.pack('<f',v))[0] for v in (1.,0.,0.,.001,0.,0.,1.,1.,1.,1.,0.,0.)]+[0]*6+[1,0]+[0x3f800000]+[0]*1023
-        self.assertEqual(len(v1),1071);crc=checksum(v1);rev=c.lib_revision(1)
+        v1=L.from_six(v1)
+        self.assertEqual(len(v1),L.PRESET_WORDS);crc=checksum(v1);rev=c.lib_revision(1)
         self.assertEqual(u(up(2000,BEGIN,2,rev,data=[crc]))['status'],0)
-        for n,i in enumerate(range(0,1071,5)):self.assertEqual(u(up(2001+n,WRITE,2,rev,i,v1[i:i+5]))['status'],0)
-        self.assertEqual(u(up(2001+n+1,WRITE,2,rev,1071,[0]))['status'],19) # no words past a v1 body
-        self.assertEqual(u(up(2300,COMMIT,2,rev,1071,[crc]))['status'],15)
+        for n,i in enumerate(range(0,L.PRESET_WORDS,5)):self.assertEqual(u(up(2001+n,WRITE,2,rev,i,v1[i:i+5]))['status'],0)
+        self.assertEqual(u(up(2001+n+1,WRITE,2,rev,L.PRESET_WORDS,[0]))['status'],19) # no words past a v1 body
+        self.assertEqual(u(up(2300,COMMIT,2,rev,L.PRESET_WORDS,[crc]))['status'],15)
     def test_slot_protocol_windows_retries_and_malformed(self):
         c=self.c;self.chain([GE7,0,EMPTY])
         def slot(version,id,op,rev,s,t,p,value):
@@ -458,7 +480,7 @@ class LibraryEditorTests(unittest.TestCase):
         c.ge_turn(-5);self.assertEqual(c.ge_pick_category(),1);c.ge_press()
         self.assertEqual(c.ge_view(),8);c.ge_turn(1);c.ge_press();self.settle()
         self.assertEqual(c.ge_type(4),RAT);self.assertEqual(c.ge_enabled(4),0)
-        c.ge_turn(3);c.ge_press();self.assertEqual((c.ge_view(),c.ge_pick_category()),(7,1)) # TYPE row after 3 knobs
+        c.ge_turn(-1);c.ge_press();self.assertEqual((c.ge_view(),c.ge_pick_category()),(7,1)) # the title bar (no TYPE row)
         c.ge_press();self.assertEqual(c.ge_pick_model(),1) # opens on current model
         c.ge_turn(8);self.assertEqual(c.ge_pick_model(),9) # BACK entry after CRUSH (32l: MUFF, CRUSH; drives2: MEGA, SAW, BLAST)
         c.ge_press();self.assertEqual(c.ge_view(),7);c.ge_turn(8);c.ge_press() # category BACK (after PITCH) -> PARAMETERS

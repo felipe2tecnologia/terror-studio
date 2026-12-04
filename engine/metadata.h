@@ -24,6 +24,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_SL100,     /* beta.14: effects/sl100 three-channel lead head */
        FROST_SD1,FROST_MT2,FROST_HM2,FROST_FZ2,   /* effects/drives2 */
        FROST_BASS,      /* effects/bass: one octave down for a bass line */
+       FROST_WAH,       /* effects/wah: foot-controlled wah (expression pedal) */
        FROST_ENVPITCH,  /* envelope-controlled +/-12 semitone pitch shifter */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 8 };
@@ -34,7 +35,9 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
 /* Parameter flags. STEPPED values (modes/switches) bypass smoothing so the
  * kernel never sees an intermediate mode. */
 #define FROST_PARAM_STEPPED 1u
-#define FROST_SLOT_COUNT 6u
+#ifndef FROST_SLOT_COUNT   /* a test harness may build another count, e.g. -DFROST_SLOT_COUNT=9u */
+#define FROST_SLOT_COUNT 9u
+#endif
 #define FROST_DELAY_WORKSPACES 1u
 #ifndef FROST_MOD_WORKSPACES
 #ifdef FROST_IR_LINK
@@ -77,8 +80,9 @@ FROST_META_INLINE unsigned frost_type_is_reverb(unsigned type)
 /* Defaults are a preset contract, not the number of registered effect types. */
 static inline unsigned frost_default_type(unsigned slot)
 {
-    static const unsigned types[FROST_SLOT_COUNT]={FROST_GAIN,FROST_GATE,FROST_EQ,FROST_IR,FROST_EMPTY,FROST_EMPTY};
-    return slot<FROST_SLOT_COUNT?types[slot]:FROST_EMPTY;
+    /* Slots 4.. are EMPTY (a zero-filled tail would be GAIN). */
+    static const unsigned types[4]={FROST_GAIN,FROST_GATE,FROST_EQ,FROST_IR};
+    return slot<4u?types[slot]:FROST_EMPTY;
 }
 typedef struct {
     const char *name;

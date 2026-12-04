@@ -18,7 +18,7 @@ from host import build
 
 NAMES={4:'overdrive(generic)',5:'delay(generic)',6:'chorus(generic)',8:'reverb(generic)',9:'ts',10:'bd2',11:'klon',12:'bluesbreaker',
     13:'ocd',14:'ds1',15:'rat',16:'distplus',17:'dd3',18:'dm2',19:'rv6',20:'spring',21:'phase90',22:'ce2',23:'mistress',24:'m117',
-    25:'univibe',26:'vb2',27:'tr2',28:'pog',29:'dynacomp',30:'compplus',31:'ge7',32:'ns2',33:'amp',67:'envpitch'}
+    25:'univibe',26:'vb2',27:'tr2',28:'pog',29:'dynacomp',30:'compplus',31:'ge7',32:'ns2',33:'amp',68:'envpitch'}
 
 def measure(seconds=4.,repeats=3):
     c=ct.CDLL(str(build(ROOT/('build/library_cost'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/library_host.c')))

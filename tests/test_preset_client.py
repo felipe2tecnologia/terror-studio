@@ -8,6 +8,8 @@ import unittest
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import frost_layout as L
 from preset_wire import request,checksum,BEGIN,WRITE,COMMIT,STATUS
 
 def bits(x):return struct.unpack('<I',struct.pack('<f',x))[0]
@@ -34,7 +36,7 @@ class PresetClientTests(unittest.TestCase):
         self.fail(f'expected state {state}, got {self.lib.ge_preset_state()}')
     def wire(self,p):
         a=(ct.c_uint8*len(p))(*p);self.assertEqual(self.lib.ge_wire(int.from_bytes(p[:2],'little'),a,len(p)),1)
-    def words(self,profile):return [self.lib.ge_bank_word(profile,i) for i in range(1071)]
+    def words(self,profile):return [self.lib.ge_bank_word(profile,i) for i in range(L.PRESET_WORDS)]
     def prepared(self):return tuple(self.lib.ge_prepared_word(i) for i in range(12))
     def test_chain_too_big_refuses_route_and_preset(self):
         """32h: the DSP refuses a route or preset whose effects do not fit its
@@ -97,11 +99,11 @@ class PresetClientTests(unittest.TestCase):
         import json
         c=self.lib;c.ge_load_estimate.argtypes=[ct.POINTER(ct.c_uint)]
         def est(types):
-            a=(ct.c_uint*6)(*(list(types)+[255]*(6-len(types))));return c.ge_load_estimate(a)
+            a=(ct.c_uint*L.N)(*(list(types)+[255]*(L.N-len(types))));return c.ge_load_estimate(a)
         c.ge_load_estimate_modes.argtypes=[ct.POINTER(ct.c_uint),ct.POINTER(ct.c_uint)]
         def est_modes(chain):
-            t=[b['type'] for b in chain]+[255]*(6-len(chain));m=[int(b['params'].get('MODE',1)) if b['type']==19 else 255 for b in chain]+[255]*(6-len(chain))
-            return c.ge_load_estimate_modes((ct.c_uint*6)(*t),(ct.c_uint*6)(*m))
+            t=[b['type'] for b in chain]+[255]*(L.N-len(chain));m=[int(b['params'].get('MODE',1)) if b['type']==19 else int(b['params'].get('QUALITY',0)) if b['type']==33 else 255 for b in chain]+[255]*(L.N-len(chain))
+            return c.ge_load_estimate_modes((ct.c_uint*L.N)(*t),(ct.c_uint*L.N)(*m))
         budget=c.ge_load_default()
         self.assertLessEqual(est([30,45,3,20]),budget)
         self.assertGreater(est([33,28,13,45]),budget)
@@ -109,15 +111,41 @@ class PresetClientTests(unittest.TestCase):
         for row in json.loads((ROOT/'presets/factory.json').read_text())['presets']:
             self.assertLessEqual(est([b['type'] for b in row['chain']]),budget,row['name'])
             self.assertLessEqual(est_modes(row['chain']),budget,row['name'])          # beta.10: SPACE costed by its MODE
-        # beta.10: the old Singing Lead (SCREAM, SPACE PLATE) overloaded while playing (272-278k measured)
+        # beta.10: the old Singing Lead (SCREAM, SPACE PLATE) overloaded while playing (272-278k measured).
+        # 9-slot AMP kernels: UK-800 measured 81,680 -> 56,325 on the pedal, so it now fits (247,300; 234,700 after the reverb work and the measured 19k base).
         old=[dict(type=9,params={}),dict(type=49,params={}),dict(type=3,params={}),dict(type=17,params={}),dict(type=19,params={'MODE':2})]
-        self.assertGreater(est_modes(old),budget)
+        # Nine slots (2026-12-01): budget 220,000 (IR-link sweep); 230,000 since the 2026-12-02 variant sweep.
+        # Half-rate SPACE/DIGI (B1/B2) and the TS/DIGI block entries (B4), all measured: PLATE, HALL and ROOM fit.
+        self.assertEqual(est_modes(old),195000);self.assertLessEqual(est_modes(old),budget)
+        old[-1]=dict(type=19,params={'MODE':1});self.assertEqual(est_modes(old),184100);self.assertLessEqual(est_modes(old),budget)  # HALL
+        old[-1]=dict(type=19,params={'MODE':0});self.assertLessEqual(est_modes(old),budget)                                          # ROOM
+        # 9-slot work: NAM QUALITY. 2X keeps the table's 78,000; LITE (1x saturation) measured 39,700.
+        nam=[dict(type=33,params={}),dict(type=3,params={})]
+        self.assertEqual(est_modes(nam),est([33,3]));nam[0]=dict(type=33,params={'QUALITY':1});self.assertEqual(est_modes(nam),est([33,3])-38300)
+        # the agreed live chain: gate, boost, TS, EQ, NAM, IR, chorus, delay, SPACE HALL
+        live=[dict(type=t,params={}) for t in (32,57,9,31,33,3,22,17,19)]
+        two=est_modes(live);live[4]=dict(type=33,params={'QUALITY':1});self.assertEqual(est_modes(live),two-38300)
+        # The measured live chain (generic GATE/EQ/CHORUS, B4 pedal 2026-12-01): NAM LITE quiet total
+        # 218.8k with 0/12 IR-link breaks is admitted; NAM 2X (254.7k, 12/12 breaks) is refused.
+        live=[dict(type=t,params={}) for t in (1,57,9,2,33,3,6,17,19)]
+        self.assertGreater(est_modes(live),budget)
+        live[4]=dict(type=33,params={'QUALITY':1});self.assertLessEqual(est_modes(live),budget)
+        # 2026-12-02 variant sweep (quiet totals, all clean up to 245k): budget 230,000.
+        self.assertEqual(budget,230000)
+        def swap(i,t,mode=None):
+            v=list(live);v[i]=dict(type=t,params={} if mode is None else {'MODE':mode});return est_modes(v)
+        for t in (11,10,14,15,56,62,64):self.assertLessEqual(swap(2,t),budget,t)        # KLON BD-2 DS-1 RAT MUFF YELLOW SAW (<= 229.8k)
+        for t in (13,63,65):self.assertLessEqual(swap(2,t),budget,t)                     # round 2: OBSESS MEGA BLAST block entries (215-221k measured)
+        self.assertLessEqual(swap(7,42),budget);self.assertGreater(swap(7,18),budget)      # round 2: TAPE fits (207.7k); BBD estimate 230.5k (223.4k measured) still out
+        self.assertEqual(swap(7,42)-swap(7,17),28200-20100)
+        self.assertLessEqual(swap(3,31),budget)                                           # EQ-7 block entry (222.0k measured)
+        self.assertGreater(swap(8,19,4),budget);self.assertLessEqual(swap(8,19,2),budget) # SHIMMER 251.8k refused, PLATE fits
     def test_two_nam_blocks_take_one_light_effect(self):
         """Terror (2026-11-29, measured on the pedal): two NAM blocks with GATE + MONO DELAY overloaded (288-295k with
         a DSP command, late blocks, both NAM switched off). The estimate carries a margin for two or more NAM blocks:
         one light effect fits, a delay, a reverb or a second light effect does not. One NAM keeps its usual room."""
         c=self.lib;c.ge_load_estimate.argtypes=[ct.POINTER(ct.c_uint)]
-        est=lambda types:c.ge_load_estimate((ct.c_uint*6)(*(list(types)+[255]*(6-len(types)))))
+        est=lambda types:c.ge_load_estimate((ct.c_uint*L.N)(*(list(types)+[255]*(L.N-len(types)))))
         budget=c.ge_load_default()
         for light in (1,57,27,29):self.assertLessEqual(est([light,33,33]),budget,light)     # GATE BOOST TREM SQUASH
         for heavy in (5,17,60,19,8):self.assertGreater(est([33,33,heavy]),budget,heavy)    # MONO DELAY DIGI PING SPACE REVERB
@@ -139,8 +167,45 @@ class PresetClientTests(unittest.TestCase):
             self.draw();self.assertEqual(c.ge_popup(),2)
             self.assertEqual(c.ge_queue(4,3,0),1);self.settle();self.assertEqual(c.ge_value(4,3),0)   # ROOM: cheaper, accepted
         finally:c.ge_load_budget(c.ge_load_default())
+    def test_nam_quality_edit_is_refused_when_the_chain_would_not_fit(self):
+        """9-slot work: NAM QUALITY LITE costs about half of 2X. On a full chain
+        going back to 2X is refused with DSP LIMIT and LITE keeps playing; LITE
+        is always accepted."""
+        c=self.lib;c.ge_message.restype=ct.c_char_p
+        try:
+            c.ge_load_budget(10**9)
+            for slot,t in enumerate((57,33,3,17,19)):self.assertEqual(c.ge_type_change(slot,t),1);self.settle()
+            self.assertEqual(c.ge_value(1,6),0)                 # new NAM block: 2X
+            self.assertEqual(c.ge_queue(1,6,1),1);self.settle();self.assertEqual(c.ge_value(1,6),1)
+            c.ge_load_budget(c.ge_load_chain()-38300+5000)     # LITE fits, 2X does not
+            self.assertEqual(c.ge_queue(1,6,0),1);self.settle()
+            self.assertEqual(c.ge_error(),5);self.assertEqual(c.ge_message(),b'DSP LIMIT');self.assertEqual(c.ge_value(1,6),1)
+            c.ge_load_budget(10**9);self.assertEqual(c.ge_queue(1,6,0),1);self.settle();self.assertEqual(c.ge_value(1,6),0)
+        finally:c.ge_load_budget(c.ge_load_default())
+    def test_nam_added_to_a_full_chain_starts_in_lite(self):
+        """9-slot work: a NAM that fits only as LITE is admitted in LITE (no 2X block
+        ever runs); the pedal and the website read LITE back. When even LITE does
+        not fit, DSP LIMIT as before."""
+        c=self.lib;c.ge_message.restype=ct.c_char_p;c.ge_actual_value.restype=ct.c_float
+        try:
+            c.ge_load_budget(10**9)
+            for slot,t in enumerate((57,3,17,19)):self.assertEqual(c.ge_type_change(slot,t),1);self.settle()
+            chain=c.ge_load_chain()
+            c.ge_load_budget(chain+42000)                       # NAM 2X (78,000) does not fit, LITE (39,700) does
+            self.assertEqual(c.ge_type_change(4,33),1);self.settle()
+            self.assertEqual(c.ge_error(),0);self.assertEqual(c.ge_type(4),33)
+            self.assertEqual(c.ge_actual_value(4,6),1.0);self.assertEqual(c.ge_value(4,6),1)   # DSP and controller: LITE
+            self.assertEqual(c.ge_queue(4,6,0),1);self.settle();self.assertEqual(c.ge_error(),5);self.assertEqual(c.ge_value(4,6),1)
+            self.assertEqual(c.ge_type_change(4,255),1);self.settle()
+            c.ge_load_budget(10**9);self.assertEqual(c.ge_type_change(4,33),1);self.settle()
+            self.assertEqual(c.ge_actual_value(4,6),0.0)       # room for 2X: the default 2X
+            self.assertEqual(c.ge_type_change(4,255),1);self.settle()
+            c.ge_load_budget(chain+30000)                       # not even LITE fits
+            self.assertEqual(c.ge_type_change(4,33),1);self.settle()
+            self.assertEqual(c.ge_error(),5);self.assertEqual(c.ge_message(),b'DSP LIMIT');self.assertEqual(c.ge_type(4),255)
+        finally:c.ge_load_budget(c.ge_load_default())
     def open_bank(self):
-        c=self.lib;c.ge_press();c.ge_turn(-1);c.ge_press();self.assertEqual(c.ge_view(),3)
+        c=self.lib;pos=[c.ge_order(i) for i in range(L.N)].index(c.ge_selected());c.ge_turn(-(pos+1));c.ge_press()   # home: back past the first block to the title bar;self.assertEqual(c.ge_view(),3)
     def test_all_profiles_reach_real_dsp_assets_policies_parameters_and_mute(self):
         c=self.lib
         for profile,types in enumerate(([0,1,2,3,255,255],[0,6,5,8,3,255],[0,1,4,7,3,255])):
@@ -161,17 +226,17 @@ class PresetClientTests(unittest.TestCase):
                 self.assertEqual([c.ge_policy(i) for i in range(6)],[0,1,1,1,0,0])
                 self.assertEqual(c.ge_actual_value(2,0),80)
             self.assertTrue(c.ge_muted());self.assertEqual(c.ge_faults(),0)
-        self.assertEqual(c.ge_preset_bytes(),352 if ct.sizeof(ct.c_void_p)==8 else 344) # lossless quick frame + codec state
+        self.assertEqual(c.ge_preset_bytes(),{6:352,9:480}[L.N]-(8 if ct.sizeof(ct.c_void_p)==4 else 0)) # lossless quick frame + codec state
     def test_bank_words_have_explicit_canonical_unused_fields(self):
         for p in range(3):
             w=self.words(p)
-            self.assertEqual(w[:2],[1,44100]);self.assertEqual(w[9:15],list(range(6)))
-            self.assertEqual(w[45:51],[4,0,bits(.5),bits(.25),bits(.125),bits(.0625)])
-            self.assertEqual(w[51:],[0]*1020)
-            self.assertEqual(w[27],bits(.75));self.assertNotEqual(checksum(w),0)
+            self.assertEqual(w[:2],[1,44100]);self.assertEqual(w[L.PW_ORDER:L.PW_ENABLED],list(range(L.N)))
+            self.assertEqual(w[L.PW_TAPS:L.PW_IR+4],[4,0,bits(.5),bits(.25),bits(.125),bits(.0625)])
+            self.assertEqual(w[L.PW_IR+4:],[0]*1020)
+            self.assertEqual(w[L.PW_PARAMS],bits(.75));self.assertNotEqual(checksum(w),0)
     def test_no_live_mutation_before_commit_and_completion_waits_for_audio(self):
         c=self.lib;self.assertEqual(c.ge_preset_start(1),1);self.until(5)
-        self.assertEqual(c.ge_transfer_next(),1071);self.assertEqual(c.ge_actual_revision(),1)
+        self.assertEqual(c.ge_transfer_next(),L.PRESET_WORDS);self.assertEqual(c.ge_actual_revision(),1)
         self.assertEqual(c.ge_actual_type(1),1);self.assertFalse(c.ge_ready())
         self.assertEqual(c.ge_prepare(),48);self.assertEqual(self.prepared()[3],COMMIT);c.ge_deliver()
         self.assertEqual(c.ge_actual_revision(),2);self.assertEqual(c.ge_actual_type(1),1)
@@ -238,9 +303,9 @@ class PresetClientTests(unittest.TestCase):
     def test_discovery_waits_for_foreign_accepted_recall_without_aborting_it(self):
         c=self.lib;w=self.words(0);crc=checksum(w);token=9000
         self.wire(request(token,BEGIN,session=8,revision=1,data=[crc]))
-        for i in range(0,1071,5):
+        for i in range(0,L.PRESET_WORDS,5):
             token+=1;self.wire(request(token,WRITE,session=8,revision=1,index=i,data=w[i:i+5]))
-        token+=1;self.wire(request(token,COMMIT,session=8,revision=1,index=1071,data=[crc]))
+        token+=1;self.wire(request(token,COMMIT,session=8,revision=1,index=L.PRESET_WORDS,data=[crc]))
         self.assertEqual(c.ge_preset_start(1),1)
         c.ge_prepare();c.ge_deliver();self.assertEqual(c.ge_preset_state(),1)
         self.assertEqual(c.ge_actual_revision(),2);self.assertEqual(c.ge_transition(),1)

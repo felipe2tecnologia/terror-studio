@@ -82,15 +82,42 @@ class Sl100Tests(unittest.TestCase):
             p={0:rnd.randrange(5)};p.update({k:float(rnd.randrange(101)) for k in range(1,8)})
             self.assertTrue(all(math.isfinite(v) for v in self.render(x[:2048],p)))
         self.assertTrue(all(v==0. for v in self.render([0.]*2048)))   # silence in, silence out
-    def test_block_kernel_is_bit_identical_to_the_sample_kernel(self):
-        # beta.14 optimization: the settled block path must not change the sound.
+    def test_block_kernel_matches_scalar_reference_with_float_rounding(self):
+        # Paired clips share a reciprocal, retaining the independent scalar
+        # reference within -100 dB of peak (also at channel/knob extremes).
         c=self.c;c.ne_render_sl100_block.argtypes=[ct.POINTER(ct.c_float)]*2+[ct.c_uint]
+        c.ne_render_sl100_reference.argtypes=[ct.POINTER(ct.c_float)]*2+[ct.c_uint]
         x=chord(8192);rnd=random.Random(100)
         cases=[{0:m} for m in range(5)]+[{0:rnd.randrange(5),**{k:float(rnd.randrange(101)) for k in range(1,8)}} for _ in range(6)]
         for p in cases:
-            ref=self.render(x,p)
+            c.ne_reset(SL100)
+            for i,v in p.items():self.assertEqual(c.ne_set(i,v),1)
+            a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))()
+            c.ne_render_sl100_reference(a,b,len(x));ref=list(b)
             c.ne_reset(SL100)
             for i,v in p.items():self.assertEqual(c.ne_set(i,v),1)
             a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))();c.ne_render_sl100_block(a,b,len(x))
-            self.assertEqual(list(b),ref,p)
+            self.assertLess(max(abs(a-b) for a,b in zip(b,ref)),max(map(abs,ref))*1e-5+1e-8,p)
+
+    def test_block_boundaries_in_place_and_channel_switches(self):
+        c=self.c;c.ne_render_sl100_chunked.argtypes=[ct.POINTER(ct.c_float)]*2+[ct.c_uint,ct.c_uint]
+        x=chord(1025);outputs=[]
+        for chunk in (1,7,31,64):
+            c.ne_reset(SL100);a=(ct.c_float*len(x))(*x);y=(ct.c_float*len(x))()
+            c.ne_render_sl100_chunked(a,y,len(x),chunk);outputs.append(bytes(y))
+        self.assertTrue(all(y==outputs[0] for y in outputs))
+        c.ne_reset(SL100);a=(ct.c_float*len(x))(*x)
+        c.ne_render_sl100_chunked(a,a,len(x),64)
+        self.assertEqual(bytes(a),outputs[0])
+        # Interleave scalar ramp/fallback calls and block calls across modes.
+        for first in range(5):
+            for second in range(5):
+                c.ne_reset(SL100);c.ne_set(0,first)
+                a=(ct.c_float*len(x))(*x);y=(ct.c_float*len(x))()
+                c.ne_render(a,y,len(x));c.ne_set(0,second)
+                c.ne_render(a,y,len(x));ref=list(y)
+                c.ne_reset(SL100);c.ne_set(0,first)
+                c.ne_render(a,y,len(x));c.ne_set(0,second)
+                c.ne_render_sl100_chunked(a,y,len(x),31)
+                self.assertLess(max(abs(a-b) for a,b in zip(y,ref)),max(map(abs,ref))*1e-5+1e-8,(first,second))
 if __name__=='__main__':unittest.main()

@@ -3,7 +3,7 @@ import hashlib,json,os,re,shutil,subprocess,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 IMAGE=os.environ.get('FROST_TEST_FIRMWARE')
-VERSION=re.search(r'#define FROST_VERSION "([^"]+)"',(ROOT/'firmware/version.h').read_text(encoding='utf-8'))[1]
+VERSION=os.environ.get('FROST_TEST_VERSION') or re.search(r'#define FROST_VERSION "([^"]+)"',(ROOT/'firmware/version.h').read_text(encoding='utf-8'))[1]
 @unittest.skipUnless(shutil.which('node'),'Node.js needed')
 class PagesTests(unittest.TestCase):
     def setUp(self):

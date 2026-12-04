@@ -4,7 +4,7 @@
 
 Website: [Frost GP-5 Studio](https://freelender.github.io/frost-gp5/)
 
-Frost provides a six-slot signal chain, amp heads, converted capture models,
+Frost provides a nine-slot signal chain, amp heads, converted capture models,
 cabinet IRs, editable presets, a tuner, and songs/setlist navigation. Once your
 sounds and setlist are saved, the pedal works without the website connected.
 
@@ -188,7 +188,7 @@ return from the chain to the selected home screen after about 15 seconds idle.
 
 ## 3. Build and edit a sound
 
-The signal runs from input through slots 1–6 to output. Empty slots do not
+The signal runs from input through slots 1–9 to output. Empty slots do not
 process the sound. One typical electric-guitar chain is:
 
 **Compressor → Overdrive → Amp head → IR → Delay → Reverb**
@@ -208,10 +208,11 @@ and clicking its name opens preset search.
 
 <p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor with preset selector, six-block chain, named NAM dropdown and right-aligned Replace effect button" width="760"><br><sub>Website Editor (local documentation demo with synthetic names)</sub></p>
 
-There are six slots, but processing capacity depends on the effects chosen.
-AMP plus five effects is the design target, not a guarantee for every heavy
-combination. A second amp or unsupported combination can be refused. If a chain
-overloads, simplify it or select a lighter preset.
+There are nine slots, but processing capacity depends on the effects chosen.
+An amp with several lighter effects fits; nine heavy effects together do not,
+and long nine-block chains are still being checked on the pedal. A second amp
+or a chain over the limit is refused. If a chain overloads, simplify it or
+select a lighter preset.
 
 Effects also share a fixed amount of effect memory on the audio processor.
 Most chains fit, but several of the largest effects together (NAM capture,
@@ -221,13 +222,15 @@ that does not fit is not loaded. Replace one of the larger effects.
 
 The pedal also estimates the processing load of a chain before it plays, from
 costs measured for each effect while playing guitar. A chain estimated above
-about 90% of the DSP is refused with **DSP LIMIT**, so it does not overload,
-crackle or mute. The heaviest effects are OCTAVE (about 52% on its own), NAM
-capture (about 32%), the UK-800, CALI and BROWN heads (about 29%) and the
+about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
+crackle or mute. The rest is kept for the work around the effects and for
+knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are OCTAVE (about 52% on its own), NAM
+capture (about 28% at 2X), the UK-800, CALI and BROWN heads (about 29%) and the
 reverbs (REVERB 25%, SPRING 24%). SPACE depends on its MODE: ROOM and HALL
-about 23%, PLATE 29%, MOD 35% and SHIMMER 38%. Changing SPACE to a costlier
+about 15%, PLATE 19%, MOD 25% and SHIMMER 33%. Changing SPACE to a costlier
 MODE on a full chain is refused with DSP LIMIT and the old mode keeps
-playing. Both refusals appear as a popup for about 2.5 seconds.
+playing. NAM's QUALITY works the same way: LITE costs about 14%, and
+switching back to 2X on a full chain is refused. Both refusals appear as a popup for about 2.5 seconds.
 
 ### Delay and reverb tails
 
@@ -258,7 +261,7 @@ stereo effect plays.
   cab, pitch or dynamics block comes after PING, it plays mono (the stereo
   echoes would skip that block otherwise); move PING after it to get stereo.
 - PING's TIME is the time between echoes, up to 400 ms: each side repeats at
-  twice that.
+  twice that. (DIGI and TAPE go up to 800 ms; they share the same delay memory.)
 
 ### Read the DSP meter
 
@@ -289,6 +292,9 @@ amp styles (trademarks of their owners; see the notice in the [Effects list](Eff
 - CALI: Mesa/Boogie Dual Rectifier
 - BROWN: EVH 5150
 - SL-100: Soldano SLO-100
+
+CHIME's **CUT** progressively reduces treble over its full range. Higher CUT
+means a darker sound; the midpoint retains the default voicing.
 
 ### SL-100 channels
 
@@ -345,6 +351,24 @@ The block labelled **NAM** uses Frost FCM capture models. Frost converts
 supported NAM A2 captures into approximations; it does not run native NAM.
 BASS, MIDDLE and TREBLE adjust the model output by -12 to +12 dB, with
 0 dB neutral. They are saved per preset and do not change the capture file.
+**QUALITY** chooses how the capture is computed. **2X** (default) runs the
+model's saturation at twice the sample rate with anti-alias filters. **LITE**
+runs it at the normal rate without those filters: it costs about half the
+DSP, so a long chain with NAM fits more easily. High notes played with a lot
+of gain can sound slightly harsher in LITE; most playing sounds the same.
+Switching QUALITY makes a short click, so set it before the gig rather than
+while playing. Switching back to 2X on a full chain is refused with DSP LIMIT.
+A NAM block added to a chain with no room for 2X starts in LITE.
+
+### Wah with an expression pedal
+
+**WAH** (MODULATION) is a foot-controlled wah in the style of the classic
+inductor wah pedals. **PEDAL** sets its position from heel (0, about 350 Hz)
+to toe (100, about 2.2 kHz), **Q** its resonance (50 is the classic setting),
+**LEVEL** the output (50 = unity). With **EXP ON** an expression pedal on MIDI
+CC 11 moves it, for example one plugged into an M-VAVE Chocolate Plus; see
+[MIDI commands](Midi%20Command.md#expression-pedal-and-wah). With EXP OFF,
+or before the pedal has moved, PEDAL holds it in place.
 
 ### Add a capture model
 
@@ -373,7 +397,8 @@ does not replace an amp head. Place IR after the amp for a typical direct tone.
 - **CAB 00:** the built-in cabinet. Release firmware uses "Cookie Monster"
   from the Jesters Brutal Pack (CC0, credited in THIRD_PARTY_NOTICES.md);
   custom source builds may use a different cabinet or the synthetic diagnostic FIR.
-- **CAB 01–63:** custom cabinets written from the website.
+- **CAB 01–42:** custom cabinets written from the website (nine-slot firmware;
+  the six-slot versions had 01–63).
 - **VOL 80:** default for a newly added IR block; adjust by ear for your chain.
 - **LOW CUT:** removes low end below the set frequency (12 dB/octave),
   10–400 Hz. **0 HZ** is off (the default).
@@ -383,6 +408,10 @@ does not replace an amp head. Place IR after the amp for a typical direct tone.
 Presets saved before these controls existed load with both cuts off and sound
 unchanged. LOW CUT and HIGH CUT act on the cabinet sound before VOL and the
 bypass fade.
+
+Cutoff changes glide to their new settings. Returning HIGH CUT to **20000 HZ**
+turns that filter off when the glide settles; the lowest active LOW CUT and
+HIGH CUT settings remain reachable after editing from an off setting.
 
 ### Add and select a cabinet
 
@@ -435,6 +464,19 @@ Frost has **60 editable preset slots**. On first use with empty Frost preset
 storage, slots 01–20 receive factory sounds and 21–60 remain empty. Factory
 sounds use ordinary slots: rename, overwrite or delete them to use all 60 for
 your own sounds. Updating firmware preserves an existing Frost bank.
+
+### Upgrading from six slots
+
+The first start of nine-slot firmware converts the stored presets once, before
+the first preset loads. **Back up everything first** (section 9).
+
+- All 60 presets keep their names, effects, settings and CTL choices; blocks
+  7–9 start empty.
+- Cabinet slots shrink from 63 to 42 to make room. **CAB 43–63 are erased**;
+  a preset that used one plays the built-in cabinet (CAB 00) instead.
+- Delay times are unchanged: DIGI and TAPE up to 800 ms, PING up to 400 ms.
+- Going back to a six-slot version finds no presets: restore your backup.
+  Presets that use blocks 7–9 cannot move back to six slots.
 
 ### Save the current sound
 
@@ -542,6 +584,7 @@ and exits.
 | AUDIO | DIRECT MONITORING | ON (default) mixes the chain with USB playback; OFF hears USB playback alone. Recording is unchanged; without USB playback, direct sound remains audible |
 | AUDIO → GLOBAL EQ | GLOBAL BASS / MIDDLE / TREBLE | Three-band output EQ, -12 to +12 dB; 0 dB is flat |
 | DISPLAY | HOME SCREEN | Choose CHAIN, PRESET, STOMP or SETLIST |
+| DISPLAY | SIGNAL CHAIN | Size of the CHAIN home screen. SMALL: every block in a 3×3 grid. MEDIUM (default): the 2×3 grid; with more than six blocks, turning PARA past the last block shows the next page (dots at the bottom right). LARGE: the selected block large in the centre with its category, its neighbours either side and a dot per block below. PARA and the footswitch work the same in all three |
 | DISPLAY | BRIGHTNESS | Adjust screen brightness |
 | DISPLAY | FOOTSWITCH | SELECTED (default): selected-block behavior. CTL: tap toggles the current preset’s CTL-enabled effects on Chain/Stomp |
 | DISPLAY | SETLIST HOLD | Choose previous part or tuner for a Setlist footswitch hold |
@@ -572,7 +615,8 @@ turn to choose 425–450 Hz, and press to lock again; the usual reference is 440
 
 USB MIDI controllers can recall presets, switch blocks, control parameters
 and expression, tap tempo, open the tuner, change scene masks, bypass globally
-and supply MIDI Clock. Use channel 1 and the mappings in
+and supply MIDI Clock. Blocks 7–9 have their own CC numbers (block on/off
+CC 26–28, a second scene CC 118). Use channel 1 and the mappings in
 [MIDI commands](Midi%20Command.md). A Chocolate Plus uses its USB host port;
 controllers without a host need a computer or compatible MIDI host/router.
 These new functions require physical testing with your controller setup.

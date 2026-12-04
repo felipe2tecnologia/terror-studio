@@ -104,6 +104,7 @@ DSP LIMIT.
 | ROTARY | Rotary Speaker: SLOW/FAST rotors glide between speeds; BALANCE mixes drum and horn | SPEED, DEPTH, BALANCE, LEVEL | — |
 | RING | Ring Modulator: FREQ is the carrier in Hz | FREQ, MIX | — |
 | ENVWAH | Envelope Auto Wah | SENS, MANUAL, DECAY, MODE, VOWEL 1, VOWEL 2, RATE, MIX | Boss AW-3 |
+| WAH | Classic Wah: a foot-controlled band-pass swept from about 350 Hz (heel) to 2.2 kHz (toe); with EXP ON it follows an expression pedal on MIDI CC 11 | PEDAL, Q, LEVEL, EXP | Dunlop Cry Baby |
 | FOXY | Foxy Foot Phaser | SPEED, DEPTH, REGEN, STAGES, MANUAL, MODE, MIX | Foxx foot phaser |
 
 ## Dynamics / EQ
@@ -135,10 +136,10 @@ DSP LIMIT.
 
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
-| NAM | Nam Fcm Capture | MODEL, GAIN, LEVEL, BASS, MIDDLE, TREBLE | — |
+| NAM | Nam Fcm Capture | MODEL, GAIN, LEVEL, BASS, MIDDLE, TREBLE, QUALITY | — |
 | US-DLX | US Deluxe Clean | GAIN, BASS, MID, TREBLE, BRIGHT, MASTER, LEVEL | Fender '65 Deluxe Reverb |
 | US-DBL | US Double Clean | GAIN, BASS, MID, TREBLE, BRIGHT, MASTER, LEVEL | Fender Twin Reverb |
-| CHIME | Brit Chime 30 | GAIN, BASS, MID, TREBLE, CUT, MASTER, LEVEL | Vox AC30 Top Boost |
+| CHIME | Brit Chime 30: CUT progressively darkens the upper range | GAIN, BASS, MID, TREBLE, CUT, MASTER, LEVEL | Vox AC30 Top Boost |
 | JAZZ | Jazz Clean 120 | GAIN, BASS, MID, TREBLE, BRIGHT, MASTER, LEVEL | Roland JC-120 |
 | UK-800 | Brit 800 Crunch | GAIN, BASS, MID, TREBLE, PRESENCE, MASTER, LEVEL | Marshall JCM800 |
 | CALI | Cali High Gain | GAIN, BASS, MID, TREBLE, PRESENCE, MASTER, LEVEL | Mesa/Boogie Dual Rectifier |
@@ -148,6 +149,11 @@ DSP LIMIT.
 The amp heads are amps only: add an IR block after them for the cabinet. NAM
 plays a converted capture (FCM) chosen by MODEL; captures are added on the
 website. With single-coil pickups, see [Single coils and humbuckers](User%20Guide.md#single-coils-and-humbuckers).
+
+UK-800, CALI and BROWN use additional downsampling rejection to reduce digital
+fold-back at high gain. Their upper treble is slightly softer; the clean
+heads retain their existing downsampling filter. Amp models remain compact
+approximations, and high-gain aliasing is reduced rather than eliminated.
 
 ## Pitch
 
@@ -159,6 +165,11 @@ website. With single-coil pickups, see [Single coils and humbuckers](User%20Guid
 | EPITCH | Envelope Pitch Shifter (by Caliel666): guitar level sweeps continuously between signed pitch endpoints (up to +/-12 semitones); MIX below 100 keeps the guitar under it | MIN, MAX, INVERT, ATTACK, RELEASE, THRESH, NOISE, MIX | — |
 
 ## Common controls
+
+BLUESY, HORSE, BREAK, MOUSE and PLUS use block processing to reduce repeated
+control calculations while retaining their filters and antialiased clipping.
+Their controls and preset format are unchanged. Drive model changes clear
+cached coefficients before processing the new model.
 
 | Control | How to use it |
 |---|---|

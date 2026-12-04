@@ -9,7 +9,7 @@ export const BANDS = [['Lows', 20, 250], ['Mids', 250, 2000], ['Highs', 2000, 60
 export const GRID = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const GP5 = /GP-5|Open FW|OpenGP5/i;
-import { isEq, responseDb, handlesOf, moveHandle, EQ_TYPES } from './eq_curve.js?v=1.10.0';
+import { isEq, responseDb, handlesOf, moveHandle, EQ_TYPES } from './eq_curve.js?v=1.14.0';
 /** The EQ curve's own scale: 0 dB in the middle of the plot, +/-18 dB near its edges. */
 export const EQ_RANGE = 18;
 export const eqY = (db, h) => h * (0.5 - 0.42 * Math.max(-EQ_RANGE, Math.min(EQ_RANGE, db)) / EQ_RANGE);
@@ -88,7 +88,7 @@ export class SpectrumView {
     const plot = this.q('plot');
     plot.onpointermove = e => { const r = this.canvas.getBoundingClientRect(); this.hover = (e.clientX - r.left) / r.width; if (!this.ctx) this.draw(); };
     plot.onpointerleave = () => { this.hover = null; this.q('hover').hidden = true; if (!this.ctx) this.draw(); };
-    new ResizeObserver(() => this.fit()).observe(plot);
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.fit()).observe(plot);
     this.eqSource = null; this.eq = null; this.eqKey = ''; this.eqDrag = null; this.eqTimer = 0;
     this.render();
   }

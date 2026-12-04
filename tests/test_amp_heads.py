@@ -5,6 +5,10 @@ import math
 import os
 import random
 import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import frost_layout as L
 import test_new_effects as ne
 from test_effect_library import tone_amp, brightness
 
@@ -109,7 +113,7 @@ class AmpHeadTests(unittest.TestCase):
             self.assertEqual(c.lib_set(0,0,6,37),1);self.assertEqual(c.lib_capture(0),1)
             c.lib_init(1);self.assertEqual(c.lib_recall(1),1);process(1,64)
             self.assertEqual(c.lib_type(1,0),t);self.assertEqual(c.lib_target(1,0,6),37)
-        c.lib_init(0);types=(ct.c_uint*6)(45,46,47,48,49,51)
+        c.lib_init(0);types=(ct.c_uint*L.N)(*L.slots(45,46,47,48,49,51))
         self.assertEqual(c.lib_configure(0,types,6),1)
         self.assertEqual(c.lib_set(0,0,0,0),1)
         self.assertEqual(c.lib_target(0,1,0),35)
@@ -152,6 +156,62 @@ class AmpHeadTests(unittest.TestCase):
             low=self.h.gain(t,1000,{0:0,3:100,4:0})
             high=self.h.gain(t,10000,{0:0,3:100,4:0})
             self.assertGreater(high,low*.2)
+
+    def test_chime_cut_keeps_darkening_through_the_full_range(self):
+        # The former -1.5*CUT high-band mix crossed zero near 70%, then
+        # brought inverted treble back. Check the measured transfer, including
+        # frequencies below the cut corner, rather than only two end points.
+        for f in (500,1000,2000,4000,8000,12000):
+            levels=[self.h.gain(47,f,{0:0,4:cut}) for cut in range(0,101,10)]
+            for before,after in zip(levels,levels[1:]):
+                self.assertLessEqual(after,before*1.00001,(f,levels))
+            if f>=8000:self.assertLess(levels[-1],levels[0]*.4,(f,levels))
+
+    def test_factored_preamp_clip_matches_curve_and_preserves_weak_signals(self):
+        c=self.c;c.ne_head_clip_pair.argtypes=[ct.POINTER(ct.c_float),ct.c_float]
+        def curve(x):return max(-1.,min(1.,x*(27+x*x)/(27+9*x*x))) if abs(x)<=3 else math.copysign(1.,x)
+        rng=random.Random(803)
+        for bias in (0,.05,.08,.10,.12,.16,.18):
+            bias=ct.c_float(bias).value
+            for pair in [(0.,0.),(-3.-bias,3.-bias)]+[(rng.uniform(-8,8),rng.uniform(-8,8)) for _ in range(64)]:
+                x=(ct.c_float*2)(*pair);original=list(x);c.ne_head_clip_pair(x,bias)
+                for got,v in zip(x,original):
+                    self.assertAlmostEqual(got,curve(v+bias)-curve(bias),delta=5e-7)
+            # At tiny inputs, subtraction of two biased float numerators used
+            # to lose the entire signal. The true curve is locally linear.
+            d=27+9*bias*bias
+            derivative=((27+3*bias*bias)*d-18*bias*bias*(27+bias*bias))/(d*d)
+            x=(ct.c_float*2)(1e-10,-1e-10);c.ne_head_clip_pair(x,bias)
+            self.assertAlmostEqual(x[0]/1e-10,derivative,delta=2e-6)
+            self.assertAlmostEqual(x[1]/-1e-10,derivative,delta=2e-6)
+
+    def test_lead_alias_energy_stays_below_limits(self):
+        # Coherent notes, complete periods after settling. Remove DC and all
+        # legitimate harmonics using Parseval; the residual also includes
+        # numerical/settling noise, so this is a conservative alias bound.
+        n=32768
+        for bin_,limits in ((743,(-56,-48,-43.5)),(1489,(-55,-47,-44))):
+            f=bin_*ne.FS/n;x=ne.sine(f,n=2*n,a=.2)
+            for t,limit in zip((49,50,51),limits):
+                y=self.render(t,x,{0:80})[n:]
+                dc=sum(y)/n;power=sum(v*v for v in y)/n
+                harmonic=sum(.5*tone_amp(y,k*f)**2 for k in range(1,n//(2*bin_)+1))
+                fundamental=.5*tone_amp(y,f)**2
+                alias=max(1e-30,power-dc*dc-harmonic)
+                self.assertLess(10*math.log10(alias/fundamental),limit,(t,f))
+
+    def test_raw_head_block_boundaries_and_in_place(self):
+        c=self.c;c.ne_render_amphead_chunked.argtypes=[ct.POINTER(ct.c_float)]*2+[ct.c_uint,ct.c_uint]
+        x=ne.sine(731,n=1025,a=.2)
+        for t in HEADS:
+            outputs=[]
+            for chunk in (1,7,31,64):
+                c.ne_reset(t);a=(ct.c_float*len(x))(*x);y=(ct.c_float*len(x))()
+                c.ne_render_amphead_chunked(a,y,len(x),chunk);outputs.append(bytes(y))
+            self.assertTrue(all(y==outputs[0] for y in outputs),t)
+            c.ne_reset(t);a=(ct.c_float*len(x))(*x)
+            c.ne_render_amphead_chunked(a,a,len(x),64)
+            self.assertEqual(bytes(a),outputs[0],t)
 
 
 if __name__=='__main__':unittest.main()

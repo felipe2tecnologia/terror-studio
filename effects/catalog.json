@@ -439,8 +439,15 @@
       "physical": "not qualified"
     },
     {
-      "id": "envelope_pitch",
+      "id": "wah",
       "type_id": 67,
+      "folder": "effects/wah",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "envelope_pitch",
+      "type_id": 68,
       "folder": "effects/envelope_pitch",
       "name": "ENVPITCH",
       "status": "implemented",

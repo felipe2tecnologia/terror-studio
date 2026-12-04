@@ -2,7 +2,7 @@
 // it. No account: this browser keeps a signing key (community.js), and the first upload of each nickname waits for the
 // owner's approval. A loop can be heard, recorded over in the Looper (the take is shared as a reply) and sent as a
 // link that plays in any browser; presets, models and cabinets go straight to the pedal through the usual import.
-import * as C from './community.js?v=1.10.0';
+import * as C from './community.js?v=1.14.0';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const own = (tag, cls, text) => { const e = el(tag, cls, text); e.dataset.i18nSkip = ''; return e; };   // a name people wrote: never translated

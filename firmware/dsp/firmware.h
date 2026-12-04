@@ -22,6 +22,10 @@ int frost_ovl_fits(const unsigned *types);
 #ifdef FROST_IR_LINK
 #define FROST_IRL_REQUIRE_REMOTE 1       /* playable chains budget for controller IR */
 #define FROST_IRL_CLOCK() REG(0xE0001004u)   /* DWT cycle counter */
+/* IR-link exchange spacing below this counts as "near" in the link status (ir_link.h);
+ * the block period is 278,494. FROST_IRL_MIN_GAP (skip sooner exchanges) is opt-in. */
+#define FROST_IRL_NEAR_GAP 240000u
+#define FROST_IRL_LAST_TOTAL() (frost_timing.records[FROST_TIMING_LAST].total)
 #define FROST_EDIT_BLOCKS 1                     /* 31y9: block paths while knobs move */
 #define FROST_LOAD_ADMIT 1                      /* 32i: refuse chains over the DSP budget (engine/load_budget.h) */
 #define FROST_LINE_LATE_RELEASE 1378u          /* 31y14: overload mute releases after 2 s on time */
@@ -38,6 +42,7 @@ int frost_ovl_fits(const unsigned *types);
 #include "firmware/protocol/flash_hash_wire.h"
 #include "firmware/protocol/fcm_wire.h"
 #include "firmware/protocol/global_wire.h"
+#include "firmware/protocol/expression_wire.h"
 #include "firmware/protocol/tuner_wire.h"
 #include "effects/common/frost_dsp.h"
 #include "global_eq.h"
@@ -129,7 +134,12 @@ static FrostModulation frost_modulation_pool[FROST_MOD_WORKSPACES];
 static FrostReverbWorkspace frost_reverb_workspace;
 #endif
 static FrostSlotProtocol slot_protocol;
+#ifdef GP5_LARGE
+/* Nine slots: pending preset and quick-request buffer live in LARGE; VARS is full. */
+static FrostPresetTransfer preset_transfer GP5_LARGE;
+#else
 static FrostPresetTransfer preset_transfer;
+#endif
 static uint32_t rejected,commands,sample_number;
 #if defined(FROST_IR_FFT_SPLIT_SPECTRUM) && !(defined(FROST_IR_LINK) && defined(GP5_LARGE))
 #ifdef GP5_LARGE
@@ -149,7 +159,7 @@ static float frost_ir_fft_spectrum[FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE];
  * (frost_ovl_fits, the loader's own size arithmetic; FROST_SLOT_CHAIN_FULL
  * otherwise). Before the first load every entry is NULL and overlay types
  * pass their input; a module that still does not fit counts an overflow. */
-#define FROST_OVL_POOL 7856u   /* 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE); drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
+#define FROST_OVL_POOL 10048u  /* half-rate SPACE wrapper in LARGE: -64 (2026-12-01). nine slots: +2256 from the 750 ms delay ring (was 7856). 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE); drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
 static uint32_t frost_ovl_pool[FROST_OVL_POOL/4u] GP5_LARGE;
 #define FROST_OVL_MODULES(M) \
     M(ts,FROST_TS,frost_ts_sample) \
@@ -194,7 +204,7 @@ static uint32_t frost_ovl_pool[FROST_OVL_POOL/4u] GP5_LARGE;
     M(swell,FROST_SWELL,frost_swell_sample) \
     M(cali_eq,FROST_CALI_EQ,frost_cali_eq_sample) \
     M(pingpong,FROST_PINGPONG,frost_pingpong_sample) \
-    M(sl100,FROST_SL100,frost_sl100_sample)     M(sd1,FROST_SD1,frost_sd1_sample)     M(mt2,FROST_MT2,frost_mt2_sample)     M(hm2,FROST_HM2,frost_hm2_sample)     M(fz2,FROST_FZ2,frost_fz2_sample)     M(bass,FROST_BASS,frost_bass_sample)\
+    M(sl100,FROST_SL100,frost_sl100_sample)     M(sd1,FROST_SD1,frost_sd1_sample)     M(mt2,FROST_MT2,frost_mt2_sample)     M(hm2,FROST_HM2,frost_hm2_sample)     M(fz2,FROST_FZ2,frost_fz2_sample)     M(bass,FROST_BASS,frost_bass_sample)     M(wah,FROST_WAH,frost_wah_sample)\
     M(envpitch,FROST_ENVPITCH,frost_envpitch_sample)
 typedef char frost_side_block_matches[(GP5_BLOCK==FROST_SIDE_BLOCK)?1:-1];
 #define FROST_OVL_EXTERN(id,type,fn) extern char __ovl_##id##_start[],__ovl_##id##_end[];
@@ -223,6 +233,24 @@ FROST_COLD int frost_ovl_fits(const unsigned *types)
         }
     return need<=FROST_OVL_POOL;
 }
+/* 9-slot work: block entries of overlay types. A block entry lives in the same module as
+ * the type's sample entry, so its loaded copy is at the loaded sample entry plus the
+ * same distance. Dsp-data flash (runs once per route change; DSP code flash is full). */
+#define FROST_OVL_BLOCKS(B) B(FROST_BD2,frost_bd2_sample,frost_bd2_block) B(FROST_KLON,frost_klon_sample,frost_klon_block) B(FROST_BLUESBREAKER,frost_bluesbreaker_sample,frost_bluesbreaker_block) B(FROST_RAT,frost_rat_sample,frost_rat_block) B(FROST_DISTPLUS,frost_distplus_sample,frost_distplus_block) B(FROST_TS,frost_ts_sample,frost_ts_block) B(FROST_DD3,frost_dd3_sample,frost_dd3_block) B(FROST_GE7,frost_ge7_sample,frost_ge7_block) B(FROST_OCD,frost_ocd_sample,frost_ocd_block) B(FROST_MT2,frost_mt2_sample,frost_mt2_block) B(FROST_HM2,frost_hm2_sample,frost_hm2_block) B(FROST_FZ2,frost_fz2_sample,frost_fz2_block) B(FROST_TAPE,frost_tape_sample,frost_tape_block) B(FROST_DM2,frost_dm2_sample,frost_dm2_block) B(FROST_WAH,frost_wah_sample,frost_wah_block)
+typedef struct {unsigned type;const void *sample,*block;} FrostOvlBlockRow;
+#define FROST_OVL_BLOCK_ROW(type,sample,block) {type,(const void *)sample,(const void *)block},
+static const FrostOvlBlockRow frost_ovl_block_rows[] FROST_XDATA={FROST_OVL_BLOCKS(FROST_OVL_BLOCK_ROW)};
+void frost_ovl_map_blocks(void);
+FROST_XCODE void frost_ovl_map_blocks(void)
+{
+    unsigned i;
+    for(i=0;i<FROST_EFFECTS;++i)frost_ovl_block[i]=0;
+    for(i=0;i<sizeof frost_ovl_block_rows/sizeof frost_ovl_block_rows[0];++i){
+        const FrostOvlBlockRow *r=&frost_ovl_block_rows[i];FrostOvlKernel k=frost_ovl_kernel[r->type];
+        if(k)frost_ovl_block[r->type]=(FrostBlockFn)((uintptr_t)k+((uintptr_t)r->block-(uintptr_t)r->sample));
+    }
+    frost_ts_block_kernel=frost_ovl_block[FROST_TS];frost_dd3_block_kernel=frost_ovl_block[FROST_DD3];   /* keeps the VARS placeholders */
+}
 FROST_COLD void frost_ovl_load(const void *chain)
 {
     const FrostChain *c=(const FrostChain *)chain;uint8_t *pos=(uint8_t *)frost_ovl_pool,*end=pos+FROST_OVL_POOL;unsigned i,m;uint64_t want=0;
@@ -250,6 +278,13 @@ FROST_COLD void frost_ovl_load(const void *chain)
         pos+=(n+7u)&~7u;
     }
     frost_ovl_loaded_bytes=(uint32_t)(pos-(uint8_t *)frost_ovl_pool);
+    frost_ovl_map_blocks();
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    /* Keeps this function at its old 0x1c8 bytes: 56 bytes less moved every later DSP-flash
+     * function (SPACE, fades, init) and the whole chain measured ~19k cycles slower on the
+     * pedal (2026-12-02 sweep). Runs once per route change. */
+    __asm__ volatile(".rept 28\n\tnop\n\t.endr");
+#endif
     __asm__ volatile("dsb\nisb" ::: "memory");
 }
 #endif
@@ -478,6 +513,15 @@ FROST_CTL_RAM static void frost_slot_command_ram(const uint8_t *p,uint32_t n)
 static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
 {
     unsigned i,b;
+    if(cmd==FROST_EXPRESSION_COMMAND){   /* expression pedal for WAH: store only (expression_wire.h) */
+        uint8_t reply[FROST_EXPRESSION_REPLY_BYTES]={0x52,0x7f,FROST_EXPRESSION_REPLY_BYTES,0};uint32_t status=FROST_SLOT_BAD_FRAME;
+        if(p && n==FROST_EXPRESSION_REQUEST_BYTES && p[0]==0x52 && p[1]==0x7f && p[2]==FROST_EXPRESSION_REQUEST_BYTES && !p[3] && gp5_get32(p+4)==1u){
+            uint32_t v=gp5_get32(p+8);
+            if(v<=127u){frost_expression_q=v+1u;status=FROST_SLOT_APPLIED;}else status=FROST_SLOT_BAD_VALUE;
+        }
+        for(b=0;b<4;++b)reply[4+b]=(uint8_t)(status>>(8*b));
+        gp5_reply(reply,sizeof reply);return 1;
+    }
     if(cmd==FROST_LINE_COMMAND){
         uint8_t reply[48];uint32_t v[11]={1,0,FROST_SLOT_BAD_FRAME};
         if(p && n>=12)v[1]=frost_wire_get32(p+8);
@@ -685,9 +729,21 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
             uint32_t op=gp5_get32(p+8);
             if(op==FROST_IRL_LOADER_QUIET)frost_irl_quiet();else frost_irl_flash_control(op);
         }
+#ifdef FROST_IRL_CAPTURE
+        if(p && n==12 && gp5_get32(p+8)==FROST_IRL_CAPTURE_READ){   /* capture instead of status, then re-arm it */
+            r[0]=1;r[1]=st->cap_n;r[2]=st->frames_bad;for(i=0;i<15;++i)r[3+i]=st->cap[i];FROST_IRL->cap_n=0;
+            reply[0]=0x4e;reply[1]=0x7f;reply[2]=76;reply[3]=0;
+            for(i=0;i<18;++i)for(b=0;b<4;++b)reply[4+4*i+b]=(uint8_t)(r[i]>>(8*b));
+            gp5_reply(reply,sizeof(reply));return 1;
+        }
+#endif
         r[0]=1;r[1]=st->quiet;r[2]=frost_ir_remote;r[3]=st->frames_ok;r[4]=st->frames_bad;r[5]=st->busy;r[6]=st->switches;
         r[7]=st->ctl_cycles;r[8]=st->block;r[9]=st->ready;r[10]=st->version[0]|(st->version[1]<<8);
-        r[11]=st->sync_seen;r[12]=st->magic_ok;r[13]=st->last_lag;r[14]=st->last_tag;r[15]=st->raw0;r[16]=st->raw1;r[17]=st->resyncs;
+        r[11]=st->sync_seen;r[12]=st->magic_ok;r[13]=st->last_lag;r[14]=st->last_tag;
+        /* 2026-12-01: words 15/16 were raw RX diagnostics; now exchange spacing since the last status read:
+         * shortest gap (cycles), then skipped | near-minimum starts << 16. */
+        r[15]=st->kick_min;r[16]=(st->kick_skips&0xffffu)|(st->kick_near<<16);r[17]=st->resyncs;
+        FROST_IRL->kick_min=0xffffffffu;
         reply[0]=0x4e;reply[1]=0x7f;reply[2]=76;reply[3]=0;
         for(i=0;i<18;++i)for(b=0;b<4;++b)reply[4+4*i+b]=(uint8_t)(r[i]>>(8*b));
         gp5_reply(reply,sizeof(reply));return 1;

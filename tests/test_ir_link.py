@@ -7,6 +7,8 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import frost_layout as L
 F64=ct.c_float*64
 def cab(taps=512,seed=3):
     r=random.Random(seed);h=[r.gauss(0,1)*math.exp(-i/60.0) for i in range(taps)]
@@ -71,9 +73,24 @@ class IrLinkTests(unittest.TestCase):
         ref=conv(x[64*1420-512:64*1500],self.h[:128])[512:];tail=y[-64*20:];want=[lvl*v for v in ref[-64*20:]]   # fallback: first 128 taps
         peak=max(abs(v) for v in want);self.assertLess(max(abs(a-b) for a,b in zip(tail,want))/peak,1e-4)  # local, undelayed
     def test_slave_byte_lag_is_found(self):
-        for lag in (1,3,5,8):
+        for lag in (1,2,3,5,8,9,15,31,32):
             c=self.setup();c.ln_set(lag,1,0);x=tone(64*600);self.run_blocks(x)
             self.assertEqual(c.ln_remote(),1,lag);self.assertEqual(c.ln_stat(9),0,lag)
+    def test_sequential_payload_words_at_every_slave_offset(self):
+        c=self.c
+        for lag in range(33):
+            words=(ct.c_uint32*64)()
+            self.assertEqual(c.ln_payload_words(lag,words),1,lag)
+            self.assertEqual(list(words),[0x80000000^((i*0x9e3779b9)&0xffffffff) for i in range(64)],lag)
+    def test_high_cut_off_after_a_live_edit_is_unfiltered(self):
+        c=self.setup([1.0]);c.ln_parameter.argtypes=[ct.c_uint,ct.c_uint,ct.c_float]
+        self.assertEqual(c.ln_parameter(0,2,4000.0),1)
+        self.run_blocks([],blocks=700)
+        self.assertEqual(c.ln_parameter(0,2,20000.0),1)
+        x=[0.25*math.sin(2*math.pi*19000*i/44100) for i in range(64*800)]
+        y=self.run_blocks(x);tail=y[-64*200:];ref=x[-64*200-128:-128];level=c.ln_level(0)
+        gain=10*math.log10(sum(v*v for v in tail)/sum((v*level)**2 for v in ref))
+        self.assertAlmostEqual(gain,0.0,delta=0.03)
     def test_a_late_controller_frame_is_refused_not_played(self):
         c=self.setup();x=tone(64*900);self.run_blocks(x[:64*700]);bad=c.ln_stat(1)
         c.ln_set(0,1,1);y=self.run_blocks(x[64*700:64*706])           # one exchange without the controller's work
@@ -103,10 +120,22 @@ class IrLinkTests(unittest.TestCase):
         ok=c.ln_stat(0);self.run_blocks(x[64*900:64*1000]);self.assertGreaterEqual(c.ln_stat(0)-ok,100)
         self.assertEqual(c.ln_remote(),1)   # recovered well inside the 1 s fallback
         y=self.run_blocks(x[64*1000:64*1100]);self.assertGreater(max(abs(v) for v in y),0.01)
+    def test_shift_recovers_fast_and_without_dsp_commands(self):
+        """2026-12-01: 8 bad frames, a 28-block DSP pause and a local controller re-arm, instead of
+        32 + 64 blocks and two DSP commands (which made the next heavy-chain block late)."""
+        c=self.setup();x=tone(64*1000);self.run_blocks(x[:64*700]);self.assertEqual(c.ln_remote(),1)
+        controls=c.ln_flash_state(3);ok=c.ln_stat(0);c.ln_shift()
+        back=None
+        for b in range(120):
+            self.run_blocks(x[64*(700+b):64*(701+b)])
+            if back is None and c.ln_stat(0)>ok+5 and c.ln_stat(12)==0:back=b
+        self.assertIsNotNone(back);self.assertLess(back,60)                 # was ~110 blocks
+        self.assertEqual(c.ln_flash_state(3),controls)                        # no DSP pause/resume command
+        self.assertGreaterEqual(c.ln_stat(15),1)                              # one local re-arm
     def test_route_commit_runs_in_its_own_silent_block(self):
         c=self.setup();c.ln_commit_alone(1);x=tone(64*40)
         self.run_blocks(x[:64*10])
-        types=(ct.c_uint*6)(3,1,255,255,255,255);self.assertEqual(c.ln_route(types),1)
+        types=(ct.c_uint*L.N)(*L.slots(3,1,255,255,255,255));self.assertEqual(c.ln_route(types),1)
         seen=[]
         for b in range(10,40):
             o=F64();c.ln_block(F64(*x[64*b:64*b+64]),o);seen.append((c.ln_transition(),max(abs(v) for v in o)))
@@ -178,7 +207,7 @@ class RequiredRemoteTests(unittest.TestCase):
 
     def test_silent_commit_block_starts_exchange_before_route_commit(self):
         c=self.setup();self.run_blocks([],blocks=700);c.ln_commit_alone(1)
-        types=(ct.c_uint*6)(3,1,255,255,255,255);self.assertEqual(c.ln_route(types),1)
+        types=(ct.c_uint*L.N)(*L.slots(3,1,255,255,255,255));self.assertEqual(c.ln_route(types),1)
         for _ in range(20):
             if c.ln_transition()==3:break
             self.run_blocks([],blocks=1)
@@ -205,9 +234,44 @@ class RequiredRemoteTests(unittest.TestCase):
         c=self.setup();self.run_blocks([],blocks=700)
         self.assertEqual(c.ln_begin_without_ir(0),0)
     def test_empty_chain_also_starts_exchange_early(self):
-        c=self.setup();types=(ct.c_uint*6)(*([255]*6))
+        c=self.setup();types=(ct.c_uint*L.N)(*([255]*L.N))
         self.assertEqual(c.ln_route(types),1);self.run_blocks([],blocks=700)
         self.assertEqual(c.ln_begin_without_ir(0),1)
         self.assertEqual(c.ln_end_without_ir(),0)
 
+class ExchangeSpacingTests(unittest.TestCase):
+    """2026-12-01, nine slots: the opt-in FROST_IRL_MIN_GAP against a modelled slave that
+    shifts when an exchange starts too soon after the previous one. On the pedal this model
+    did not explain the link breaking during edits on heavy chains (spacing down to ~207k was
+    harmless on a light chain), so the guard is off in the release; these tests keep the
+    opt-in path and the timed wire working."""
+    def lib(self,guard):
+        flags=['-DFROST_IR_FFT_PARTS=8u','-DFROST_IR_FFT_SPLIT_SPECTRUM=1','-DFROST_IRL_TIMED=1']+(['-DFROST_IRL_MIN_GAP=262000u'] if guard else [])
+        c=ct.CDLL(str(build(ROOT/('build/ir_link_timed%d'%guard+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/ir_link_host.c',
+            includes=[ROOT/'tests/stubs'],flags=flags)))
+        c.ln_init(0);h=cab();self.assertEqual(c.ln_load(0,(ct.c_float*len(h))(*h),len(h)),1);return c
+    def blocks(self,c,x):
+        out=[]
+        for b in range(len(x)//64):
+            i=F64(*x[64*b:64*b+64]);o=F64();self.assertEqual(c.ln_block(i,o),1);out+=list(o)
+        return out
+    def late_then_catch_up(self,c):
+        x=tone(64*1200);self.blocks(c,x[:64*700]);self.assertEqual(c.ln_remote(),1)
+        before=[c.ln_stat(i) for i in (1,14,15)]   # frames_bad, DSP resyncs, controller re-arms
+        c.ln_gap(278494+20000);self.blocks(c,x[64*700:64*701])   # a late block (a command ran first)
+        c.ln_gap(258000);y=self.blocks(c,x[64*701:64*1200])      # the catch-up block starts right after it
+        return [c.ln_stat(i)-b for i,b in zip((1,14,15),before)],y
+    def test_without_the_guard_one_early_exchange_shifts_the_link(self):
+        c=self.lib(0);(bad,resyncs,rearms),_=self.late_then_catch_up(c)
+        self.assertGreaterEqual(bad,32);self.assertGreaterEqual(resyncs,1);self.assertGreaterEqual(rearms,1)
+        # first-bad-frame capture: header after >= 64 good frames, then 6 entries; a shifted slave sends no
+        # sync word where the DSP looks (why 2)
+        self.assertEqual(c.ln_capture(0),6);self.assertGreaterEqual(c.ln_capture(3),64)
+        self.assertEqual([c.ln_capture(4+2*k)>>24 for k in range(6)],[2]*6)
+    def test_guard_skips_the_early_exchange_and_stays_in_step(self):
+        c=self.lib(1);(bad,resyncs,rearms),y=self.late_then_catch_up(c)
+        self.assertEqual(c.ln_stat(16),1)                               # one exchange skipped
+        self.assertLessEqual(bad,3);self.assertEqual((resyncs,rearms),(0,0))
+        self.assertGreater(max(abs(v) for v in y[-64*100:]),0.01)      # the cabinet plays on
+        self.assertEqual(c.ln_stat(17),258000)                           # shortest spacing seen
 if __name__=='__main__':unittest.main()

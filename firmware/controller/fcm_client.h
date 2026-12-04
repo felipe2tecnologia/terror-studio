@@ -33,10 +33,10 @@ static void fcm_client_init(FrostFcmClient *c,uint32_t now)
     c->held_index=UINT32_MAX;c->held_crc=c->index=c->crc=c->record=c->next=c->count=0;c->next_check=now;
     c->known_b=c->cur=0;c->held_index_b=UINT32_MAX;c->held_crc_b=0;
 }
-/* The k-th AMP block in route order (k = 0 first); 6 = none. */
+/* The k-th AMP block in route order (k = 0 first); FROST_SLOT_COUNT = none. */
 static unsigned fcm_client_amp(const FrostEditor *e,unsigned k)
-{unsigned i;for(i=0;i<6;++i)if(e->types[e->order[i]]==FROST_FCM && !k--)return e->order[i];return 6;}
-/* First AMP block in route order; 6 = none. */
+{unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)if(e->types[e->order[i]]==FROST_FCM && !k--)return e->order[i];return FROST_SLOT_COUNT;}
+/* First AMP block in route order; FROST_SLOT_COUNT = none. */
 static unsigned fcm_client_slot(const FrostEditor *e){return fcm_client_amp(e,0);}
 static unsigned fcm_client_frame(FrostFcmClient *c,FrostEditor *e,unsigned op,uint32_t offset,unsigned count,uint8_t *p)
 {
@@ -54,7 +54,7 @@ static void fcm_client_drop(FrostFcmClient *c,uint32_t now)
 {c->state=FCM_IDLE;c->saved_len=0;if(c->cur)c->known_b=0;else c->known=0;++c->failures;c->next_check=now+FCM_BACKOFF_MS;}
 /* Wants the link now? (in a transfer, or a check is due) */
 static int fcm_client_due(const FrostFcmClient *c,const FrostEditor *e,uint32_t now)
-{return c->state!=FCM_IDLE || (editor_editable(e) && !editor_pending(e) && (int32_t)(now-c->next_check)>=0 && fcm_client_slot(e)<6);}
+{return c->state!=FCM_IDLE || (editor_editable(e) && !editor_pending(e) && (int32_t)(now-c->next_check)>=0 && fcm_client_slot(e)<FROST_SLOT_COUNT);}
 static unsigned fcm_client_next(FrostFcmClient *c,FrostEditor *e,uint8_t *p,uint32_t now)
 {
     unsigned slot,i;uint32_t crc=0,record;int index;
@@ -69,7 +69,7 @@ static unsigned fcm_client_next(FrostFcmClient *c,FrostEditor *e,uint8_t *p,uint
         int first=-1;unsigned k;
         for(k=0;k<FROST_FCM_RECORDS;++k){
             unsigned known=k?c->known_b:c->known;uint32_t held_index=k?c->held_index_b:c->held_index,held_crc=k?c->held_crc_b:c->held_crc;
-            if((slot=fcm_client_amp(e,k))>=6)break;
+            if((slot=fcm_client_amp(e,k))>=FROST_SLOT_COUNT)break;
             index=editor_integer(e,slot,0);
             if(index<0 || index>=(int)FROST_FCM_MODELS)continue;
             if(!k)first=index;
