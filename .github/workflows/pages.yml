@@ -63,7 +63,9 @@ jobs:
             image="TerrorStudio_GP5_${version}.bin"
             gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern "$image" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/frost-release"
             node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages" --firmware "$RUNNER_TEMP/frost-release/$image" --checksums "$RUNNER_TEMP/frost-release/SHA256SUMS.txt" --version "$version"
-            FROST_TEST_FIRMWARE="$RUNNER_TEMP/frost-release/$image" FROST_TEST_VERSION="$version" PYTHONPATH=tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_web_flasher test_pages -v
+            # Terror releases keep the Frost version inside the firmware (FROST_FW:0.2.0) and add -terror.N to the
+            # release name only, so the image is checked against the version it carries.
+            FROST_TEST_FIRMWARE="$RUNNER_TEMP/frost-release/$image" FROST_TEST_VERSION="${version%-terror.*}" PYTHONPATH=tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_web_flasher test_pages -v
           else
             node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages"
           fi
