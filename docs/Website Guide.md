@@ -377,6 +377,14 @@ plays into its outputs, so loops keep your sound and you play over them through
 the same amp. Choose **Start audio** with the GP-5 on USB (Chrome, Edge or Opera)
 and pick the GP-5 for input and output.
 
+Once started, the audio starts again by itself whenever you open the site, with
+the same input and output, or as soon as the GP-5 is plugged in; **Stop audio**
+turns that off. Chrome lets the sound out only after a first click on the page,
+so until then the page says **Audio ready**: click anywhere. The Chocolate Plus
+connects by itself in the same way, once you have chosen **Find controller** one
+time and let the site use MIDI. It is one connection: the Controller and the Looper
+pages both show it, and plugging it back in reconnects it.
+
 - Four tracks in sync, with unlimited undo and redo per track, click-free joins
   and correction of the USB delay (adjust it under Timing correction).
 - Count-in, tap tempo and a metronome. While the drums or the metronome play,

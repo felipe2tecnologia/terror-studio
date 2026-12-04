@@ -45,7 +45,8 @@ function labeled(text, control, cls = '') { const l = el('label', cls); l.append
 function button(text, onclick, cls = 'btn ghost small') { const b = el('button', cls, text); b.type = 'button'; b.onclick = onclick; return b; }
 
 export class ControllerView {
-  /** hooks: presets() -> {index: {name}}, chain() -> the live chain {order, types} or null, gp5Out() -> MIDIOutput|null, toast(text, kind). */
+  /** hooks: presets() -> {index: {name}}, chain() -> the live chain {order, types} or null, gp5Out() -> MIDIOutput|null, toast(text, kind),
+   *  changed() when the controller is found or lost (the Looper page shows the same connection). */
   constructor(root, hooks) {
     this.root = root; this.hooks = hooks;
     this.link = null; this.access = null; this.input = null; this.demo = false; this.busy = false; this.catalog = null;
@@ -56,7 +57,7 @@ export class ControllerView {
     this.gate = new PairGate({ send: m => this.bridgeOut()?.send(m), toggle: () => this.hooks.loop?.toggle() });
     this.picks = 0; this.writes = 0;                             // footswitches chosen and setups written: the tutorial watches them
     this.led = null; this.ledReading = false; this.glowNote = '';   // the GP-5 footswitch light, as read from the pedal
-    this.build(); this.render(); this.glowStatus();
+    this.build(); this.render(); this.glowStatus(); this.watchUsb();
     loadCatalog().then(c => { this.catalog = c; this.render(); }).catch(() => {});
   }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
@@ -165,14 +166,37 @@ export class ControllerView {
   valueText(block, knob, v) { const p = this.control(block, knob); return p ? formatValue(p, pedalValue(p, v)) : `MIDI ${v}`; }
 
   // ---- talking to the controller ----
-  async find() {
-    if (this.busy) return;
-    this.stop();
+  /** The controller connects by itself, on the Controller and the Looper pages alike (one connection): once the browser
+   *  has let this site use MIDI (the first Find controller asks), opening the site finds it, and so does plugging it in
+   *  later. Nothing is asked on its own: before that first permission the page waits for Find controller. */
+  async watchUsb() {
+    if (this.watching || !globalThis.navigator?.requestMIDIAccess || !navigator.permissions) return;
+    try {
+      const p = await navigator.permissions.query({ name: 'midi', sysex: true });
+      if (p.state !== 'granted') { p.onchange = () => { if (p.state === 'granted') this.watchUsb(); }; return; }
+      if (this.watching) return;
+      const access = this.watching = await navigator.requestMIDIAccess({ sysex: true });
+      // A port that opens or closes also says "connected": only one that was not there before is a plug-in.
+      const seen = new Set([...access.inputs.values()].filter(x => x.state === 'connected' && PORT.test(x.name)).map(x => x.id));
+      access.addEventListener('statechange', ({ port }) => {
+        if (port.type !== 'input' || !PORT.test(port.name || '')) return;
+        if (port.state !== 'connected') { seen.delete(port.id); return; }
+        if (seen.has(port.id)) return;
+        seen.add(port.id); clearTimeout(this.plugTimer); this.plugTimer = setTimeout(() => this.autoFind(), 800);   // its output comes a moment later
+      });
+      if (seen.size) this.autoFind();
+    } catch { /* no permission API: Find controller, as before */ }
+  }
+  autoFind() { if (!this.link && !this.busy && !this.finding) this.find(true); }
+  /** quiet: found by itself, so "no controller on USB" is not an error to show. */
+  async find(quiet = false) {
+    if (this.busy || this.finding) return;
+    this.finding = true; this.stop();
     try {
       if (!navigator.requestMIDIAccess) throw new Error('This browser has no Web MIDI. Use Chrome or Edge on a computer.');
       const access = await navigator.requestMIDIAccess({ sysex: true });
-      const out = [...access.outputs.values()].find(p => PORT.test(p.name)), inp = [...access.inputs.values()].find(p => PORT.test(p.name));
-      if (!out || !inp) throw new Error('No Chocolate Plus on USB. Plug it into this computer with its switch on U, then try again.');
+      const out = [...access.outputs.values()].find(p => p.state === 'connected' && PORT.test(p.name)), inp = [...access.inputs.values()].find(p => p.state === 'connected' && PORT.test(p.name));
+      if (!out || !inp) throw Object.assign(new Error('No Chocolate Plus on USB. Plug it into this computer with its switch on U, then try again.'), { absent: true });
       this.access = access; this.input = inp; this.link = new ChocolateLink(out); this.demo = false;
       inp.onmidimessage = e => this.link?.receive(e.data);
       access.onstatechange = e => { if (e.port.id === inp.id && e.port.state === 'disconnected') this.lost(); };
@@ -181,7 +205,8 @@ export class ControllerView {
       if (!name) throw new Error('The controller did not answer. Unplug it, plug it in again (switch on U) and try again.');
       this.q('name').textContent = name.startsWith('FootCtrlPlus') ? 'Chocolate Plus · ' + name.replace('FootCtrlPlus_', 'firmware ') : name;
       await this.read();
-    } catch (e) { this.stop(); this.say(e.message || String(e), 'bad'); }
+    } catch (e) { this.stop(); if (!(quiet && e.absent)) this.say(e.message || String(e), 'bad'); }
+    finally { this.finding = false; this.hooks.changed?.(); }
   }
   async startDemo() {
     this.stop();
@@ -207,6 +232,7 @@ export class ControllerView {
       this.useGroup();
       this.busy = false; this.say('');
     } catch (e) { this.busy = false; this.records = null; this.groupSetups = null; this.say(e.message || String(e), 'bad'); }
+    this.hooks.changed?.();
   }
   async write() {
     if (!this.link || !this.records || this.busy || !this.pending) return;
@@ -242,7 +268,7 @@ export class ControllerView {
     this.lit = [false, false, false, false]; this.toggled = [false, false, false, false];
     this.q('name').textContent = 'Chocolate Plus'; this.q('last').textContent = ''; this.say('');
   }
-  lost() { this.stop(); this.say('The controller was unplugged.', 'bad'); }
+  lost() { this.stop(); this.say('The controller was unplugged.', 'bad'); this.hooks.changed?.(); }
 
   // ---- presses ----
   flash(sw) { this.lit[sw] = true; setTimeout(() => { this.lit[sw] = false; this.render(); }, 220); }

@@ -16,6 +16,9 @@ const TEMPO_KEY = 'frost.looper.tempo';
 const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false, fixedBars: 0, recGain: 12 };   // recGain in dB
 const GP5 = /GP-5|Open FW|OpenGP5/i;
 const OFFSET_KEY = 'frost.looper.offset';
+// The audio, once started on this page, starts again by itself on the next visit ('on'); Stop audio turns that off.
+const AUDIO_KEY = 'frost.looper.audio', DEVICE_KEY = 'frost.looper.devices';
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const RING = 2 * Math.PI * 42;
 const SECTION_NAMES = ['A', 'B', 'C'];
 // Ready beats, one bar of 16 steps; the rows follow PIECES (kick, snare, hi-hat, open hat, clap, crash, toms, rim).
@@ -62,7 +65,25 @@ export class LooperView {
     this.taps = []; this.gridPage = 0; this.waiting = {}; this.jam = null; this.jamWanted = null;
     this.build(); this.render();
     setInterval(() => { this.keepLight(); if (!this.ctx) this.renderFeet(); }, 1000);   // with the audio off nothing else redraws it
+    this.autoAudio(); navigator.mediaDevices?.addEventListener?.('devicechange', () => this.autoAudio());   // the GP-5 plugged in later
   }
+  /** The audio comes back by itself: started once here, it starts again when the site opens (or when the GP-5 is plugged
+   *  in), with the input and output chosen last time, while the browser keeps the microphone permission. It never asks
+   *  for the permission on its own, and with the GP-5 unplugged it waits instead of taking the computer's microphone. */
+  async autoAudio() {
+    if (this.ctx || this.autoStarting || store.get(AUDIO_KEY) !== 'on' || !navigator.mediaDevices?.enumerateDevices) return;
+    this.autoStarting = true;
+    try {
+      const p = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null);
+      if (p && p.state !== 'granted') return;
+      const saved = this.savedDevices(), all = await navigator.mediaDevices.enumerateDevices();
+      if (!all.some(d => d.kind === 'audioinput' && d.deviceId && (d.deviceId === saved.in || GP5.test(d.label)))) return;
+      if (!this.ctx) await this.startAudio(true);
+    } catch { /* the Start audio button stays */ } finally { this.autoStarting = false; }
+  }
+  savedDevices() { try { return JSON.parse(store.get(DEVICE_KEY) || '{}') || {}; } catch { return {}; } }
+  /** Chrome starts sound only after a click or a key on the page: an audio started by itself waits for the first one. */
+  wake() { if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {}); }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
   build() {
     this.root.innerHTML = `
@@ -232,10 +253,12 @@ export class LooperView {
     this.q('find').onclick = () => this.hooks.findController?.();
     this.q('diag').hidden = !DIAG; this.q('diag').onclick = () => this.saveDiag();
     this.q('tuner').onclick = () => this.toggleTuner(); this.q('tclose').onclick = () => this.toggleTuner(false);
-    this.q('audio').onclick = () => (this.ctx ? this.stopAudio() : this.startAudio());
+    // Started by itself and waiting for a click: this click starts the sound (Stop audio comes after).
+    this.q('audio').onclick = () => (this.asleep ? this.wake() : this.ctx ? (store.set(AUDIO_KEY, 'off'), this.stopAudio()) : this.startAudio());
+    for (const type of ['click', 'keydown']) document.addEventListener(type, () => this.wake());
     const off = this.q('offset'); off.value = this.offset;
     off.oninput = () => { this.offset = Number(off.value); localStorage.setItem(OFFSET_KEY, String(this.offset)); this.sendLatency(); this.render(); };
-    this.q('in').onchange = this.q('out').onchange = () => { if (this.ctx) this.startAudio(); };
+    this.q('in').onchange = this.q('out').onchange = () => { store.set(DEVICE_KEY, JSON.stringify({ in: this.q('in').value, out: this.q('out').value })); if (this.ctx) this.startAudio(); };
     const tempoField = (role, read) => { const f = this.q(role); f.onchange = () => { this.tempo[role] = read(f); this.saveTempo(); }; };
     tempoField('bpm', f => Math.max(40, Math.min(240, Math.round(Number(f.value) || 100))));
     tempoField('beats', f => Number(f.value)); tempoField('countBars', f => Number(f.value));
@@ -273,6 +296,7 @@ export class LooperView {
     const clicks = (t.countBars || 0) * (t.beats || 4);
     let step, hint, kind = '';
     if (!this.ctx) { step = 'Step 1: start the audio'; hint = 'Plug the GP-5 in by USB and choose Start audio, at the top.'; }
+    else if (this.asleep) { step = 'Audio ready'; hint = 'Click anywhere on the page to start the sound.'; }
     else if (s?.count) { step = `Count-in: ${s.count.of - s.count.beat + 1}`; hint = 'Get ready: the recording starts on the next 1.'; kind = 'rec'; }
     else if (st === 'rec' && s?.fixedBars && s.recBar) { step = `Recording: bar ${s.recBar} of ${s.fixedBars}`; kind = 'rec'; hint = 'It closes by itself at the end of the last bar and starts playing.'; }
     else if (st === 'rec' && s?.grid && s.recBar) { step = `Recording: bar ${s.recBar}`; kind = 'rec'; hint = 'Press A on the 1 after your last bar: the loop closes and plays.'; }
@@ -321,7 +345,11 @@ export class LooperView {
   /** A footswitch of the controller pressed or released (from the Controller page or a click here): lights it. */
   foot(sw, down) { this.lit = this.lit || [false, false, false, false]; this.lit[sw] = down; this.renderFeet(); }
   // ms and ct: when the page sent it (the black box measures how late a press reaches the audio clock).
-  press(sw) { if (!this.node) { this.hooks.toast?.('Start the audio on the Looper page first.', 'bad'); return; } this.send({ cmd: 'press', sw, ms: performance.now(), ct: this.ctx?.currentTime }); }
+  press(sw) {
+    if (!this.node) { this.hooks.toast?.('Start the audio on the Looper page first.', 'bad'); return; }
+    if (this.asleep) { this.hooks.toast?.('Click anywhere on the page once: the browser starts the sound only after a click.', 'bad'); return; }
+    this.send({ cmd: 'press', sw, ms: performance.now(), ct: this.ctx?.currentTime });
+  }
   release(sw) { this.send({ cmd: 'release', sw, ms: performance.now(), ct: this.ctx?.currentTime }); }
   /** The black box (?diag=1): one WAV in Downloads with the last 2 minutes, left the guitar that came in (raw), right
    *  what the page played (loops, drums, clicks), and in a chunk of its own the JSON of every command and state change. */
@@ -341,15 +369,16 @@ export class LooperView {
 
   // ---- audio: the GP-5 USB input in, the GP-5 USB output out, nothing monitored here (the pedal already plays the guitar)
   async devices() {
-    const all = await navigator.mediaDevices.enumerateDevices();
-    const fill = (sel, kind) => {
-      const list = all.filter(d => d.kind === kind), keep = sel.value;
+    const all = await navigator.mediaDevices.enumerateDevices(), saved = this.savedDevices();
+    const fill = (sel, kind, chosen) => {
+      const list = all.filter(d => d.kind === kind), keep = sel.value || chosen;   // the choice made last visit
       sel.replaceChildren(...list.map(d => new Option(d.label || d.deviceId, d.deviceId)));
       sel.value = keep && list.some(d => d.deviceId === keep) ? keep : (list.find(d => GP5.test(d.label))?.deviceId || list[0]?.deviceId || '');
     };
-    fill(this.q('in'), 'audioinput'); fill(this.q('out'), 'audiooutput');
+    fill(this.q('in'), 'audioinput', saved.in); fill(this.q('out'), 'audiooutput', saved.out);
   }
-  async startAudio() {
+  /** auto: started by the page itself (autoAudio): quiet on failure, and without a click yet the sound waits for one. */
+  async startAudio(auto = false) {
     try {
       await this.stopAudio(true);
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error('This browser cannot run the looper. Use Chrome or Edge on a computer.');
@@ -364,8 +393,12 @@ export class LooperView {
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
-      await ctx.resume();
+      // Without a click on the page yet, Chrome keeps the context suspended and resume() waits for that click.
+      if (auto && !navigator.userActivation?.hasBeenActive) ctx.resume().catch(() => {}); else await ctx.resume();
+      ctx.onstatechange = () => { const sleeping = this.ctx === ctx && ctx.state === 'suspended'; if (sleeping !== !!this.asleep) { this.asleep = sleeping; this.render(); } };
+      this.asleep = ctx.state === 'suspended';
       this.ctx = ctx; this.node = node;
+      if (!auto && store.get(AUDIO_KEY) !== 'on') { store.set(AUDIO_KEY, 'on'); this.hooks.toast?.('Audio on. From now on it starts by itself when you open the site.', 'ok'); }
       if (DIAG) this.send({ cmd: 'diagStart', seconds: 120 });
       const inLabel = this.q('in').selectedOptions[0]?.textContent || '', outLabel = this.q('out').selectedOptions[0]?.textContent || '';
       this.warn = GP5.test(inLabel) && GP5.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
@@ -373,7 +406,7 @@ export class LooperView {
       this.sendLatency(); setTimeout(() => this.sendLatency(), 1000);   // Chrome reports the output latency once it runs
       this.render();
       if (this.jamWanted) this.applyJam();
-    } catch (e) { await this.stopAudio(true); this.hooks.toast?.(e.message || String(e), 'bad'); this.render(); }
+    } catch (e) { await this.stopAudio(true); if (!auto) this.hooks.toast?.(e.message || String(e), 'bad'); this.render(); }
   }
   receive(data) {
     if (data.state) {
@@ -449,7 +482,7 @@ export class LooperView {
   }
   async stopAudio(quiet) {
     this.toggleTuner(false);
-    const ctx = this.ctx; this.ctx = null; this.node = null; this.state = null;
+    const ctx = this.ctx; this.ctx = null; this.node = null; this.state = null; this.asleep = false;
     this.stream?.getTracks().forEach(t => t.stop()); this.stream = null;
     if (ctx) try { await ctx.close(); } catch { /* closed */ }
     if (!quiet) { this.keepLight(true); this.render(); }
@@ -598,8 +631,8 @@ export class LooperView {
     this.q('modes').querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === shown)));
     this.root.classList.toggle('lploop', shown === 'loop'); this.root.classList.toggle('lpdrums', shown === 'drums');
     this.renderFeet();
-    this.q('audio').textContent = this.ctx ? 'Stop audio' : 'Start audio';
-    this.q('audio').className = 'btn small ' + (this.ctx ? 'ghost' : 'primary');
+    this.q('audio').textContent = this.ctx && !this.asleep ? 'Stop audio' : 'Start audio';
+    this.q('audio').className = 'btn small ' + (this.ctx && !this.asleep ? 'ghost' : 'primary');
     const ready = this.hooks.controllerReady?.();
     this.q('find').hidden = !!ready;
     const jam = this.q('jam'), j = this.jamWanted?.it || this.jam;
