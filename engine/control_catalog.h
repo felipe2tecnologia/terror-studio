@@ -138,7 +138,7 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(type==FROST_MT2)return p==0?"HIGH GAIN DISTORTION":p==3?"MIDDLE CENTRE HZ":p==5?"50 = UNITY / NOMINAL":"ACTIVE EQ DB / 0 = FLAT";
     if(type==FROST_HM2)return p==1 || p==2?"50 FLAT / 100 + 100 = SAW":p==0?"HIGH GAIN DISTORTION":"50 = UNITY / NOMINAL";
     if(type==FROST_WAH)return p==0?"HEEL 0 / TOE 100":p==1?"RESONANCE / 50 = CLASSIC":p==2?"50 = UNITY / NOMINAL":"ON = EXPRESSION PEDAL CC 11";
-    if(type==FROST_ENVPITCH)return p<=1?"SEMITONES / -12 TO +12":p==2?"SWAPS SOFT AND HARD":p==3?"PITCH FOLLOWS A PICK":p==4?"PITCH COMES BACK":p==5?"PICK LEVEL TO START":p==6?"PITCH DITHER":"0 GUITAR / 100 SHIFTED";
+    if(type==FROST_ENVPITCH)return p<=1?"SEMITONES / -12 TO +12":p==2?"SWAPS SOFT AND HARD":p==3?"PICK SPEED / PEDAL RISE":p==4?"COMES BACK / PEDAL FALL":p==5?"PICK LEVEL TO START":p==6?"PEDAL = EXPRESSION CC 11":"0 GUITAR / 100 SHIFTED";
     if(type==FROST_BASS)return p==0?"OCTAVE DOWN / SINGLE NOTES":p==1?"GUITAR / 0 = BASS ONLY":p==2?"DARK TO BRIGHT":"50 = UNITY / NOMINAL";
     if(type==FROST_FZ2)return p==4?"BOOST / I CLASSIC / II SCOOPED":p==1 || p==2?"50 = FLAT":p==3?"50 = UNITY / NOMINAL":"FUZZ OR BOOST GAIN";
     if(type==FROST_BOOST)return p==0?"CLEAN GAIN DB":"TREBLE LIFT";

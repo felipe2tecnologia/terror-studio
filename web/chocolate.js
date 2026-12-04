@@ -183,12 +183,20 @@ export function switchFor(records, s, d1) {
 //   none | prev | next | tap | tuner {mode} | bypass {mode} | block {block, mode} | ctl (the preset's CTL effects) | scene {blocks, upper}
 //   | param {block, knob, value, value2 (null: always value)} | preset {preset} | midi {type 0 PC / 1 CC, d1, d2}
 // mode: 'toggle' (the pedal's own state decides), 'on' or 'off'.
+// Only as the press (Terror, kind 6 "while held": the press sends one value at once, the release another; such a
+// footswitch has no double press, hold or pair):
+//   held {block, knob, value (down), value2 (up)} | whammy (CC 11 127 / 0: the expression pedal to the toe while held,
+//   for an EPITCH in MODE PEDAL or a WAH with EXP ON)
 // Pairs: footswitch n also carries the action of n and n+1 pressed together (A+B on A, B+C on B, C+D on C), sent
 // after its definition as CC 30 = b and CC 31 = c (left out when 0), then CC 32+kind = a. A footswitch that is part
 // of a pair (its own or its left neighbour's) reports its press as CC 38 = n instead of CC 28, so Frost waits 100 ms
 // for the neighbour. That makes at most 12 + 3 + 1 = 16 messages, the controller's limit for one list.
 export const GESTURES = ['tap', 'double', 'hold'];
-export const GESTURE_KINDS = ['none', 'prev', 'next', 'tap', 'tuner', 'bypass', 'block', 'ctl', 'scene', 'param', 'preset', 'midi'];
+export const GESTURE_KINDS = ['none', 'prev', 'next', 'tap', 'tuner', 'bypass', 'block', 'ctl', 'scene', 'param', 'preset', 'midi', 'held', 'whammy'];
+/** Actions that only the press can have: the footswitch then sends one value while held and another when let go. */
+export const HELD_KINDS = ['held', 'whammy'];
+export const isHeld = x => HELD_KINDS.includes(x?.kind);
+const FSW_EXPRESSION = 11;
 const FSW_CHANNEL = 16, FSW_DEF = 16, FSW_PRESS = 28, FSW_RELEASE = 29, FSW_PAIR_B = 30, FSW_PAIR_C = 31, FSW_PAIR = 32, FSW_JOIN = 38;
 const NONE = { kind: 'none' };
 export function actionBytes(x) {
@@ -205,10 +213,13 @@ export function actionBytes(x) {
     case 'param': { const cc = paramCC(x.block, x.knob); return x.value2 == null ? [1, cc, x.value & 127, 0] : [4, cc, x.value & 127, x.value2 & 127]; }
     case 'preset': return [2, (x.preset - 1) & 127, 0, 0];
     case 'midi': return x.type === 0 ? [2, x.d1 & 127, 0, 0] : [1, x.d1 & 127, x.d2 & 127, 0];
+    case 'held': return [6, paramCC(x.block, x.knob), x.value & 127, x.value2 & 127];
+    case 'whammy': return [6, FSW_EXPRESSION, 127, 0];
   }
   return [0, 0, 0, 0];
 }
 export function actionOf([kind, a, b, c]) {
+  if (kind === 6) return a === FSW_EXPRESSION ? { kind: 'whammy' } : paramOf(a) ? { kind: 'held', ...paramOf(a), value: b, value2: c } : { ...NONE };
   if (kind === 5) return { kind: 'ctl' };
   if (kind === 2) return a < 60 ? { kind: 'preset', preset: a + 1 } : { kind: 'midi', type: 0, d1: a, d2: 0 };
   if (kind === 3) {
@@ -233,8 +244,10 @@ const fswCC = (cc, v) => ({ channel: FSW_CHANNEL, type: 1, d1: cc, d2: v & 127 }
 /** Footswitch n with actions {tap, double, hold, pair (with n+1)} -> the record fields that make the controller report
  * it to Frost. joins: a pair with the footswitch on the left uses this one too. */
 export function gestureRecord(n, g) {
-  const a = GESTURES.flatMap(k => actionBytes(g[k])).map((v, i) => fswCC(FSW_DEF + i, v));
-  const [kind, pa, pb, pc] = actionBytes(g.pair);
+  // A press that acts while held leaves no double press or hold; only the press has that kind (a pair's kind 6 would be CC 38).
+  const held = isHeld(g.tap), only = (k, x) => k === 'tap' ? x : held || isHeld(x) ? NONE : x;
+  const a = GESTURES.flatMap(k => actionBytes(only(k, g[k]))).map((v, i) => fswCC(FSW_DEF + i, v));
+  const [kind, pa, pb, pc] = actionBytes(isHeld(g.pair) ? NONE : g.pair);
   if (kind) { if (pb) a.push(fswCC(FSW_PAIR_B, pb)); if (pc) a.push(fswCC(FSW_PAIR_C, pc)); a.push(fswCC(FSW_PAIR + kind, pa)); }
   a.push(fswCC(kind || g.joins ? FSW_JOIN : FSW_PRESS, n));
   return { mode: HOLD, a, b: [fswCC(FSW_RELEASE, n)] };
@@ -272,7 +285,8 @@ export function actionOfQuick(q) {
 /** The MIDI messages a gesture makes the pedal play, for showing ("CC 86 toggled"). */
 export function describeAction(x) {
   const [kind, a, b, c] = actionBytes(x);
-  return kind === 0 ? 'nothing' : kind === 5 ? 'CTL' : kind === 2 ? `PC ${a}` : kind === 3 ? `CC ${a} toggled` : kind === 4 ? `CC ${a} = ${b} / ${c}` : `CC ${a} = ${b}`;
+  return kind === 0 ? 'nothing' : kind === 5 ? 'CTL' : kind === 2 ? `PC ${a}` : kind === 3 ? `CC ${a} toggled` : kind === 4 ? `CC ${a} = ${b} / ${c}`
+    : kind === 6 ? `CC ${a} = ${b} while held, ${c} when released` : `CC ${a} = ${b}`;
 }
 
 // ---- B+C on the way to the GP-5 while the website's looper runs ----

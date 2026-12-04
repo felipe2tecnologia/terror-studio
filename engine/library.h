@@ -25,6 +25,9 @@ static const char *const frost_labels_ns2[]={"REDUCE","MUTE"};
 static const char *const frost_labels_rotary[]={"SLOW","FAST"};
 static const char *const frost_labels_fcm_quality[]={"2X","LITE"};
 static const char *const frost_labels_drop[]={"1/2 STEP","1 STEP","3/2 STEP","2 STEP","5/2 STEP","3 STEP"};
+/* EPITCH MODE (Terror): ENV and ENV+NOISE are the old NOISE OFF and ON, so stored presets keep their sound; PEDAL
+ * takes the pitch from the expression pedal (MIDI CC 11), or from a footswitch that sends 127 while held. */
+static const char *const frost_labels_epitch_mode[]={"ENV","ENV+NOISE","PEDAL"};
 #define FROST_KNOB(X,label,initial) X(label,"",0,100,1,initial,1,0u,0)
 #define FROST_SWITCH(X,label,hi,initial,names) X(label,"",0,hi,1,initial,1,FROST_PARAM_STEPPED,names)
 #define FROST_RATE(X,label,lo,hi,initial) X(label,"HZ",lo,hi,5,initial,100,0u,0)
@@ -95,7 +98,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
  * only; lower values keep the guitar under it (a harmony). */
 #define FROST_LIB_ENVPITCH(X) X("MIN","ST",-1200,1200,1,-100,100,0u,0),X("MAX","ST",-1200,1200,1,100,100,0u,0), \
     FROST_SWITCH(X,"INVERT",1,0,frost_labels_onoff),X("ATTACK","MS",1,500,1,8,1,0u,0), \
-    X("RELEASE","MS",5,1000,5,180,1,0u,0),FROST_KNOB(X,"THRESH",15),FROST_SWITCH(X,"NOISE",1,0,frost_labels_onoff), \
+    X("RELEASE","MS",5,1000,5,180,1,0u,0),FROST_KNOB(X,"THRESH",15),FROST_SWITCH(X,"MODE",2,0,frost_labels_epitch_mode), \
     FROST_KNOB(X,"MIX",100)
 #define FROST_LIB_FCM(X) X("MODEL","",0,63,1,0,1,FROST_PARAM_STEPPED,0),X("GAIN","DB",-120,120,5,0,10,0u,0),FROST_KNOB(X,"LEVEL",50),X("BASS","DB",-120,120,5,0,10,0u,0),X("MIDDLE","DB",-120,120,5,0,10,0u,0),X("TREBLE","DB",-120,120,5,0,10,0u,0),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_fcm_quality),X("STEREO","",0,1,1,0,1,FROST_PARAM_STEPPED,frost_labels_onoff)
 #define FROST_LIB_NS2(X) FROST_KNOB(X,"THRESH",40),FROST_KNOB(X,"DECAY",40),FROST_SWITCH(X,"MODE",1,0,frost_labels_ns2)

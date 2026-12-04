@@ -151,6 +151,42 @@ class MidiTests(live_tests.LiveHostTests):
         self.fsw_wait(70)                                                               # its tap: 100 ms after the press
         self.fsw_wait(400);self.fsw_press(3);self.fsw_wait(100)                         # 500 ms later, held longer
         self.assertEqual(c.ge_midi_tempo(),500);self.fsw_release(3)
+    # Kind 6 (Terror): "while held". The press sends CC a = b at once, the release CC a = c.
+    def test_footswitch_while_held_sends_one_value_down_and_another_up(self):
+        c=self.c;HELD=(6,7,100,20);BYPASS=(3,90,0,0)
+        self.cc(7,0)
+        self.fsw_press(4,tap=HELD,double=BYPASS,hold=BYPASS);self.assertEqual(c.ge_midi_volume(),100)   # at once, no 400 ms wait
+        self.fsw_wait(2500);self.assertEqual(c.ge_midi_bypass(),0)                         # no hold action behind it
+        self.fsw_release(4);self.assertEqual(c.ge_midi_volume(),20)
+        self.fsw_wait(500);self.assertEqual(c.ge_midi_bypass(),0)                          # nor a double or a tap
+        self.fsw_press(4,define=False);self.assertEqual(c.ge_midi_volume(),100)
+        self.fsw_press(4,define=False);self.fsw_release(4);self.assertEqual(c.ge_midi_volume(),20)   # pressed twice: the second press wins
+        self.fsw_release(4);self.assertEqual(c.ge_midi_volume(),20)                       # a release with nothing held: nothing
+    def test_footswitch_while_held_waits_for_a_busy_pedal(self):
+        """A knob CC waits while the pedal is busy: pressed and released while busy runs nothing; a release that
+        waits comes after its press."""
+        c=self.c;HELD=(6,32,127,0)
+        self.settle(20);self.cc(32,64);self.settle(40);mid=self.slot(0)['values'][0]
+        top=c.ge_human_meta(c.ge_actual_type(0),0,1);low=c.ge_human_meta(c.ge_actual_type(0),0,0)
+        self.assertNotIn(mid,(top,low))
+        c.ge_host_wrote_flash();self.assertEqual(c.ge_midi_editable(),0)
+        self.fsw_press(0,tap=HELD);self.fsw_release(0)
+        self.fsw_wait(2001);self.settle(40);self.assertEqual(c.ge_midi_editable(),1)
+        self.assertEqual(self.slot(0)['values'][0],mid)                                    # nothing to undo
+        c.ge_host_wrote_flash();self.fsw_press(0);self.settle(5);self.assertEqual(self.slot(0)['values'][0],mid)
+        self.fsw_wait(2001);self.settle(40);self.assertEqual(self.slot(0)['values'][0],top)   # the press, once idle
+        c.ge_host_wrote_flash();self.fsw_release(0);self.settle(5);self.assertEqual(self.slot(0)['values'][0],top)
+        self.fsw_wait(2001);self.settle(40);self.assertEqual(self.slot(0)['values'][0],low)   # then the release
+    def test_cc11_reaches_an_epitch_in_mode_pedal_and_a_footswitch_makes_it_a_whammy(self):
+        c=self.c;EPITCH=68;HELD=(6,11,127,0)
+        self.assertEqual(c.ge_type_change(0,EPITCH),1);self.settle()
+        self.cc(80,0);self.cc(81,0);before=c.ge_expression()
+        self.cc(11,100);self.settle();self.assertEqual(c.ge_expression(),before)          # MODE ENV: CC 11 is the CC 80/81 target
+        self.assertEqual(c.ge_queue(0,6,2),1);self.settle();values=list(self.slot(0)['values'])
+        self.cc(11,100);self.settle();self.assertEqual(c.ge_expression(),101)             # MODE PEDAL: the expression pedal
+        self.assertEqual(self.slot(0)['values'],values)                                    # no parameter written
+        self.fsw_press(6,tap=HELD);self.settle();self.assertEqual(c.ge_expression(),128)  # held: toe
+        self.fsw_release(6);self.settle();self.assertEqual(c.ge_expression(),1)           # up: heel
     def test_led_colours_from_the_website(self):
         """CC 40/41 on channel 16 (the Controller page's colour picker): shown at once, saved 1.5 s after the last change."""
         c=self.c;LED=lambda r,g,b:0x01000000|r|(g<<8)|(b<<16)

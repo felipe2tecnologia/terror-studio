@@ -5,8 +5,10 @@
 #else
 #define API
 #endif
+uint32_t frost_expression_q;   /* effects/wah/wah.c on the pedal: the expression pedal (0 = none yet, else 1 + CC 11) */
 static FrostModulation ring;
 static FrostEnvPitch state;
+API void ep_expression(unsigned q){frost_expression_q=q;}
 API void ep_init(void){state.ring=&ring;frost_envpitch_reset(&state);}
 API unsigned ep_state_bytes(void){return (unsigned)sizeof(FrostEnvPitch);}
 API unsigned ep_history_bytes(void){return (unsigned)sizeof(FrostPsHistory);}

@@ -142,12 +142,67 @@ class EnvelopePitchTests(unittest.TestCase):
         for i in range(8820,22050,997):   # MIX 50: halfway between the guitar and the shifted note
             self.assertAlmostEqual(half[i],(x[i]+full[i])/2.0,delta=1.0e-4)
 
+    # MODE PEDAL (Terror): the pitch follows the expression pedal (CC 11), or a footswitch sending 127 while held,
+    # from MIN to MAX at a steady speed: ATTACK is the whole rise, RELEASE the whole fall (a whammy's ricochet).
+    PEDAL=2
+    def pedal(self,q):self.c.ep_expression(q)   # 0 = no expression value yet, else 1 + the CC 11 value
+
+    def test_pedal_mode_heel_is_the_guitar_and_toe_is_an_octave_up(self):
+        f0=196.0
+        self.pedal(0)                                                    # nothing received yet: the heel
+        x=harmonic(f0,44100);p=self.params(0.0,12.0,attack=1,release=5,noise=self.PEDAL)
+        y=self.process(x,p)
+        self.assertLess(max(abs(a-b) for a,b in zip(y[4410:],x[4410:])),1.0e-6)
+        self.pedal(1+127)                                                # toe down
+        y=self.process(x,p)
+        self.assertLess(abs(pitch_cents(y[22050:22050+8192],2*f0)),1.5)
+        self.pedal(1+0)                                                  # heel again: unshifted
+        y=self.process(x,p)
+        self.assertLess(max(abs(a-b) for a,b in zip(y[4410:],x[4410:])),1.0e-6)
+
+    def test_pedal_mode_rises_in_attack_and_falls_in_release(self):
+        c=self.c;p=self.params(0.0,12.0,attack=200,release=400,noise=self.PEDAL)
+        self.pedal(0);c.ep_init()
+        self.pedal(1+127)                                                # the footswitch goes down
+        self.process([0.0]*4410,p,reset=False)                           # 100 ms of a 200 ms rise: half way
+        self.assertAlmostEqual(c.ep_envelope(),0.5,delta=0.01)
+        self.process([0.0]*4410,p,reset=False);self.assertAlmostEqual(c.ep_envelope(),1.0,places=5)
+        self.pedal(1+0)                                                  # released
+        self.process([0.0]*4410,p,reset=False)                           # 100 ms of a 400 ms fall: a quarter of the way
+        self.assertAlmostEqual(c.ep_envelope(),0.75,delta=0.01)
+        self.process([0.0]*13230,p,reset=False);self.assertAlmostEqual(c.ep_envelope(),0.0,places=5)
+        self.pedal(1+64)                                                 # a real pedal half way
+        self.process([0.0]*13230,p,reset=False);self.assertAlmostEqual(c.ep_envelope(),64/127,places=5)
+
+    def test_pedal_mode_glides_through_the_pitches_and_invert_swaps_heel_and_toe(self):
+        f0=196.0;x=harmonic(f0,3*44100)
+        self.pedal(1+127)
+        y=self.process(x,self.params(0.0,12.0,attack=500,release=500,noise=self.PEDAL))
+        mid=zero_cross_frequency(y[int(0.20*FS):int(0.30*FS)])          # half of the 500 ms rise: about +6
+        self.assertLess(abs(1200.0*math.log2(mid/f0)-600.0),120.0,mid)
+        top=zero_cross_frequency(y[2*44100:])                           # then the octave
+        self.assertLess(abs(1200.0*math.log2(top/(2*f0))),5.0,top)
+        self.pedal(1+127)
+        y=self.process(x,self.params(0.0,12.0,invert=1,attack=1,release=5,noise=self.PEDAL))
+        self.assertLess(max(abs(a-b) for a,b in zip(y[4410:],x[4410:])),1.0e-6)   # INVERT: toe down is the guitar
+        self.pedal(0)
+
+    def test_pedal_mode_has_no_noise_and_ignores_the_pick(self):
+        x=tone(220.0,12000);self.pedal(1+127)
+        env=self.process(x,self.params(0.5,0.5,threshold=0,noise=0))           # ENV without noise, MIN = MAX: a fixed shift
+        a=self.process(x,self.params(0.5,0.5,threshold=0,noise=self.PEDAL))
+        b=self.process(x,self.params(0.5,0.5,threshold=100,noise=self.PEDAL))
+        self.assertEqual(a,env)                                                  # no dither in PEDAL
+        self.assertEqual(a,b)                                                    # THRESH (the pick) plays no part
+        self.pedal(0)
+
     def test_registry_menu_and_short_name(self):
         import json
         d=json.loads((ROOT/'web/effects.json').read_text())
         e=d['effects']['68']
         self.assertEqual(e['short'],'EPITCH');self.assertLessEqual(len(e['short']),6)   # the pedal's block boxes hold six letters
-        self.assertEqual([p['name'] for p in e['params']],['MIN','MAX','INVERT','ATTACK','RELEASE','THRESH','NOISE','MIX'])
+        self.assertEqual([p['name'] for p in e['params']],['MIN','MAX','INVERT','ATTACK','RELEASE','THRESH','MODE','MIX'])
+        self.assertEqual(e['params'][6]['labels'],['ENV','ENV+NOISE','PEDAL'])   # 0 and 1 are the old NOISE OFF and ON
         self.assertEqual(d['picker'][8][-1],68)   # on the pedal's own PITCH menu too
 
 if __name__=='__main__':unittest.main()

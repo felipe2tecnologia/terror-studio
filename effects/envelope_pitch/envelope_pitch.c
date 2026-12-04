@@ -1,5 +1,6 @@
 #include "envelope_pitch.h"
 #include "../common/filters.h"
+#include "../wah/wah.h"   /* frost_expression_q: the expression pedal, for MODE PEDAL (Terror) */
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
@@ -32,6 +33,11 @@ typedef char frost_envpitch_state_fits[(sizeof(FrostEnvPitch)<=120u)?1:-1];
 #define ENVPITCH_UP_START (ENVPITCH_UP_MIN+(float)ENVPITCH_UP_FADE+536.0f)
 #define ENVPITCH_HOLD 1100u
 #define ENVPITCH_WET_STEP 0.02f
+/* MODE (p[6]): 0 ENV, 1 ENV+NOISE (the old NOISE switch), 2 PEDAL. In PEDAL the pitch goes from MIN (heel, or the
+ * footswitch up) to MAX (toe, or the footswitch held) at a steady speed: ATTACK is the time of the whole rise,
+ * RELEASE of the whole fall (a whammy's "ricochet"). One step per sample is 1000/FS/ms of the way. */
+#define ENVPITCH_MODE_PEDAL 1.5f
+#define ENVPITCH_MS_STEP (1000.0f/FROST_FS)
 
 /* 2^(semitones/12), tenth-order Taylor over [-12,+12]. The degree-10
  * approximation keeps ratio error below the host-test tolerance and avoids
@@ -54,6 +60,24 @@ static inline __attribute__((always_inline)) float envpitch_map(float envelope,c
     float lo=frost_clampf(p[0],-12.0f,12.0f),hi=frost_clampf(p[1],-12.0f,12.0f);
     if(p[2]>=0.5f)amount=1.0f-amount;
     return frost_clampf(lo+amount*(hi-lo),-12.0f,12.0f);
+}
+/* MODE PEDAL: the pedal's travel (0 heel .. 1 toe) instead of the envelope; INVERT swaps heel and toe. */
+static inline __attribute__((always_inline)) float envpitch_pedal(float travel,const float *p)
+{
+    float lo=frost_clampf(p[0],-12.0f,12.0f),hi=frost_clampf(p[1],-12.0f,12.0f);
+    if(p[2]>=0.5f)travel=1.0f-travel;
+    return frost_clampf(lo+travel*(hi-lo),-12.0f,12.0f);
+}
+/* The travel moves toward the latest expression value (0 until one arrives: the heel) at the set speed: the whole
+ * way in ATTACK ms going up, in RELEASE ms coming down. A real pedal with short times follows the foot; a
+ * footswitch sending 127 while held and 0 when released glides up and back. */
+static inline __attribute__((always_inline)) float envpitch_travel(float at,const float *p)
+{
+    uint32_t q=frost_expression_q;
+    float target=q?(float)(q-1u)*(1.0f/127.0f):0.0f;
+    float step=ENVPITCH_MS_STEP/frost_clampf(target>at?p[3]:p[4],1.0f,1000.0f);
+    if(target>at){at+=step;return at>target?target:at;}
+    at-=step;return at<target?target:at;
 }
 
 static inline __attribute__((always_inline)) void envpitch_config(FrostPsConfig *c,float ratio,unsigned down)
@@ -79,14 +103,19 @@ float frost_envpitch_sample(FrostEnvPitch *s,float x,const float *p)
     FrostPsConfig c;
     float magnitude=frost_absf(x),coefficient,pitch,ratio,shifted;
     unsigned direction,active,onset,down;
-    coefficient=frost_time_ms(magnitude>s->envelope?p[3]:p[4]);
-    s->envelope+=coefficient*(magnitude-s->envelope);
-    pitch=envpitch_map(s->envelope,p);
+    if(p[6]>=ENVPITCH_MODE_PEDAL){   /* PEDAL: the envelope field keeps the pedal's travel */
+        s->envelope=envpitch_travel(s->envelope,p);
+        pitch=envpitch_pedal(s->envelope,p);
+    }else{
+        coefficient=frost_time_ms(magnitude>s->envelope?p[3]:p[4]);
+        s->envelope+=coefficient*(magnitude-s->envelope);
+        pitch=envpitch_map(s->envelope,p);
+    }
 
-    /* Optional per-sample white-noise pitch dither, capped at 0.08 semitone.
+    /* Optional per-sample white-noise pitch dither (MODE ENV+NOISE), capped at 0.08 semitone.
      * Scale it with pitch so it cannot reverse the chosen up/down direction. */
     direction=pitch>0.02f?1u:pitch<-0.02f?2u:0u;
-    if(p[6]>=0.5f && direction){
+    if(p[6]>=0.5f && p[6]<ENVPITCH_MODE_PEDAL && direction){
         float random,amount;
         s->noise^=s->noise<<13;s->noise^=s->noise>>17;s->noise^=s->noise<<5;
         random=(float)(s->noise>>8)*(1.0f/8388607.5f)-1.0f;

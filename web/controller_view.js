@@ -3,7 +3,7 @@
 // any effect, presets, raw MIDI), write it into the controller (it keeps the setup when plugged straight into the GP-5
 // by its USB HOST port), watch each press light its switch and, while both are on this computer, pass the presses on
 // to the GP-5.
-import { CHOC, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.14.0';
+import { CHOC, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, isHeld, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.14.0';
 import { loadCatalog, formatValue } from './live.js?v=1.14.0';
 import { Tour } from './tour.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
@@ -18,7 +18,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const STATUS = [0xc0, 0xb0, 0x90, 0x80];                         // PC, CC, note on, note off
 const raw = m => m.type === 0 ? [STATUS[0] | (m.channel - 1), m.d1] : [STATUS[m.type] | (m.channel - 1), m.d1, m.d2];
 const QUICK_LABELS = { prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner on/off', bypass: 'Bypass all on/off', block: 'Effect on/off', param: 'Change a control of an effect', scene: 'Scene (several effects at once)', preset: 'Load a preset', shortlong: 'Two functions: short and long press', custom: 'Custom: lists of commands' };
-const GESTURE_LABELS = { none: 'Nothing', prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner', bypass: 'Bypass all', block: 'Effect on/off', ctl: 'CTL effects of the preset (on/off)', scene: 'Scene', param: 'Effect control', preset: 'Load a preset', midi: 'Other MIDI message' };
+const GESTURE_LABELS = { none: 'Nothing', prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner', bypass: 'Bypass all', block: 'Effect on/off', ctl: 'CTL effects of the preset (on/off)', scene: 'Scene', param: 'Effect control', preset: 'Load a preset', midi: 'Other MIDI message', held: 'Control while held', whammy: 'Whammy while held' };
 const KIND_LABELS = { prev: 'Previous preset', next: 'Next preset', tap: 'Tap tempo', tuner: 'Tuner', bypass: 'Bypass all', block: 'Effect on/off', scene: 'Scene', param: 'Effect control', preset: 'Load a preset', midi: 'Other MIDI message' };
 const NEW_COMMAND = { prev: { on: true }, next: { on: true }, tap: { on: true }, tuner: { on: true }, bypass: { on: true }, block: { block: 1, on: true }, scene: { blocks: [1, 2, 3, 4, 5, 6] }, param: { block: 1, knob: 1, value: 127 }, preset: { preset: 1 }, midi: { channel: 1, type: 1, d1: 0, d2: 127 } };
 // What each behaviour is called, and the names of its two lists (null: the controller does not use that list).
@@ -424,7 +424,7 @@ export class ControllerView {
   plate(i) {
     const s = this.setups[i], g = gesturesOf(recordOfSetup(s));
     if (g) {
-      const more = [g.double.kind !== 'none' ? `2x: ${this.actionLabel(g.double)}` : '', g.hold.kind !== 'none' ? `hold: ${this.actionLabel(g.hold)}` : ''].filter(Boolean).join(' · ');
+      const more = isHeld(g.tap) ? 'while held' : [g.double.kind !== 'none' ? `2x: ${this.actionLabel(g.double)}` : '', g.hold.kind !== 'none' ? `hold: ${this.actionLabel(g.hold)}` : ''].filter(Boolean).join(' · ');
       return [this.actionLabel(g.tap), more];
     }
     const q = this.custom[i] ? { id: 'custom' } : recognize(s);
@@ -487,10 +487,11 @@ export class ControllerView {
     // The three gestures, recognised by Frost: what most footswitches need.
     const rows = el('div', 'ctlgestures');
     const setG = patch => { const next = { tap: g.tap, double: g.double, hold: g.hold, pair: g.pair, joins: g.joins, ...patch }; this.setups[i] = setupOfRecord(gestureRecord(i, next)); this.custom[i] = false; this.relink(); this.render(); };
-    const tapTempo = g.tap.kind === 'tap';
+    const tapTempo = g.tap.kind === 'tap', held = isHeld(g.tap);
     for (const [k, label] of [['tap', 'Press'], ['double', 'Double press'], ['hold', 'Hold 2 s']]) {
       const row = el('div', 'ctlgesture'); row.dataset.gesture = k;
       row.append(el('span', 'ctlgname', label));
+      if (k !== 'tap' && held) { row.append(el('span', 'ctlhint', 'Off: the press acts while the footswitch is held.')); rows.append(row); continue; }
       if (k === 'double' && tapTempo) { row.append(el('span', 'ctlhint', 'Off: with tap tempo on the press, two presses are two taps.')); rows.append(row); continue; }
       row.append(this.gestureRow(g[k], x => setG({ [k]: x }), k));
       row.append(button('Try it', () => this.tryGesture(k)));
@@ -498,6 +499,8 @@ export class ControllerView {
     }
     body.append(rows);
     body.append(el('p', 'ctlnote', g.legacy ? 'This footswitch still uses a setup of the controller itself (see Advanced). Change any line above to give it the three gestures.'
+      : g.tap.kind === 'whammy' ? 'Whammy: put an EPITCH in the preset with MODE PEDAL. Pressed, the pitch glides from MIN to MAX in the ATTACK time; released, back to MIN in the RELEASE time. A WAH with EXP ON goes to the toe instead. Needs Terror Studio.'
+      : held ? 'While held: the press sends the first value at once and the release the second, so the control jumps and comes back. Needs Terror Studio.'
       : 'Frost on the GP-5 recognises the gestures: a press acts at once unless the footswitch has a double press (then it waits 0.4 s) or a hold (then it acts on release). CTL effects follow each preset: mark them in the Editor. Needs Frost with footswitch gestures.'));
     // The controller's own setups, as before.
     const adv = el('details', 'ctladvanced'); adv.open = !!(this.advancedOpen && this.advancedOpen[i]);
@@ -569,6 +572,7 @@ export class ControllerView {
     rows.append(row); body.append(rows);
     body.append(el('p', 'ctlnote', `Press ${a} and ${b} at the same time (within 0.1 s). Pressed alone, each keeps its own actions. A footswitch in a pair acts 0.1 s after its press, so its neighbour can still join it; a tap tempo keeps its spacing. Needs Frost with footswitch pairs.`));
     if (this.gestures(p).legacy || this.gestures(p + 1).legacy) body.append(el('p', 'ctlnote', 'A pair gives both footswitches Frost gestures; their press keeps what it did.'));
+    for (const i of [p, p + 1]) if (isHeld(this.gestures(i).tap)) body.append(el('p', 'ctlnote', `Footswitch ${SWITCH_NAMES[i]} acts while held, so it never joins a pair.`));
   }
   /** Press footswitches p and p+1 together on the GP-5, as the controller would send it. */
   tryPair(p) {
@@ -584,17 +588,19 @@ export class ControllerView {
     switch (x.kind) {
       case 'none': return '—';
       case 'block': { const e = this.effect(x.block); return e && !e.empty ? e.name : `BLOCK ${x.block}`; }
-      case 'param': { const p = this.control(x.block, x.knob); return p ? p.name : `KNOB ${x.knob}`; }
+      case 'param': case 'held': { const p = this.control(x.block, x.knob); return p ? p.name : `KNOB ${x.knob}`; }
       case 'midi': return 'MIDI';
       case 'ctl': return 'CTL';
+      case 'whammy': return 'WHAMMY';
     }
     return this.commandLabel({ kind: x.kind, preset: x.preset, block: x.block });
   }
   /** One gesture's action: what it does and its settings. */
   gestureRow(x, set, key) {
     const row = el('div', 'ctlcmd'), patch = p => set({ ...x, ...p });
-    const fresh = { none: {}, prev: {}, next: {}, tap: {}, tuner: { mode: 'toggle' }, bypass: { mode: 'toggle' }, block: { block: 1, mode: 'toggle' }, ctl: {}, scene: { blocks: [1, 2, 3, 4, 5, 6] }, param: { block: 1, knob: 1, value: 127, value2: 0 }, preset: { preset: 1 }, midi: { type: 1, d1: 0, d2: 127 } };
-    const kind = select(GESTURE_KINDS.map(k => [k, GESTURE_LABELS[k]]), x.kind, k => set({ kind: k, ...fresh[k] }));
+    const fresh = { none: {}, prev: {}, next: {}, tap: {}, tuner: { mode: 'toggle' }, bypass: { mode: 'toggle' }, block: { block: 1, mode: 'toggle' }, ctl: {}, scene: { blocks: [1, 2, 3, 4, 5, 6] }, param: { block: 1, knob: 1, value: 127, value2: 0 }, preset: { preset: 1 }, midi: { type: 1, d1: 0, d2: 127 }, held: { block: 1, knob: 1, value: 127, value2: 0 }, whammy: {} };
+    const kinds = GESTURE_KINDS.filter(k => key === 'tap' || !isHeld({ kind: k }));   // only the press acts while held
+    const kind = select(kinds.map(k => [k, GESTURE_LABELS[k]]), x.kind, k => set({ kind: k, ...fresh[k] }));
     kind.dataset.key = 'g-' + key; row.append(kind);
     const mode = () => select([['toggle', 'On / off (toggles)'], ['on', 'On'], ['off', 'Off']], x.mode, v => patch({ mode: v }));
     if (x.kind === 'tuner' || x.kind === 'bypass') row.append(mode());
@@ -608,6 +614,12 @@ export class ControllerView {
       const alt = el('label', 'ctlmini'), box = el('input'); box.type = 'checkbox'; box.checked = x.value2 != null;
       box.onchange = () => patch({ value2: box.checked ? 0 : null }); alt.append(box, document.createTextNode('alternate with')); row.append(alt);
       if (x.value2 != null) row.append(this.valueInput(x.block, x.knob, x.value2, v => patch({ value2: v })));
+    }
+    if (x.kind === 'held') {
+      row.append(this.blockSelect(x.block, v => patch({ block: v, knob: 1 })), this.knobSelect(x.block, x.knob, v => patch({ knob: v })));
+      const value = (text, node) => { const s = el('span', 'ctlmini', text); s.append(node); return s; };   // the word stays with its value
+      row.append(value('held', this.valueInput(x.block, x.knob, x.value, v => patch({ value: v }))));
+      row.append(value('released', this.valueInput(x.block, x.knob, x.value2, v => patch({ value2: v }))));
     }
     if (x.kind === 'preset') row.append(this.presetSelect(x.preset, v => patch({ preset: v })));
     if (x.kind === 'midi') {
@@ -625,7 +637,7 @@ export class ControllerView {
     const r = recordOfSetup(this.setups[i]), out = this.q('bridge').checked && !this.demo ? this.gp5() : null;
     const send = list => { for (const m of list) { try { out?.send(raw(m)); } catch { /* gone */ } } };
     const press = () => { send(r.a); this.lit[i] = true; this.render(); }, release = () => { send(r.b); this.lit[i] = false; this.render(); };
-    if (k === 'tap') { press(); setTimeout(release, 120); }
+    if (k === 'tap') { press(); setTimeout(release, isHeld(g.tap) ? 1500 : 120); }   // while held: long enough to hear it
     if (k === 'double') { press(); setTimeout(release, 80); setTimeout(press, 160); setTimeout(release, 240); }
     if (k === 'hold') { press(); setTimeout(release, 2200); }
     const name = { tap: 'press', double: 'double press', hold: 'hold' }[k];

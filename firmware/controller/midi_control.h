@@ -160,7 +160,10 @@ static void midi_log_add(const uint8_t *p,uint32_t now)
 }
 static void fsw_reset(void)
 {unsigned n,i;for(n=0;n<FROST_FSW;++n){for(i=0;i<16u;++i)fsw[n].def[i]=0;fsw[n].have=fsw[n].down=fsw[n].done=fsw[n].tapped=fsw[n].pending=fsw[n].alt=fsw[n].later=fsw[n].joins=fsw[n].wait=0;fsw[n].down_ms=fsw[n].up_ms=0;}for(i=0;i<16u;++i)fsw_def[i]=0;fsw_got=0;}
-static unsigned fsw_has(const FrostFsw *s,unsigned g){return s->def[4u*g]!=0u && s->def[4u*g]<=5u;}
+static unsigned fsw_has(const FrostFsw *s,unsigned g){return s->def[4u*g]!=0u && s->def[4u*g]<=6u;}
+/* Kind 6 (Terror), only as the press: "while held". The press sends CC a = b at once, the release CC a = c (an effect's
+ * control, or CC 11 for an EPITCH in MODE PEDAL: the whammy). Such a footswitch has no double press, hold or pair. */
+static unsigned fsw_held(const FrostFsw *s){return s->def[0]==6u;}
 static unsigned fsw_tap_tempo(const FrostFsw *s){return s->def[0]==1u && s->def[1]==85u;}
 /* CCs that edit the chain or the view: like PARA, they wait while the pedal is busy (a preset load, a settings
  * sync after a bypass...) instead of being lost; fsw_service runs them as soon as it is idle. */
@@ -179,7 +182,7 @@ static void fsw_fire(FrostFsw *s,unsigned g)       /* g: 0 tap, 1 double, 2 hold
     if(!fsw_has(s,g) || a>127u)return;
     /* Busy: run it later. A switch (kinds 3..5) keeps its parity, so pressing it twice during a preset load leaves
      * the effect as it was instead of switching it once; a fixed value (kind 1) runs once. */
-    if(fsw_waits(kind,a) && !midi_editable()){if(kind>=3u)s->later^=(uint8_t)(1u<<g);else s->later|=(uint8_t)(1u<<g);return;}
+    if(fsw_waits(kind,a) && !midi_editable()){if(kind>=3u && kind<=5u)s->later^=(uint8_t)(1u<<g);else s->later|=(uint8_t)(1u<<g);return;}
     if(kind==5u){fsw_ctl();return;}
     if(kind==2u){p[0]=0x0cu;p[1]=0xc0u;p[2]=(uint8_t)a;p[3]=0;midi_log_self=1;fw_midi_event(p);midi_log_self=0;return;}
     if(kind==3u){
@@ -190,6 +193,16 @@ static void fsw_fire(FrostFsw *s,unsigned g)       /* g: 0 tap, 1 double, 2 hold
     }else if(kind==4u){s->alt^=(uint8_t)(1u<<g);v=(s->alt>>g)&1u?b:c;}
     else v=b;
     p[0]=0x0bu;p[1]=0xb0u;p[2]=(uint8_t)a;p[3]=(uint8_t)(v&127u);midi_log_self=1;fw_midi_event(p);midi_log_self=0;
+}
+/* A "while held" footswitch comes up: its release value. A press still waiting for a busy pedal is dropped instead
+ * (nothing to undo); a release that has to wait runs when the pedal is idle (later bit 4), after any press. */
+static void fsw_held_up(FrostFsw *s)
+{
+    uint8_t p[4];
+    if(s->later&1u){s->later&=(uint8_t)~1u;return;}
+    if(fsw_waits(6u,s->def[1]) && !midi_editable()){s->later|=0x10u;return;}
+    s->later&=(uint8_t)~0x10u;
+    p[0]=0x0bu;p[1]=0xb0u;p[2]=(uint8_t)(s->def[1]&127u);p[3]=(uint8_t)(s->def[3]&127u);midi_log_self=1;fw_midi_event(p);midi_log_self=0;
 }
 /* The press itself, once no neighbour can join it any more. */
 static void fsw_go(FrostFsw *s)
@@ -223,6 +236,9 @@ static void fsw_press(unsigned n,uint32_t now,unsigned joins)
     }
     fsw_got=0;for(i=12u;i<16u;++i)fsw_def[i]=0;
     if(!s->have)return;
+    if(fsw_held(s)){   /* while held: at once, and a release still waiting gives way to this press */
+        s->later&=(uint8_t)~0x10u;s->pending=0;s->wait=0;s->down=1;s->done=1;s->tapped=0;s->down_ms=now;fsw_fire(s,0);return;
+    }
     if(s->pending && fsw_has(s,1) && !fsw_tap_tempo(s) && now-s->up_ms<=FROST_FSW_DOUBLE_MS){
         s->pending=0;s->down=1;s->done=1;s->tapped=0;s->wait=0;s->down_ms=now;fsw_fire(s,1);return;
     }
@@ -236,6 +252,7 @@ static void fsw_release(unsigned n,uint32_t now)
 {
     FrostFsw *s=&fsw[n];
     if(!s->down)return;
+    if(fsw_held(s)){s->down=0;s->done=0;fsw_held_up(s);return;}
     if(s->wait && fsw_tap_tempo(s)){s->down=0;return;}   /* the tap still runs 100 ms after the press, like every tap */
     if(s->wait)fsw_go(s);                           /* released within 100 ms: it was a press on its own */
     s->down=0;
@@ -249,6 +266,7 @@ static void fsw_service(uint32_t now)
     for(n=0;n<FROST_FSW;++n){
         FrostFsw *s=&fsw[n];unsigned g;
         if(s->later && midi_editable())for(g=0;g<4u;++g)if(s->later&(1u<<g)){s->later&=(uint8_t)~(1u<<g);fsw_fire(s,g);}
+        if((s->later&0x10u) && midi_editable())fsw_held_up(s);
         if(s->wait && now-s->down_ms>=FROST_FSW_PAIR_MS){fsw_go(s);if(!s->down)s->done=s->tapped=0;}
         if(s->down && !s->done && fsw_has(s,2) && now-s->down_ms>=FROST_FSW_HOLD_MS){s->done=1;s->tapped=0;fsw_fire(s,2);}
         if(s->pending && now-s->up_ms>FROST_FSW_DOUBLE_MS){s->pending=0;fsw_fire(s,0);}
@@ -310,9 +328,10 @@ void fw_midi_event(const uint8_t *packet)
     if(cc==80u){if(value<FROST_SLOT_COUNT)midi_expression_slot=value;return;}
     if(cc==81u){if(value<8u)midi_expression_param=value;return;}
     if(cc==11u){
-        /* A WAH with EXP ON takes the expression pedal on the light expression command;
-         * otherwise CC 11 drives the CC 80/81 target as before. */
-        unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)if(editor.types[i]==FROST_WAH && editor_integer(&editor,i,3)>=1){expr_want=value;return;}
+        /* A WAH with EXP ON, or an EPITCH with MODE PEDAL (Terror), takes the expression pedal on the light
+         * expression command; otherwise CC 11 drives the CC 80/81 target as before. */
+        unsigned i;for(i=0;i<FROST_SLOT_COUNT;++i)
+            if((editor.types[i]==FROST_WAH && editor_integer(&editor,i,3)>=1) || (editor.types[i]==FROST_ENVPITCH && editor_integer(&editor,i,6)>=2)){expr_want=value;return;}
         (void)midi_parameter(midi_expression_slot,midi_expression_param,value);return;
     }
     {int k=midi_knob(cc);if(k>=0){(void)midi_parameter((unsigned)k/8u,(unsigned)k%8u,value);return;}}

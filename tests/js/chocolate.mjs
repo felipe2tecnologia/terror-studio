@@ -133,6 +133,19 @@ assert.equal(C.gesturesOf(parsed), null, 'a setup of the controller itself is no
 // Through the command lists the page edits, the gesture footswitch stays exactly the same.
 assert.deepEqual(C.recordOfSetup(C.setupOfRecord(stored)), stored);
 assert.deepEqual(C.actionOfQuick({ ...C.QUICK_DEFAULTS, id: 'tuner' }), { kind: 'tuner', mode: 'toggle' });
+// Terror: kind 6 "while held", only as the press. A control (down value, up value) or the whammy (CC 11 127 / 0).
+const HELD = { kind: 'held', block: 2, knob: 4, value: 127, value2: 0 }, WHAMMY = { kind: 'whammy' };
+assert.deepEqual(C.actionBytes(HELD), [6, 43, 127, 0]);
+assert.deepEqual(C.actionBytes(WHAMMY), [6, 11, 127, 0]);
+for (const x of [HELD, WHAMMY, { ...HELD, block: 9, knob: 8, value: 30, value2: 90 }]) assert.deepEqual(C.actionOf(C.actionBytes(x)), x, JSON.stringify(x));
+assert.deepEqual(C.actionOf([6, 7, 100, 20]), { kind: 'none' });                     // only an effect control or CC 11
+assert.equal(C.describeAction(WHAMMY), 'CC 11 = 127 while held, 0 when released');
+assert.ok(C.isHeld(HELD) && C.isHeld(WHAMMY) && !C.isHeld({ kind: 'param' }) && !C.isHeld(undefined));
+const hr = C.gestureRecord(3, { tap: WHAMMY, double: { kind: 'prev' }, hold: { kind: 'tuner', mode: 'toggle' }, pair: { kind: 'none' } });
+assert.deepEqual(hr.a.slice(0, 12).map(m => m.d2), [6, 11, 127, 0, 0, 0, 0, 0, 0, 0, 0, 0]);   // no double press or hold behind it
+assert.deepEqual(C.gesturesOf(C.parseRecord(C.buildRecord(recA, hr))), { n: 3, tap: WHAMMY, double: { kind: 'none' }, hold: { kind: 'none' }, pair: { kind: 'none' }, joins: false });
+const hd = C.gestureRecord(0, { tap: { kind: 'next' }, double: HELD, hold: WHAMMY, pair: WHAMMY });
+assert.deepEqual(hd.a.slice(4).map(m => [m.d1, m.d2]), [[20, 0], [21, 0], [22, 0], [23, 0], [24, 0], [25, 0], [26, 0], [27, 0], [28, 0]]);   // never on a double, hold or pair
 
 // Which footswitch sent a message the controller just played.
 const recs = ['prev', 'next', 'tap', 'tuner'].map(id => C.parseRecord(C.buildRecord(recA, C.recordOfSetup(C.quickSetup({ ...D, id })))));
