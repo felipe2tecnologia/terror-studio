@@ -80,7 +80,7 @@ class LibraryTests(unittest.TestCase):
                 lo,hi,init,flags=(c.lib_bound(t,p,i) for i in range(4))
                 self.assertTrue(lo<=init<=hi,(t,p))
                 if flags:self.assertEqual(init,int(init))
-        self.assertEqual(c.lib_parameter_count(68),0)
+        self.assertEqual(c.lib_parameter_count(68),8);self.assertEqual(c.lib_parameter_count(69),0)   # Terror: 68 is EPITCH
     def test_workspace_classes_and_categories(self):
         c=self.c
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==2},{5,DD3,DM2,42})

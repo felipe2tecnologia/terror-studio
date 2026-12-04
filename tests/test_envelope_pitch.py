@@ -166,11 +166,11 @@ class EnvelopePitchTests(unittest.TestCase):
         self.pedal(1+127)                                                # the footswitch goes down
         self.process([0.0]*4410,p,reset=False)                           # 100 ms of a 200 ms rise: half way
         self.assertAlmostEqual(c.ep_envelope(),0.5,delta=0.01)
-        self.process([0.0]*4410,p,reset=False);self.assertAlmostEqual(c.ep_envelope(),1.0,places=5)
+        self.process([0.0]*4440,p,reset=False);self.assertEqual(c.ep_envelope(),1.0)        # float steps: a few samples late, then exactly at the toe
         self.pedal(1+0)                                                  # released
         self.process([0.0]*4410,p,reset=False)                           # 100 ms of a 400 ms fall: a quarter of the way
         self.assertAlmostEqual(c.ep_envelope(),0.75,delta=0.01)
-        self.process([0.0]*13230,p,reset=False);self.assertAlmostEqual(c.ep_envelope(),0.0,places=5)
+        self.process([0.0]*13260,p,reset=False);self.assertEqual(c.ep_envelope(),0.0)
         self.pedal(1+64)                                                 # a real pedal half way
         self.process([0.0]*13230,p,reset=False);self.assertAlmostEqual(c.ep_envelope(),64/127,places=5)
 
