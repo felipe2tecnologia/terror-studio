@@ -193,7 +193,7 @@ class PresetClientTests(unittest.TestCase):
             self.assertEqual(c.ge_error(),5);self.assertEqual(c.ge_message(),b'DSP LIMIT');self.assertEqual(c.ge_type(4),255)
         finally:c.ge_load_budget(c.ge_load_default())
     def open_bank(self):
-        c=self.lib;c.ge_press();c.ge_turn(-1);c.ge_press();self.assertEqual(c.ge_view(),3)
+        c=self.lib;pos=[c.ge_order(i) for i in range(L.N)].index(c.ge_selected());c.ge_turn(-(pos+1));c.ge_press()   # home: back past the first block to the title bar;self.assertEqual(c.ge_view(),3)
     def test_all_profiles_reach_real_dsp_assets_policies_parameters_and_mute(self):
         c=self.lib
         for profile,types in enumerate(([0,1,2,3,255,255],[0,6,5,8,3,255],[0,1,4,7,3,255])):

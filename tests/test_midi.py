@@ -160,7 +160,7 @@ class MidiTests(live_tests.LiveHostTests):
         c.ge_midi(11,0xbf,40,11);c.ge_midi(11,0xbf,41,5)                              # out of range: ignored
         self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(6,1))
         self.settle(50);c.ge_reboot();self.settle()                                    # 1 s later: not saved yet
-        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(0,0))
+        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(10,4))               # the defaults: EFFECT / DIM EFFECT
         c.ge_midi(11,0xbf,40,2);self.settle(40);c.ge_midi(11,0xbf,41,3);self.settle(100)   # BLUE, then DIM WHITE; 2 s later
         c.ge_reboot();self.settle()
         self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(2,3))                # saved with the global settings

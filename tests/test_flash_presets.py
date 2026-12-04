@@ -34,7 +34,7 @@ class FlashPresetTests(unittest.TestCase):
     def record(self,i):
         b=(ct.c_uint8*400)();n=self.lib.ge_preset_record(i,b);return bytes(b) if n else None
     def open_presets(self):
-        c=self.lib;c.ge_press();c.ge_turn(-1);c.ge_press();self.assertEqual(c.ge_view(),PRESETS)
+        c=self.lib;pos=[c.ge_order(i) for i in range(L.N)].index(c.ge_selected());c.ge_turn(-(pos+1));c.ge_press()   # home: back past the first block to the title bar;self.assertEqual(c.ge_view(),PRESETS)
     def chain(self):
         c=self.lib;return ([c.ge_actual_type(i) for i in range(L.N)],[c.ge_order(i) for i in range(L.N)],[c.ge_actual_enabled(i) for i in range(L.N)],
                            [round(c.ge_actual_value(i,p),6) for i in range(L.N) for p in range(3)])
@@ -46,7 +46,7 @@ class FlashPresetTests(unittest.TestCase):
         c.ge_turn(1);self.assertEqual(c.ge_preset_choice(),0);c.ge_turn(-2);self.assertEqual(c.ge_preset_choice(),60)
         c.ge_turn(-3*62-5);self.assertEqual(c.ge_paint(),0);c.ge_turn(-1);c.ge_turn(1)
         while c.ge_preset_choice()!=60:c.ge_turn(1)
-        c.ge_press();self.assertEqual(c.ge_view(),PARAMS)
+        c.ge_press();self.assertEqual(c.ge_view(),0)   # BACK: home, where the title bar opened the list
     def test_menu_opens_on_the_current_preset(self):
         c=self.lib
         for i in (6,40):self.assertEqual(c.ge_flash_save(i),1);self.settle()

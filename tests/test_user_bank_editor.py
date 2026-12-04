@@ -47,7 +47,7 @@ class UserBankEditorTests(unittest.TestCase):
             self.lib.ge_pump(1)
         self.fail('bank upload state did not arrive')
     def open(self):
-        c=self.lib;c.ge_press();c.ge_turn(-1);c.ge_press();self.assertEqual(c.ge_view(),3)
+        c=self.lib;pos=[c.ge_order(i) for i in range(9)].index(c.ge_selected());c.ge_turn(-(pos+1));c.ge_press()   # home: back past the first block to the title bar;self.assertEqual(c.ge_view(),3)
     def test_maximum_bank_rom_exact_words_no_boot_overwrite_and_bounded_names(self):
         c=self.lib;self.assertEqual(c.ge_bank_count(),16);self.assertEqual(c.ge_actual_revision(),1)
         self.assertEqual([c.ge_actual_type(i) for i in range(L.N)],list(L.slots(0,1,2,3)))

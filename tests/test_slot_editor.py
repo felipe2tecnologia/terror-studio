@@ -92,7 +92,7 @@ class SlotEditorTests(unittest.TestCase):
         c.ge_foot_edge(0,60);self.settle();self.assertEqual(c.ge_actual_enabled(1),start)
     def pick(self,category,model,drop=None):
         """Category-then-model picker gesture from an EMPTY slot (UTILITY/CAB,
-        EMPTY is entry 4 there): TYPE row, category list, model list."""
+        EMPTY is entry 4 there): the title bar (an empty block opens on it), category list, model list."""
         c=self.lib;c.ge_press();c.ge_press();c.ge_turn(category-6);c.ge_press()
         c.ge_turn(model-(4 if category==6 else 0))
         if drop:c.ge_drop(*drop)
@@ -107,13 +107,13 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual(c.ge_value_raw(4,0),1000)
         self.assertEqual(c.ge_paint(),0)
     def test_position_reorders_display_but_keeps_stable_selected_identity(self):
-        c=self.lib;self.settle();c.ge_press();c.ge_turn(2);c.ge_press();c.ge_turn(3);c.ge_press()
+        c=self.lib;self.settle();c.ge_press();c.ge_turn(1);c.ge_press();c.ge_turn(3);c.ge_press()   # POSITION: the first row after the knob
         self.settle()
         self.assertEqual([c.ge_order(i) for i in range(6)],[0,2,3,4,1,5])
         self.assertEqual(c.ge_selected(),1)
         self.home_bypass(reopen=True);self.assertEqual(c.ge_actual_enabled(1),0)
         self.assertEqual(c.ge_actual_enabled(2),1)
-        c.ge_turn(c.ge_row_total()-2);c.ge_press() # BACK row -> chain
+        c.ge_turn(c.ge_row_total()-1);c.ge_press() # BACK row (the last) -> chain
         self.assertEqual(c.ge_view(),0);c.ge_turn(-1)
         self.assertEqual(c.ge_selected(),4) # adjacent route position, not slot ID arithmetic
         mutations=c.ge_mutations();c.ge_foot();c.ge_pump(10)
@@ -123,8 +123,7 @@ class SlotEditorTests(unittest.TestCase):
         CHAIN,PARAMETERS,VALUE,TYPE_CATEGORY,TYPE_MODEL,SETTINGS,SETTINGS_VALUE=0,1,2,7,8,9,10
         c=self.lib;self.settle();enabled=[c.ge_enabled(i) for i in range(6)]
         types=[c.ge_type(i) for i in range(6)];mutations=c.ge_mutations()
-        c.ge_press();c.ge_turn(c.ge_human_count(c.ge_type(1)))          # TYPE row
-        self.assertEqual(c.ge_row_kind(c.ge_parameter()),self.ROW_TYPE)
+        c.ge_press();c.ge_turn(-1)          # the title bar (no TYPE row since 2026-12-03)
         c.ge_press();self.assertEqual(c.ge_view(),TYPE_CATEGORY)
         c.ge_press();self.assertEqual(c.ge_view(),TYPE_MODEL);c.ge_turn(1)
         c.ge_foot();self.assertEqual(c.ge_view(),TYPE_CATEGORY)            # model list -> categories
@@ -153,9 +152,9 @@ class SlotEditorTests(unittest.TestCase):
         c=self.lib;self.settle();N=L.N
         start=c.ge_selected();pos0=[c.ge_order(i) for i in range(N)].index(start)
         seen=[]
-        for _ in range(N):c.ge_turn(1);seen.append(c.ge_selected())
-        self.assertEqual(sorted(seen),list(range(N)));self.assertEqual(seen[-1],start)   # every block, then back
-        c.ge_press();n=c.ge_human_count(c.ge_type(start));c.ge_turn(n+1)
+        for _ in range(N+1):c.ge_turn(1);seen.append(c.ge_selected())   # N blocks and the title bar (it keeps the selection)
+        self.assertEqual(sorted(set(seen)),list(range(N)));self.assertEqual(seen[-1],start)   # every block, then back
+        c.ge_press();n=c.ge_human_count(c.ge_type(start));c.ge_turn(n)
         self.assertEqual(c.ge_row_kind(c.ge_parameter()),self.ROW_POSITION)
         c.ge_press();self.assertEqual(c.ge_choice(),pos0)
         c.ge_turn(N-1-pos0);self.assertEqual(c.ge_choice(),N-1)                         # position N
@@ -164,21 +163,22 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual(c.ge_order(N-1),start)
     def test_remove_effect_row_asks_then_empties_only_the_selected_slot(self):
         c=self.lib;self.settle();c.ge_press()                 # PARA menu of slot 1
-        n=c.ge_human_count(c.ge_type(1));self.assertEqual(c.ge_row_total(),n+7)
-        self.assertEqual([c.ge_row_kind(n+k) for k in range(7)],[self.ROW_TYPE,self.ROW_POSITION,self.ROW_REMOVE,7,8,self.ROW_BACK,self.ROW_PRESETS])
-        c.ge_turn(n+2);c.ge_press();self.assertEqual(c.ge_view(),2);self.assertEqual(c.ge_paint(),0)   # CONFIRM?
+        n=c.ge_human_count(c.ge_type(1));self.assertEqual(c.ge_row_total(),n+4)   # no TYPE (title bar), ACTIVE (footswitch) or PRESETS (home title bar) rows
+        self.assertEqual([c.ge_row_kind(n+k) for k in range(4)],[self.ROW_POSITION,self.ROW_REMOVE,7,self.ROW_BACK])
+        c.ge_turn(n+1);c.ge_press();self.assertEqual(c.ge_view(),2);self.assertEqual(c.ge_paint(),0)   # CONFIRM?
         c.ge_turn(1);self.assertEqual(c.ge_view(),1);c.ge_pump(10);self.assertEqual(c.ge_type(1),1)        # turning cancels
         before=[c.ge_type(i) for i in range(6)]
         c.ge_press();c.ge_press();self.settle()
         self.assertEqual([c.ge_type(i) for i in range(6)],[255 if i==1 else before[i] for i in range(6)])
         self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_parameter(),0);self.assertEqual(c.ge_paint(),0)
         self.assertNotIn(self.ROW_REMOVE,[c.ge_row_kind(i) for i in range(c.ge_row_total())])  # an empty slot has nothing to remove
-    def test_ir_cab_is_the_first_row(self):
+    def test_ir_cab_is_the_first_row_after_the_knobs(self):
+        """2026-12-03: the cabinet opens on its knobs (VOL, LOW CUT, HIGH CUT); CAB heads the list after them."""
         c=self.lib;self.settle();self.select(3);c.ge_press()
-        n=c.ge_human_count(c.ge_type(3));self.assertEqual(c.ge_row_total(),n+8)
-        self.assertEqual(c.ge_row_kind(0),self.ROW_CAB);self.assertEqual(c.ge_row_kind(1),self.ROW_PARAM)
-        self.assertEqual(c.ge_row_kind(c.ge_row_total()-1),self.ROW_PRESETS);self.assertEqual(c.ge_paint(),0)
-        c.ge_press();self.assertEqual(c.ge_view(),2);c.ge_turn(1);self.assertEqual(c.ge_paint(),0);c.ge_press();self.assertEqual(c.ge_view(),1)
+        n=c.ge_human_count(c.ge_type(3));self.assertEqual(c.ge_row_total(),n+5)
+        self.assertEqual(c.ge_row_kind(0),self.ROW_PARAM);self.assertEqual(c.ge_row_kind(n),self.ROW_CAB)
+        self.assertEqual(c.ge_row_kind(c.ge_row_total()-1),self.ROW_BACK);self.assertEqual(c.ge_paint(),0)
+        c.ge_turn(n);c.ge_press();self.assertEqual(c.ge_view(),2);c.ge_turn(1);self.assertEqual(c.ge_paint(),0);c.ge_press();self.assertEqual(c.ge_view(),1)
     def test_remote_route_duplicates_and_foreign_values_are_imported(self):
         c=self.lib;self.settle()
         self.remote_route(types=(2,0,2,3,255,255),order=(3,2,1,0,4,5),pre=1)
@@ -334,30 +334,24 @@ class SlotEditorTests(unittest.TestCase):
         c.ge_press();c.ge_press();c.ge_turn(2147483647);self.settle()
         self.assertEqual(c.ge_value_raw(1,0),100000)
         c.ge_turn(-2147483648);self.settle();self.assertEqual(c.ge_value_raw(1,0),10)
-        c.ge_press();c.ge_turn(c.ge_row_total()-2);c.ge_press();c.ge_turn(-1) # BACK (after CTL) to chain, select gain
+        c.ge_press();c.ge_turn(c.ge_row_total()-1);c.ge_press();c.ge_turn(-1) # BACK (after CTL) to chain, select gain
         self.assertEqual(c.ge_view(),0)
         c.ge_turn(2);c.ge_press() # EQ menu; scroll all rows and paint safely
         for _ in range(12):c.ge_turn(1);self.assertEqual(c.ge_paint(),0)
         self.assertTrue(c.ge_muted())
 
-    def open_active(self):
-        c=self.lib;c.ge_press();c.ge_turn(c.ge_row_total()-3)
-        self.assertEqual(c.ge_row_kind(c.ge_parameter()),8);c.ge_press();self.assertEqual(c.ge_view(),2)
-    def test_active_changes_selected_block_live_and_menu_foot_goes_back(self):
-        c=self.lib;self.settle();before=[c.ge_actual_enabled(i) for i in range(6)]
-        self.open_active();c.ge_turn(1);self.settle();self.assertEqual(c.ge_paint(),0)
-        self.assertEqual([c.ge_actual_enabled(i) for i in range(6)],[v^(i==1) for i,v in enumerate(before)])
-        c.ge_foot();self.settle();self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_actual_enabled(1),0)
-        c.ge_press();c.ge_turn(-1);c.ge_press();self.settle();self.assertEqual(c.ge_view(),1)
-        self.assertEqual([c.ge_actual_enabled(i) for i in range(6)],before)
-        c.ge_turn(1);self.assertEqual(c.ge_row_kind(c.ge_parameter()),self.ROW_BACK)
-        c.ge_press();self.select(4);c.ge_press()
+    def test_no_type_or_active_rows(self):
+        """2026-12-03: the effect is picked from the title bar and the block is switched with the footswitch, so the
+        list has neither a TYPE nor an ACTIVE row."""
+        c=self.lib;self.settle();c.ge_press()
+        self.assertNotIn(self.ROW_TYPE,[c.ge_row_kind(i) for i in range(c.ge_row_total())])
         self.assertNotIn(8,[c.ge_row_kind(i) for i in range(c.ge_row_total())])
     def test_active_state_survives_preset_save_and_recall(self):
-        c=self.lib;self.settle();c.ge_paint();self.settle();self.open_active();c.ge_turn(1);c.ge_press();c.ge_foot();self.settle()
+        c=self.lib;self.settle();c.ge_paint();self.settle();on=c.ge_actual_enabled(1)
+        c.ge_foot();self.settle();self.assertEqual(c.ge_actual_enabled(1),1-on)         # the footswitch switches the selected block
         self.assertEqual(c.ge_flash_save(0),1);self.settle()
-        c.ge_foot();self.settle();self.assertEqual(c.ge_actual_enabled(1),1)
-        self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_actual_enabled(1),0)
+        c.ge_foot();self.settle();self.assertEqual(c.ge_actual_enabled(1),on)
+        self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_actual_enabled(1),1-on)
 
 class SlowIdlePollTests(unittest.TestCase):
     """beta.12 on the pedal: the line-test build polls an idle DSP every 60 s.

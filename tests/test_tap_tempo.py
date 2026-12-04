@@ -59,12 +59,13 @@ class TapTempoTests(unittest.TestCase):
         for _ in range(60):c.ge_advance(10);seen.add(c.ge_led())
         self.assertEqual(seen,{BLUE,YELLOW})
         c.ge_advance(3000);c.ge_tick_draw();self.assertEqual(c.ge_tap_mode(),0)
-        seen=set()
-        for _ in range(60):c.ge_advance(10);seen.add(c.ge_led())
-        self.assertEqual(seen,{1,YELLOW})                                               # on: mint with yellow beats
+        beats=set()
+        for _ in range(60):c.ge_advance(10);beats.add(c.ge_led())
         c.ge_tempo_light(0);seen=set()
         for _ in range(60):c.ge_advance(10);seen.add(c.ge_led())
-        self.assertEqual(seen,{1})                                                      # TEMPO LIGHT OFF
+        self.assertEqual(len(seen),1)                                                   # TEMPO LIGHT OFF: the usual steady light
+        usual=next(iter(seen));self.assertNotIn(usual,(BLUE,YELLOW))                   # (LED ON: EFFECT by default, so the block's colour)
+        self.assertEqual(beats,{usual,YELLOW})                                          # on: the usual light with yellow beats
     def test_global_target_sets_every_tempo_block(self):
         c=self.c;self.put(2,TREM);self.put(4,DIGI);before=c.ge_value(2,0)
         for _ in range(4):self.press(500)
@@ -82,7 +83,7 @@ class TapTempoTests(unittest.TestCase):
         self.put(4,DIGI);on=c.ge_enabled(4)
         seen=set()
         for _ in range(60):c.ge_advance(10);seen.add(c.ge_led())
-        self.assertLessEqual(seen,{0,1})                                                # no yellow, no blue
+        self.assertTrue(len(seen)==1 and not seen&{BLUE,YELLOW})                       # the usual steady light: no yellow, no blue
         c.ge_foot_edge(1,300);c.ge_advance(800);c.ge_tick_draw()
         self.assertEqual(c.ge_tap_mode(),0);self.assertEqual(c.ge_view(),TUNER)        # hold = tuner, as before
         c.ge_foot_edge(0,40);self.press(500);self.settle(20);self.assertEqual(c.ge_view(),CHAIN)

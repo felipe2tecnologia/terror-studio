@@ -59,15 +59,16 @@ class GlobalSettingsTests(unittest.TestCase):
         c.ge_foot();self.settle();self.assertEqual(c.ge_view(),CHAIN)
         self.open_settings();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,0))   # reopens at the top
     def test_footswitch_led_colours(self):
-        """DISPLAY -> LED ON / LED OFF: mint and dim red by default (the platform's own lights), a chosen colour
+        """DISPLAY -> LED ON / LED OFF: EFFECT and DIM EFFECT by default (2026-12-03: the light takes the selected
+        block's colour, as on the screen), a chosen colour
         otherwise; the value being edited shows on the footswitch; the choice survives a restart; RESET SETTINGS
         brings back the defaults; EFFECT follows the selected effect's colour."""
         c=self.lib;N=settings_nav;LED=lambda r,g,b:0x01000000|r|(g<<8)|(b<<16)
-        on=c.ge_led()
-        self.assertIn(on,(0,1))                                    # default: dim red (0) or mint (1)
-        self.open_settings();self.go_row(N.LED_ON);c.ge_press();c.ge_turn(2)    # MINT -> GREEN -> BLUE
+        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(10,4))   # default: EFFECT / DIM EFFECT
+        on=c.ge_enabled(c.ge_selected())
+        self.open_settings();self.go_row(N.LED_ON);c.ge_press();c.ge_turn(3)    # EFFECT -> MINT -> GREEN -> BLUE
         self.assertEqual(c.ge_led(),LED(0,6,32))                   # shown on the footswitch while choosing
-        c.ge_press();self.go_row(N.LED_OFF);c.ge_press();c.ge_turn(1)           # DIM RED -> DARK
+        c.ge_press();self.go_row(N.LED_OFF);c.ge_press();c.ge_turn(2)           # DIM EFFECT -> DIM RED -> DARK
         self.assertEqual(c.ge_led(),LED(0,0,0))
         c.ge_press();self.leave()
         self.assertEqual(c.ge_led(),LED(0,6,32) if on else LED(0,0,0))
@@ -80,7 +81,7 @@ class GlobalSettingsTests(unittest.TestCase):
         self.assertTrue(effect&0x01000000 and effect not in (LED(0,6,32),1))
         c.ge_press();self.leave()
         self.open_settings();self.go_row(RESET);c.ge_press();c.ge_turn(1);c.ge_press();self.settle()
-        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(0,0))
+        self.assertEqual((c.ge_led_choice(0),c.ge_led_choice(1)),(10,4))   # back to EFFECT / DIM EFFECT
     def test_signal_chain_size(self):
         """DISPLAY -> SIGNAL CHAIN: MEDIUM (the 2x3 grid) by default; SMALL / MEDIUM / LARGE wrap; the choice
         survives a restart; RESET SETTINGS brings back MEDIUM; every size paints the home screen."""
@@ -97,7 +98,7 @@ class GlobalSettingsTests(unittest.TestCase):
         self.assertEqual(c.ge_chain_size(),1)
     def test_long_press_opens_settings_short_press_still_edits(self):
         c=self.lib;c.ge_press();self.assertEqual(c.ge_view(),PARAMS)
-        c.ge_turn(c.ge_row_total()-2);c.ge_press();self.assertEqual(c.ge_view(),CHAIN)    # BACK row returns home
+        c.ge_turn(c.ge_row_total()-1);c.ge_press();self.assertEqual(c.ge_view(),CHAIN)    # BACK row (the last) returns home
         self.open_settings();self.leave();self.assertEqual(c.ge_view(),CHAIN)
     def test_settings_edit_clamp_persist_and_reach_the_dsp(self):
         c=self.lib;self.open_settings()

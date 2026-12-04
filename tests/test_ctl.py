@@ -30,7 +30,7 @@ class CtlTests(unittest.TestCase):
         self.fail('slot not found')
     def assign(self,slot,on=1):
         c=self.lib;self.select(slot);c.ge_press()
-        c.ge_turn(c.ge_row_total()-4);self.assertEqual(c.ge_row_kind(c.ge_parameter()),7)
+        c.ge_turn(c.ge_row_total()-2);self.assertEqual(c.ge_row_kind(c.ge_parameter()),7)
         c.ge_press();c.ge_turn(on-((c.ge_ctl_mask()>>slot)&1));self.assertEqual(c.ge_paint(),0)
         c.ge_press();c.ge_foot();self.settle()
     def mode(self,on=1,tap=False,home=None):
@@ -73,16 +73,16 @@ class CtlTests(unittest.TestCase):
     def test_legacy_preset_defaults_to_disabled_and_replacement_clears_ctl(self):
         c=self.lib;self.assertEqual(c.ge_flash_save(0),1);self.settle()
         self.assign(1);self.assertEqual(c.ge_flash_load(0),1);self.settle();self.assertEqual(c.ge_ctl_mask(),0)
-        self.assign(1);c.ge_press();c.ge_turn(c.ge_human_count(c.ge_type(1))+2)
+        self.assign(1);c.ge_press();c.ge_turn(c.ge_human_count(c.ge_type(1))+1)   # REMOVE
         c.ge_press();c.ge_press();self.settle();self.assertEqual(c.ge_type(1),255);self.assertEqual(c.ge_ctl_mask(),0)
     def test_position_keeps_assignment_and_lost_reply_does_not_double_toggle(self):
-        c=self.lib;self.assign(0);c.ge_press();c.ge_turn(c.ge_human_count(c.ge_type(0))+1)
+        c=self.lib;self.assign(0);c.ge_press();c.ge_turn(c.ge_human_count(c.ge_type(0)))   # POSITION
         c.ge_press();c.ge_turn(2);c.ge_press();self.settle();c.ge_foot()
         self.assertEqual(c.ge_order(2),0);self.assertEqual(c.ge_ctl_mask(),1)
         self.mode();before=self.states();c.ge_drop(1,1);c.ge_foot();self.settle()
         self.assertEqual(self.states(),[v^(i==0) for i,v in enumerate(before)])
     def test_edit_cancel_preserves_assignment_and_menu_foot_is_back(self):
-        c=self.lib;self.assign(0);before=self.states();self.select(0);c.ge_press();c.ge_turn(c.ge_row_total()-4)
+        c=self.lib;self.assign(0);before=self.states();self.select(0);c.ge_press();c.ge_turn(c.ge_row_total()-2)
         c.ge_press();c.ge_turn(1);c.ge_foot();self.assertEqual(c.ge_view(),1)
         self.assertEqual(c.ge_ctl_mask(),1);c.ge_foot();self.settle();self.assertEqual(self.states(),before)
 

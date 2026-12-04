@@ -8,7 +8,7 @@ API unsigned irf_record(unsigned index){uint32_t crc;return store_ir_record(inde
 API unsigned irf_command(const uint8_t *p,unsigned n,uint8_t *r){frost_ir_file_command(p,n,r);return 32;}
 API void irf_two(void){static const uint8_t six[6]={0,1,2,3,3,255};uint8_t types[FROST_SLOT_COUNT],order[FROST_SLOT_COUNT];unsigned i;
  for(i=0;i<FROST_SLOT_COUNT;++i){types[i]=i<6u?six[i]:255;order[i]=(uint8_t)i;}editor_queue_route(&editor,types,order,6);}
-API void irf_value_view(void){selected=3;view=PARAMETERS;parameter=0;}  /* CAB: first row since 2026-11-19 */
+API void irf_value_view(void){selected=3;view=PARAMETERS;parameter=frost_control_find(FROST_IR)->count;}  /* CAB: the first row after the knobs (2026-12-03) */
 
 API unsigned irf_store_write(unsigned index,const uint8_t *r){
     char name[8]={'i','r','-',0,0,0,0,0};unsigned k,g=index/3;uint32_t d;
