@@ -109,7 +109,7 @@ export class LooperView {
             <label><span class="ctllabel">Count-in</span><select data-role="countBars"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
             <label><span class="ctllabel">Loop length</span><select data-role="fixedBars"><option value="0">Free (A closes it)</option><option value="4">4 bars</option><option value="8">8 bars</option><option value="12">12 bars (blues)</option><option value="16">16 bars</option></select></label>
           </div>
-          <label class="lpcheck"><input type="checkbox" data-role="quantize"> Round the first loop to whole bars</label>
+          <label class="lpcheck"><input type="checkbox" data-role="quantize"> Round the first loop to whole bars (with drums or metronome)</label>
           <label class="lpcheck"><input type="checkbox" data-role="qstart"> Start new tracks on the next bar</label>
           <label class="lpcheck"><input type="checkbox" data-role="metro"> Metronome while recording and looping</label>
           <label class="lpcheck"><input type="checkbox" data-role="fadeStop"> Stop tracks with a fade</label>
@@ -274,10 +274,10 @@ export class LooperView {
     let step, hint, kind = '';
     if (!this.ctx) { step = 'Step 1: start the audio'; hint = 'Plug the GP-5 in by USB and choose Start audio, at the top.'; }
     else if (s?.count) { step = `Count-in: ${s.count.of - s.count.beat + 1}`; hint = 'Get ready: the recording starts on the next 1.'; kind = 'rec'; }
-    else if (st === 'rec' && s?.recBar) {
-      step = s.fixedBars ? `Recording: bar ${s.recBar} of ${s.fixedBars}` : `Recording: bar ${s.recBar}`; kind = 'rec';
-      hint = s.fixedBars ? 'It closes by itself at the end of the last bar and starts playing.' : 'Press A on the 1 after your last bar: the loop closes and plays.';
-    }
+    else if (st === 'rec' && s?.fixedBars && s.recBar) { step = `Recording: bar ${s.recBar} of ${s.fixedBars}`; kind = 'rec'; hint = 'It closes by itself at the end of the last bar and starts playing.'; }
+    else if (st === 'rec' && s?.grid && s.recBar) { step = `Recording: bar ${s.recBar}`; kind = 'rec'; hint = 'Press A on the 1 after your last bar: the loop closes and plays.'; }
+    // No bar heard (no drums, no metronome): the loop closes on the press, so its length is what counts.
+    else if (st === 'rec' && (s?.recording || !s?.len)) { step = `Recording: ${s.recording.toFixed(1)} s`; kind = 'rec'; hint = 'Press A where your phrase ends: the loop closes right there and plays.'; }
     else if (st === 'arm') { step = 'Waiting for the bar'; hint = 'It starts recording on the next bar.'; kind = 'rec'; }
     else if (st === 'rec') { step = 'Recording a new track'; hint = 'Press A to close it: it becomes 1, 2, 4 or 8 loops long.'; kind = 'rec'; }
     else if (st === 'dub') { step = 'Recording over the loop'; hint = 'Press A to stop recording; the loop keeps playing.'; kind = 'rec'; }

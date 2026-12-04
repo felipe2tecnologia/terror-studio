@@ -93,7 +93,7 @@ export class LoopEngine {
     return {
       len: S.len / this.rate, pos: heard, recording: S.first ? Math.max(0, this.t - this.inLat - S.first.start) / this.rate : 0,
       bpm: this.bpm, beats: this.beats, count: this.countNow(), section: this.cur, next: this.nextSec,
-      fixedBars: this.fixedBars, recBar: into >= 0 && bar ? Math.floor(into / bar) + 1 : 0, loopBars, playBar: loopBars && !S.first ? Math.min(loopBars, Math.floor(heard * loopBars) + 1) : 0,
+      fixedBars: this.fixedBars, grid: !!(this.quantize && this.bpm && this.gridHeard(S)), recBar: into >= 0 && bar ? Math.floor(into / bar) + 1 : 0, loopBars, playBar: loopBars && !S.first ? Math.min(loopBars, Math.floor(heard * loopBars) + 1) : 0,
       sections: this.sections.map(s => ({ len: s.len / this.rate, used: !!(s.len || s.first) })),
       tracks: S.tracks.map((k, i) => ({ state: this.trackState(i), layers: k.layers.length, redo: k.redo.length, muted: k.muted, reversed: k.reversed,
         half: k.half, cut: k.cut, mult: k.mult, peak: k.peak, pos: S.len ? mod(this.t - S.anchor, tlen(S, k)) / tlen(S, k) : 0 })),
@@ -111,11 +111,13 @@ export class LoopEngine {
   anyPlaying(S = this.sec) { return S.tracks.some(k => k.playing && k.layers.length) || (S.drum.play && S.len > 0); }
 
   // ---- commands (at: the frame of the footswitch press; the default is now)
-  record(i, at = this.t) {                            // REC -> DUB -> PLAY on one footswitch, as most loopers do
+  // REC -> PLAY -> DUB -> PLAY on one footswitch: closing a recording plays it, and the next press overdubs. Before
+  // (04/12) closing went straight to overdub, so whatever was played after the close was recorded over the loop.
+  record(i, at = this.t) {
     const k = this.tracks[i], s = this.trackState(i);
     if (s === 'count') { this.first = null; return; }   // a press during the count-in cancels it
     if (s === 'arm') { this.undo(i); return; }           // a press while waiting for the bar cancels it
-    if (s === 'rec' || s === 'dub') { const end = this.close(i, at); if (s === 'rec' && this.len) this.openLayer(i, Math.max(at, end ?? at), 'dub'); return; }
+    if (s === 'rec' || s === 'dub') { this.close(i, at); return; }
     if (s === 'play') { if (k.half) k.half = false; this.openLayer(i, at, 'dub'); return; }
     if (s === 'stop') { this.play(i, at); return; }
     if (!this.len || this.drumsOnly()) {               // the first loop sets the base length of the section
@@ -132,9 +134,12 @@ export class LoopEngine {
     const start = this.qstart ? this.nextBoundary(at) : at;
     k.mult = MULTS[MULTS.length - 1]; k.playing = true; this.openLayer(i, start, 'rec'); k.writer.grow = true;
   }
-  /** The next bar (with a tempo) or loop start (without) at or after played time `at`. */
+  /** The bar is heard while recording: the metronome is on, or the section's drums play a pattern. */
+  gridHeard(S = this.sec) { return this.metro || (S.drum.play && this.drumHits(S)); }
+  /** The next bar (with a tempo, on a loop of whole bars) or loop start (otherwise) at or after played time `at`. A loop
+   *  closed on the press is not whole bars of the tempo, so its own start is the boundary. */
   nextBoundary(at) {
-    const unit = this.bpm && this.quantize ? this.barFrames() : this.len;
+    const bar = this.barFrames(), unit = this.bpm && this.quantize && bar && this.len % bar === 0 ? bar : this.len;
     if (!unit) return at;
     const into = mod(at - this.anchor, unit);
     return into < FADE ? at - into : at + unit - into;
@@ -150,7 +155,10 @@ export class LoopEngine {
       let len = at - f.start;
       S.first = null;
       if (len < MIN_LOOP_S * this.rate) return;        // a slip of the foot (or a press during the count-in): nothing recorded
-      if (this.quantize && bf) { const bar = bf * this.beats; len = Math.max(1, Math.round(len / bar)) * bar; }   // whole bars
+      // Whole bars only while the bar is heard (the drums or the metronome play). With neither, the guitarist plays to no
+      // grid and the rounding cut or stretched what was played: 04/12, at a tempo of 53 left from before, 6.46 s
+      // played became a 4.53 s loop that started playing from the middle of the phrase.
+      if (this.quantize && bf && this.gridHeard(S)) { const bar = bf * this.beats; len = Math.max(1, Math.round(len / bar)) * bar; }
       S.len = len; S.anchor = f.start;
       const layer = Array.from({ length: this.ch }, (_, c) => { const d = new Float32Array(len); d.set(f.data[c].subarray(0, Math.min(f.count, len))); return d; });
       layer.g = 1;
@@ -547,7 +555,7 @@ export function footMapNow(s) {
   const k = s?.tracks?.[s.sel ?? 0], st = k?.state || 'empty', loopYet = !!s?.len;
   const playing = !!s?.tracks?.some(t => t.state === 'play' || t.state === 'dub');
   const m = FOOT_MAP.map(row => row.slice());
-  m[0][0] = { empty: 'Record', count: 'Cancel the count-in', arm: 'Cancel', rec: 'Close the loop and overdub', dub: 'Stop overdubbing', play: 'Overdub', stop: 'Play' }[st] || 'Record';
+  m[0][0] = { empty: 'Record', count: 'Cancel the count-in', arm: 'Cancel', rec: 'Close the loop and play', dub: 'Stop overdubbing', play: 'Overdub', stop: 'Play' }[st] || 'Record';
   m[0][2] = st === 'stop' || st === 'empty' ? 'Clear the track' : 'Undo';
   m[1][1] = playing ? 'Stop all' : 'Play all';
   m[3][0] = loopYet ? (k?.muted ? 'Unmute the track' : 'Mute the track') : 'Tap tempo';

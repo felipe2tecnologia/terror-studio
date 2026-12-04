@@ -67,8 +67,9 @@ e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT);
 const events = [], c = new LoopController(e, ev => events.push(ev));
 const step = ms => { const to = e.t + ms; while (e.t < to) { c.tick(); run(e, e.t + BLOCK, sig); } };
 c.press(0); c.release(0); step(1000);                       // A: record
-c.press(0); c.release(0); step(1000);                       // A: loop closed, overdub starts
-assert.equal(e.len, 1000); assert.equal(e.trackState(0), 'dub');
+c.press(0); c.release(0); step(1000);                       // A: loop closed, and it plays (no overdub by itself)
+assert.equal(e.len, 1000); assert.equal(e.trackState(0), 'play'); assert.equal(e.tracks[0].layers.length, 1);
+c.press(0); c.release(0); step(1000); assert.equal(e.trackState(0), 'dub');  // A again: overdub
 c.press(0); c.release(0); step(100); c.press(0); c.release(0); step(10);   // A, A within 0.4 s: double = stop the track
 assert.equal(e.trackState(0), 'stop'); assert.equal(e.tracks[0].layers.length, 2, 'the overdub before the double press is kept');
 c.press(2); c.release(2); assert.equal(c.sel, 1); step(500);                 // C: next track
@@ -105,10 +106,25 @@ for (const at of [100, 600, 1100, 1600]) assert.ok(Math.abs(counted[at + 3]) > 0
 for (const at of [400, 900, 1400, 1900, 2150]) near(counted[at], 0, `silence at ${at}`);
 assert.ok(Math.abs(counted[100 + 3]) > Math.abs(counted[600 + 3]) * 0 && e.trackState(0) === 'rec', 'recording after the count-in');
 assert.equal(e.first.start, 100 + OUT + 2000);
-// Rounded to whole bars (2000 frames): a press 1.85 bars in makes a 2-bar loop, recorded to its real end, then the overdub.
+// Rounded to whole bars (2000 frames) while the bar is heard (here the metronome): a press 1.85 bars in makes a 2-bar
+// loop, recorded to its real end, and it plays (no overdub by itself).
+e.setTempo({ metro: true });
 const start = e.first.start; run(e, start + 3700, sig); e.record(0, start + 3700);
-assert.equal(e.len, 4000); assert.equal(e.tracks[0].writer.start, start + 4000, 'the overdub starts where the loop really ends');
+assert.equal(e.len, 4000); assert.equal(e.trackState(0), 'play'); assert.equal(e.tracks[0].writer, null, 'no overdub after the close');
 run(e, start + 4100, sig); near(e.tracks[0].layers[0][0][3900], sig(start + 3900), 'the base loop got its last bars');
+// With neither drums nor metronome the bar is not heard: the loop closes on the press, whatever the tempo says.
+// 04/12, measured: at 53 bpm (a bar of 4.53 s) 6.46 s played became a 4.53 s loop that played from the middle.
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 53, beats: 4, countBars: 0, quantize: true, qstart: true });
+run(e, 100, sig); e.record(0, 100); run(e, 6560, sig); e.record(0, 6560);
+assert.equal(e.len, 6460, 'the loop is what was played'); assert.equal(e.trackState(0), 'play'); assert.equal(e.snapshot().grid, false);
+const free = run(e, 6700, sig);
+near(free[6600], e.tracks[0].mix[0][(6600 + OUT - 100) % 6460], 'right after the press the loop plays from its start');
+run(e, 7000, sig); e.record(1, 7000);                       // a new track waits for the loop's start, not for a bar of 53 bpm
+assert.equal(e.trackState(1), 'arm'); assert.equal(e.tracks[1].writer.start, 7000 + 6460 - (7000 - 100) % 6460);
+// Over drums the bar is heard: the same 6.46 s becomes one bar (4528 frames at 53 bpm here).
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 53, beats: 4, countBars: 0, quantize: true });
+e.drumPreset(['x...............']); e.drumStart(0); run(e, 100, sig); assert.equal(e.snapshot().grid, true);
+e.record(0, 100); run(e, 6560, sig); e.record(0, 6560); assert.equal(e.len, 4528, 'rounded to the bar the drums play');
 // A press during the count-in cancels it.
 e = new LoopEngine(RATE, 2); e.setTempo({ bpm: 120, countBars: 1 }); e.record(0, 0); run(e, 300); e.record(0, 300);
 assert.equal(e.first, null); assert.equal(e.trackState(0), 'empty');
@@ -128,7 +144,7 @@ assert.equal(e.len, 2000);
 run(e, 2600, sig); e.record(1, 2600);                                       // half a bar in: waits for the next bar (4100)
 assert.equal(e.trackState(1), 'arm'); assert.equal(e.tracks[1].writer.start, 4100);
 run(e, 4150, sig); assert.equal(e.trackState(1), 'rec');
-run(e, 8000, sig); e.record(1, 8000);                                       // 1.95 loops: rounded to 2, then overdub
+run(e, 8000, sig); e.record(1, 8000);                                       // 1.95 loops: rounded to 2, and it plays
 assert.equal(e.tracks[1].mult, 2); assert.equal(e.tracks[1].layers[0][0].length, 4000);
 assert.ok(MULTS.includes(e.tracks[1].mult));
 run(e, 8200, sig); near(e.tracks[1].layers[0][0][((5000 - 100) % 4000)], sig(5000), 'the 2-loop track holds its second loop');
@@ -147,7 +163,7 @@ e.section(1, 11200); assert.equal(e.cur, 0); assert.equal(e.nextSec, 1);
 const left = ((e.anchor - e.t - OUT) % e.len + e.len) % e.len;
 run(e, e.t + left + 20); assert.equal(e.cur, 1, 'section B after the loop end'); assert.equal(e.len, 0);
 e.record(0); run(e, e.t + 1000, sig); e.record(0); e.close(0);
-assert.equal(e.len, 2000, 'B has its own loop'); e.section(0); assert.equal(e.nextSec, 0);
+assert.equal(e.len, 1000, 'B has its own loop (closed on the press: no drums, no metronome)'); e.section(0); assert.equal(e.nextSec, 0);
 run(e, e.t + 2100); assert.equal(e.cur, 0); assert.equal(e.tracks[1].mult, 2, 'A kept its tracks');
 
 // ---- Drums: a pattern plays on its steps; drum mode writes footswitch hits on the nearest step.

@@ -379,8 +379,10 @@ and pick the GP-5 for input and output.
 
 - Four tracks in sync, with unlimited undo and redo per track, click-free joins
   and correction of the USB delay (adjust it under Timing correction).
-- Count-in, tap tempo, loops snapped to whole bars and a metronome; new tracks
-  start on the next bar and can be 1, 2, 4 or 8 times the loop.
+- Count-in, tap tempo and a metronome. While the drums or the metronome play,
+  the first loop is snapped to whole bars; without them it closes on the press.
+  Closing a recording plays it, and A again overdubs. New tracks start on the
+  next bar (or the loop's start) and can be 1, 2, 4 or 8 times the loop.
 - Per track: reverse, half speed, a filter, mute, decay while overdubbing and a
   fade when stopping.
 - **Sections A, B and C** (verse, chorus, bridge), switched at the end of the loop.
