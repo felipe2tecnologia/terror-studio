@@ -1357,6 +1357,21 @@ export default {
     'One step up': 'Sobe um grau',
     'Borrowed from the minor': 'Empréstimo do menor',
     'Rock turnaround': 'Volta do rock',
+    // Harmony: embellishments and inversions
+    'Around this chord': 'Em volta deste acorde',
+    'Next chords': 'Próximos',
+    'Embellish': 'Embelezar',
+    'Inversions': 'Inversões',
+    'As in the key': 'Como no tom',
+    'The chord as it is in the key': 'O acorde como ele é no tom',
+    'no 3rd': 'sem a 3ª',
+    '3rd in the bass': '3ª no baixo',
+    '5th in the bass': '5ª no baixo',
+    '7th in the bass': '7ª no baixo',
+    'Avoid': 'Evitar',
+    'a half step above the root': 'meio tom acima da fundamental: choca com ela',
+    'a half step above the 3rd': 'meio tom acima da 3ª: choca com ela',
+    'a half step above the 5th': 'meio tom acima da 5ª: choca com ela',
   },
 
   patterns: {

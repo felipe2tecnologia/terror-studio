@@ -1332,6 +1332,15 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .hmtool:hover { background: var(--surface3); }
 .hmtool[disabled] { opacity: .35; cursor: default; }
 .hmclear { font-size: 12px; }
+.hmtabs { margin-right: 4px; }
+.hmtools { display: inline-flex; gap: 6px; margin-left: auto; }
+.hmtabs button { padding: 6px 10px; }
+.hmvarbtn[aria-pressed="true"] { border-style: solid; background: var(--c); }
+.hmvarbtn[aria-pressed="true"] b, .hmvarbtn[aria-pressed="true"] small { color: #0b1320; }
+.hmavoid { font: 700 11.5px var(--head); color: var(--muted); white-space: nowrap; margin-left: 4px; }
+.hmavoid b { color: #ff8a8a; font-weight: 800; cursor: help; }
+.hmneck .hmdot.tension circle { fill: #fff; stroke: var(--c); stroke-width: 3.5; }
+.hmneck .hmdot.tension text { fill: #0b1320; }
 /* Shapes on the neck: the chosen one strong over the hand's area, the others faint */
 .hmneck.pickable svg { cursor: pointer; }
 .hmspan { fill: color-mix(in srgb, var(--c) 13%, transparent); stroke: color-mix(in srgb, var(--c) 45%, transparent); stroke-width: 1.5; }
@@ -1380,7 +1389,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   #view-harmony .hmneck { display: grid; place-items: center; overflow: hidden; }
   #view-harmony .hmneck svg { width: 100%; height: 100%; max-height: 100%; }
 }
-@media (min-width: 901px) and (max-width: 1180px) { .hmseg button { padding: 6px 8px; } .hmbar { gap: 8px 10px; } .hmhint { display: none; } }
+@media (min-width: 901px) and (max-width: 1180px) { .hmseg button { padding: 6px 8px; } .hmbar { gap: 8px 10px; } .hmhint, .hmnextlabel { display: none; } .hmnextbtn { padding-inline: 8px; } }
 @media (max-width: 760px) { .hmfield { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hmprog { grid-template-columns: 1fr; } }
 /* The Looper: the chord of the bar, while a progression from the Harmony page plays. */
 .lpchord { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 10px; border-radius: 9px; background: var(--c, #fff); color: #0b1320; font: 900 20px/1.1 var(--head); white-space: nowrap; }

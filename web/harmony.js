@@ -90,6 +90,90 @@ export function chordOf(tonic, field, spec, tetrad = true) {
 /** The seven chords of the field. */
 export function fieldChords(tonic, field, tetrad = true) { return [0, 1, 2, 3, 4, 5, 6].map(d => chordOf(tonic, field, { d }, tetrad)); }
 
+// ---- Embellishments and inversions
+// The tensions of a chord are the notes of its scale on the 2nd, 4th and 6th letters from the root (9, 11, 13). One a
+// half step above a chord tone clashes with it and is avoided (the 11 of a major chord, the b9 and b13 of a Phrygian
+// minor); a dominant keeps the b9 and b13 (they lead to the chord that follows) and only avoids the 11 over its 3rd.
+const TENSION_IV = new Set(['9', 'b9', '#9', '11', '#11', '13', 'b13', '2', '4', '6']);
+const ORDINAL = { '1': 'root', '3': '3rd', b3: '3rd', '5': '5th', b5: '5th', '7': '7th', b7: '7th' };
+function kind(chord) {
+  const iv = k => chord.scale.notes[k].iv, third = iv(2), fifth = iv(4), seventh = iv(6);
+  if (third === '3') return seventh === '7' ? 'maj' : 'dom';
+  return fifth === 'b5' ? 'hdim' : 'min';
+}
+const TETRAD_NAME = { maj: '7M', dom: '7', min: 'm7', hdim: 'm7(b5)' };
+/** The 9, 11 and 13 of the chord's scale: [{ k (letter from the root), note, avoid: null or why (English) }]. */
+export function tensions(chord) {
+  const notes = chord.scale.notes, chordTones = [0, 2, 4, 6].map(k => notes[k]), dom = kind(chord) === 'dom';
+  return [1, 3, 5].map(k => {
+    const n = notes[k], below = chordTones.find(t => mod(n.pc - t.pc, 12) === 1);
+    const avoid = below && !(dom && (below.iv === '1' || below.iv === '5')) ? `a half step above the ${ORDINAL[below.iv]}` : null;
+    return { k, note: n, avoid };
+  });
+}
+// The embellished chords, as letters of the chord's scale (0 root, 2 3rd, 4 5th, 6 7th, 1 9th, 3 11th, 5 13th; 9: the
+// blue #9 of a blues dominant). sus: the 2nd or 4th takes the 3rd's place, so it may be an avoided tension. when: the
+// interval the chord needs (C6 needs a natural 13).
+const VARIANTS = [
+  { ks: [0, 2, 4, 6], kinds: 'maj dom min hdim', name: q => q.tetrad },
+  { ks: [0, 2, 4, 1], kinds: 'maj min', when: t => t[1] === '9', name: q => `${q.m}(add9)` },
+  { ks: [0, 2, 4, 5], kinds: 'maj min', when: t => t[5] === '13', name: q => `${q.m}6`, six: true },
+  { ks: [0, 2, 4, 5, 1], kinds: 'maj min', when: t => t[5] === '13' && t[1] === '9', name: q => `${q.m}6(9)`, six: true },
+  { ks: [0, 1, 4], kinds: 'maj min', sus: true, when: t => t[1] === '9', name: () => 'sus2' },
+  { ks: [0, 3, 4], kinds: 'maj min dom', sus: true, when: t => t[3] === '11', name: () => 'sus4' },
+  { ks: [0, 2, 4, 6, 1], kinds: 'maj dom min', name: (q, t) => q.with(t[1]) },
+  { ks: [0, 2, 4, 6, 3], kinds: 'maj min hdim', name: (q, t) => q.with(t[3]) },
+  { ks: [0, 2, 4, 6, 5], kinds: 'dom hdim', name: (q, t) => q.with(t[5]) },
+  { ks: [0, 2, 4, 6, 1, 5], kinds: 'dom', name: (q, t) => q.with(`${t[1]},${t[5]}`) },
+  { ks: [0, 2, 4, 6, 1, 3], kinds: 'min', name: (q, t) => q.with(`${t[1]},${t[3]}`) },
+  { ks: [0, 3, 4, 6], kinds: 'dom', sus: true, when: t => t[3] === '11', name: () => '7sus4' },
+  { ks: [0, 2, 4, 6, 9], kinds: 'dom', blues: true, name: q => q.with('#9') },
+];
+const INVERSIONS = [1, 2, 3];
+/** The roman part of the chord's label ("bVII" of "bVII7"). */
+const roman = chord => chord.label.slice(0, chord.label.length - chord.quality.length);
+/**
+ * The chord changed by a variation id: an embellishment ("0.2.4.6.1", its letters) or an inversion ("/1" 3rd in the
+ * bass, "/2" 5th, "/3" 7th). '' or an id that does not fit the chord gives the chord itself. The result is a chord like
+ * chordOf's, with its own name, label, tones (the added notes as 9, 11, 13; a 6th chord's 13 as 6; a sus 2 or 4),
+ * v (the id) and, for an inversion, bass (the note in the bass).
+ */
+export function vary(chord, v) {
+  if (!v) return chord;
+  if (v[0] === '/') {
+    const n = Number(v.slice(1)), bass = chord.tones[n];
+    if (!INVERSIONS.includes(n) || !bass) return chord;
+    return { ...chord, v, bass, name: `${chord.name}/${bass.name}`, label: `${chord.label}/${bass.iv.replace(/^b/, '')}` };
+  }
+  return variations(chord).find(x => x.v === v)?.chord || chord;
+}
+/**
+ * Every embellishment the chord's scale allows (with the notes it adds) and its inversions:
+ * [{ v, kind: 'color' | 'inversion', chord, adds: [notes added], bass?: the note in the bass }].
+ */
+export function variations(chord) {
+  const k0 = kind(chord), t = {}, free = new Set();
+  for (const x of tensions(chord)) { t[x.k] = x.note.iv; if (!x.avoid) free.add(x.k); }
+  const blues = k0 === 'dom' && chord.asked && !chord.borrowed && chord.scale.mode === 'Mixolydian' && (chord.d === 0 || chord.d === 3);
+  const m = k0 === 'min' || k0 === 'hdim' ? 'm' : '', q = { m, tetrad: TETRAD_NAME[k0], with: x => `${TETRAD_NAME[k0]}(${x})` };
+  const base = chord.tones.map(n => n.pc).join(), out = [];
+  for (const x of VARIANTS) {
+    if (!x.kinds.split(' ').includes(k0) || (x.blues && !blues) || (x.when && !x.when(t))) continue;
+    if (x.ks.some(k => (k === 1 || k === 3 || k === 5) && !free.has(k) && !(x.sus && k !== 5))) continue;
+    const named = n => (x.six && n.iv === '13' ? { ...n, iv: '6' } : x.sus && n.iv === '9' ? { ...n, iv: '2' } : x.sus && n.iv === '11' ? { ...n, iv: '4' } : n);
+    // The blue #9, written as the minor 3rd (G in E7(#9)), as a guitarist reads it.
+    const at = k => (k === 9 ? { ...note(chord.root.letter + 2, chord.root.pc + 3), iv: '#9' } : chord.scale.notes[k]);
+    const tones = x.ks.map(k => named(at(k)));
+    if (tones.map(n => n.pc).join() === base) continue;   // the chord itself (the tetrad in tetrad mode)
+    const suffix = x.name(q, t), quality = x.sus ? suffix : suffix;
+    const v = x.ks.join('.');
+    out.push({ v, kind: 'color', adds: tones.filter(n => !chord.tones.some(c => c.pc === n.pc)),
+      chord: { ...chord, v, name: chord.root.name + suffix, quality, label: roman(chord) + suffix, tones } });
+  }
+  for (const n of INVERSIONS) { const c = vary(chord, `/${n}`); if (c !== chord) out.push({ v: c.v, kind: 'inversion', chord: c, adds: [], bass: c.bass }); }
+  return out;
+}
+
 // Progressions, one chord a bar. `beat` names a ready beat of the looper's drum machine.
 const B = (d, extra) => ({ d, ...extra });
 const dom = d => B(d, { q: '7' }), fromMinor = d => B(d, { from: 'minor' });
@@ -127,7 +211,8 @@ export function neck(chord, frets = 15) {
   for (let s = 0; s < 6; s++) for (let f = 0; f <= frets; f++) {
     const pc = mod(TUNING[s] + f, 12), n = chord.scale.notes.find(x => x.pc === pc) || chord.tones.find(x => x.pc === pc);
     if (!n) continue;
-    out.push({ string: s, fret: f, pc, name: n.name, iv: n.iv, role: pc === chord.root.pc ? 'root' : arp.has(pc) ? 'chord' : 'scale' });
+    const t = chord.tones.find(x => x.pc === pc), m = t || n;   // a 6th chord's 13 is its 6
+    out.push({ string: s, fret: f, pc, name: m.name, iv: m.iv, role: pc === chord.root.pc ? 'root' : arp.has(pc) ? (TENSION_IV.has(m.iv) ? 'tension' : 'chord') : 'scale' });
   }
   return out;
 }
@@ -138,16 +223,16 @@ export function shapeName(frets) {
   return frets.some(f => f >= 10) ? s.join('-') : s.join('');
 }
 /**
- * Ways to play the chord (standard tuning, frets 0..frets). Each one has the root in the bass on the 6th, 5th or 4th
- * string, every note of the chord (a tetrad may leave out a perfect 5th), at least four strings, at most one muted
+ * Ways to play the chord (standard tuning, frets 0..frets). Each one has the root (an inversion: its bass) in the bass
+ * on the 6th, 5th or 4th string, every note of the chord (one of four notes or more may leave out a perfect 5th), at least four strings, at most one muted
  * string between the sounding ones, a hand span of four frets and at most four fingers (a barre is one). The best one of
  * each region of the neck, from low to high: for C major the open C and the A, G, E and D shapes.
  * Each: { frets: low E..high E (-1 muted), pos (lowest fret pressed; 0 with open strings), name ("x32010"),
- * notes: [{ string, fret, pc, name, iv, role: 'root' | 'chord' }] }.
+ * notes: [{ string, fret, pc, name, iv, role: 'root' | 'chord' | 'tension' }] }.
  */
 export function shapes(chord, frets = 15, max = 6) {
-  const tones = chord.tones, root = chord.root.pc, pcs = new Set(tones.map(n => n.pc));
-  const five = tones.length === 4 && mod(tones[2].pc - root, 12) === 7 ? tones[2].pc : -1;
+  const tones = chord.tones, root = chord.root.pc, pcs = new Set(tones.map(n => n.pc)), low = (chord.bass || chord.root).pc;
+  const fifth = tones.find(n => n.iv === '5'), five = tones.length >= 4 && fifth && fifth.pc !== low ? fifth.pc : -1;
   const found = [];
   const check = (f, bass) => {
     let top = -1, sounding = 0, inner = 0;
@@ -175,7 +260,7 @@ export function shapes(chord, frets = 15, max = 6) {
     found.push({ frets: f.slice(), pos: opens ? 0 : lo, score });
   };
   for (let bass = 0; bass <= 2; bass++) for (let fb = 0; fb <= frets; fb++) {
-    if (mod(TUNING[bass] + fb, 12) !== root) continue;
+    if (mod(TUNING[bass] + fb, 12) !== low) continue;
     const f = [-1, -1, -1, -1, -1, -1]; f[bass] = fb;
     const options = s => {
       const o = [-1];
@@ -194,7 +279,7 @@ export function shapes(chord, frets = 15, max = 6) {
     notes: v.frets.flatMap((fr, s) => {
       if (fr < 0) return [];
       const pc = mod(TUNING[s] + fr, 12), n = tones.find(x => x.pc === pc);
-      return [{ string: s, fret: fr, pc, name: n.name, iv: n.iv, role: pc === root ? 'root' : 'chord' }];
+      return [{ string: s, fret: fr, pc, name: n.name, iv: n.iv, role: pc === root ? 'root' : TENSION_IV.has(n.iv) ? 'tension' : 'chord' }];
     }),
   }));
 }

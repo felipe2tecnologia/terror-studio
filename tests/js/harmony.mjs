@@ -2,7 +2,7 @@
 // notation, the progressions, the scale for each chord and the notes on the neck.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FIELDS, keyName, scaleOf, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, DEGREE_COLORS, shapes, shapeName, nearestShape, nextChords, REASONS, TUNING } from '../../web/harmony.js';
+import { FIELDS, keyName, scaleOf, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, DEGREE_COLORS, shapes, shapeName, nearestShape, nextChords, REASONS, TUNING, tensions, variations, vary } from '../../web/harmony.js';
 
 const names = list => list.map(x => x.name);
 const pcs = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -144,4 +144,56 @@ assert.deepEqual(next(0, 'major', { d: 5, from: 'minor' }).slice(0, 1), ['Bb7*']
 for (const field of ['major', 'minor']) for (let d = 0; d < 7; d++) for (const x of nextChords(4, field, { d })) {
   assert.ok(Object.values(REASONS).includes(x.why), x.why); assert.ok(x.chord.name);
 }
-console.log('Harmony: 12 keys × 2 fields, chord names and labels, progressions, chord scales, the neck, chord shapes and next chords checked.');
+// Embellishments: the tensions each scale allows, the notes to avoid, and the chords they make.
+const C = (t, field, spec, tetrad = true) => chordOf(t, field, spec, tetrad);
+const avoided = c => tensions(c).filter(x => x.avoid).map(x => `${x.note.name} ${x.note.iv}`);
+assert.deepEqual(avoided(C(0, 'major', { d: 0 })), ['F 11']);                 // C7M: the 11 over the 3rd
+assert.deepEqual(avoided(C(0, 'major', { d: 1 })), []);                       // Dm7 (Dorian): nothing
+assert.deepEqual(avoided(C(0, 'major', { d: 2 })), ['F b9', 'C b13']);        // Em7 (Phrygian)
+assert.deepEqual(avoided(C(0, 'major', { d: 3 })), []);                       // F7M (Lydian): the #11 is free
+assert.deepEqual(avoided(C(0, 'major', { d: 4 })), ['C 11']);                 // G7
+assert.deepEqual(avoided(C(0, 'major', { d: 6 })), ['C b9']);                 // Bm7(b5)
+assert.deepEqual(avoided(C(9, 'minor', { d: 4, q: '7' })), ['A 11']);         // E7 of A minor keeps its b9 and b13
+const colors = (...a) => variations(C(...a)).filter(x => x.kind === 'color').map(x => x.chord.name);
+assert.deepEqual(colors(0, 'major', { d: 0 }), ['C(add9)', 'C6', 'C6(9)', 'Csus2', 'Csus4', 'C7M(9)']);
+assert.deepEqual(colors(0, 'major', { d: 0 }, false), ['C7M', 'C(add9)', 'C6', 'C6(9)', 'Csus2', 'Csus4', 'C7M(9)']);
+assert.deepEqual(colors(0, 'major', { d: 3 }), ['F(add9)', 'F6', 'F6(9)', 'Fsus2', 'F7M(9)', 'F7M(#11)']);   // no Fsus4 in Lydian
+assert.deepEqual(colors(0, 'major', { d: 4 }), ['Gsus4', 'G7(9)', 'G7(13)', 'G7(9,13)', 'G7sus4']);
+assert.deepEqual(colors(9, 'minor', { d: 4, q: '7' }), ['Esus4', 'E7(b9)', 'E7(b13)', 'E7(b9,b13)', 'E7sus4']);
+assert.ok(colors(0, 'major', { d: 1 }).includes('Dm6') && colors(0, 'major', { d: 1 }).includes('Dm7(11)'));
+assert.ok(!colors(0, 'major', { d: 5 }).includes('Am6'), 'Aeolian has a b13: no m6');
+assert.ok(colors(4, 'major', { d: 0, q: '7' }).includes('E7(#9)'), 'a blues dominant has the blue #9');
+assert.ok(!colors(0, 'major', { d: 4 }).some(n => n.includes('#9')), 'a plain V7 has not');
+const e7s9 = variations(C(4, 'major', { d: 0, q: '7' })).find(x => x.chord.name === 'E7(#9)').chord;
+assert.deepEqual(e7s9.tones.map(t => `${t.name}:${t.iv}`), ['E:1', 'G#:3', 'B:5', 'D:b7', 'G:#9']);
+const c6 = variations(C(0, 'major', { d: 0 })).find(x => x.chord.name === 'C6').chord;
+assert.deepEqual(c6.tones.map(t => t.iv), ['1', '3', '5', '6']); assert.equal(c6.label, 'I6');
+const sus4 = variations(C(0, 'major', { d: 0 })).find(x => x.chord.name === 'Csus4').chord;
+assert.deepEqual(sus4.tones.map(t => `${t.name}:${t.iv}`), ['C:1', 'F:4', 'G:5']);
+// Inversions: the 3rd, 5th and (a tetrad) 7th in the bass, and shapes with that note lowest.
+const invs = c => variations(c).filter(x => x.kind === 'inversion').map(x => `${x.chord.name} ${x.chord.label}`);
+assert.deepEqual(invs(C(0, 'major', { d: 0 })), ['C7M/E I7M/3', 'C7M/G I7M/5', 'C7M/B I7M/7']);
+assert.deepEqual(invs(C(0, 'major', { d: 0 }, false)), ['C/E I/3', 'C/G I/5']);
+assert.deepEqual(invs(C(0, 'major', { d: 1 })), ['Dm7/F IIm7/3', 'Dm7/A IIm7/5', 'Dm7/C IIm7/7']);
+has(shapes(vary(C(0, 'major', { d: 0 }, false), '/1')).map(x => x.name), '032010');      // C/E
+has(shapes(vary(C(0, 'major', { d: 0 }, false), '/2')).map(x => x.name), '332010');      // C/G
+has(shapes(vary(C(0, 'major', { d: 0 }), '/3')).map(x => x.name), 'x22010');            // C7M/B
+has(shapes(vary(C(0, 'major', { d: 4 }), '0.2.4.6.5')).map(x => x.name), '323000');     // G7(13)
+has(shapes(vary(C(4, 'major', { d: 0, q: '7' }), '0.2.4.6.9')).map(x => x.name), 'x7678x');   // E7(#9)
+const plain = C(0, 'major', { d: 0 }); assert.equal(vary(plain, ''), plain); assert.equal(vary(plain, '/9'), plain); assert.equal(vary(plain, '0.2.4.6'), plain);
+// Every embellishment and inversion of every chord of every key: playable shapes, the right bass, named again by vary.
+for (const field of ['major', 'minor']) for (let t = 0; t < 12; t++) for (const tetrad of [false, true]) {
+  const specs = [0, 1, 2, 3, 4, 5, 6].map(d => ({ d })).concat([{ d: 4, q: '7' }, { d: 0, q: '7' }, { d: 3, q: '7' }]);
+  for (const sp of specs) {
+    const c = C(t, field, sp, tetrad);
+    for (const x of variations(c)) {
+      const what = `${keyName(t, field)} ${field} ${x.chord.name}`, list = shapes(x.chord), low = (x.chord.bass || x.chord.root).pc;
+      assert.ok(list.length >= 1, `${what}: no shape`);
+      for (const sh of list) { const first = sh.frets.findIndex(f => f >= 0); assert.equal((TUNING[first] + sh.frets[first]) % 12, low, `${what} ${sh.name}: bass`); }
+      assert.equal(vary(c, x.v).name, x.chord.name, what);
+      assert.ok(x.chord.tones.every(n => n.iv), what);
+    }
+  }
+}
+
+console.log('Harmony: 12 keys × 2 fields, chord names and labels, progressions, chord scales, the neck, chord shapes, next chords, embellishments and inversions checked.');

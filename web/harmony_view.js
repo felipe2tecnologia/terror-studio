@@ -3,8 +3,11 @@
 // and the chords that usually come next, each with the reason; picking one of those puts it in "My sequence" and
 // shows its shapes and what comes after it, and so on, each shape the one the hand reaches with least movement.
 // "Loop it" puts the progression on the Looper (drums and a loop as long as the progression) and, while it plays, the
-// bar's chord lights up here and on the neck, bar by bar, so you can play over it. The theory is in harmony.js.
-import { FIELDS, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, shapes, nearestShape, nextChords } from './harmony.js?v=1.14.0';
+// bar's chord lights up here and on the neck, bar by bar, so you can play over it. Beside the chords that come next,
+// "Embellish" lists what the chord's scale allows (C7M(9), C6(9), Csus4…, with the notes to avoid) and "Inversions" the
+// chord with its 3rd, 5th or 7th in the bass; picking one changes the chord shown or the bar of My sequence.
+// The theory is in harmony.js.
+import { FIELDS, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, shapes, nearestShape, nextChords, vary, variations, tensions } from './harmony.js?v=1.14.0';
 
 const KEY = 'frost.harmony', MINE = 'mine', MAX_SEQ = 16, UNDO = 40;
 const FRETS = 15, MARKS = [3, 5, 7, 9, 15];
@@ -12,7 +15,9 @@ const FUNC = { T: 'Tonic', S: 'Subdominant', D: 'Dominant' };
 const SEQ_BEAT = { major: 'Pop', minor: 'Rock' };      // the Looper's beat for My sequence
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const spec = x => ({ d: x.d, ...(x.q ? { q: x.q } : {}), ...(x.from ? { from: x.from } : {}) });
-const specId = x => `${x.d}${x.q || ''}${x.from ? `/${x.from}` : ''}`;
+const specId = x => `${x.d}${x.q || ''}${x.from ? `/${x.from}` : ''}${x.v ? `~${x.v}` : ''}`;
+const TABS = [['next', 'Next chords'], ['color', 'Embellish'], ['inv', 'Inversions']];
+const IN_BASS = ['', '3rd in the bass', '5th in the bass', '7th in the bass'];
 const shapeCache = new Map();
 const shapesOf = c => { const k = `${c.name}:${c.tones.map(t => t.pc)}`; if (!shapeCache.has(k)) shapeCache.set(k, shapes(c, FRETS)); return shapeCache.get(k); };
 /** Lowest and highest pressed fret of a shape (0, 0 when every string is open). */
@@ -23,11 +28,12 @@ export class HarmonyView {
   constructor(root, hooks) {
     this.root = root; this.hooks = hooks; this.now = null;
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* private mode */ }
-    this.o = { tonic: 0, field: 'major', tetrad: true, show: 'iv', view: 'shapes', lefty: false, prog: { major: 'pop', minor: 'andalusian' }, ...saved };
+    this.o = { tonic: 0, field: 'major', tetrad: true, show: 'iv', view: 'shapes', lefty: false, tab: 'next', prog: { major: 'pop', minor: 'andalusian' }, ...saved };
     const seq = this.o.seq || {};
     this.o.seq = { major: Array.isArray(seq.major) ? seq.major : [], minor: Array.isArray(seq.minor) ? seq.minor : [] };
     this.pick = { from: 'bar', i: 0 };
     this.fieldShape = -1;            // the shape of a chord of the key shown on its own (-1: the nearest to the last one shown)
+    this.fieldVar = '';              // and its embellishment or inversion ('' the chord itself)
     this.barShape = {};              // ready progressions: "chart id.bar" → the shape chosen for that bar
     this.shownFrets = null;          // the shape on the neck now: the next chord's shape is the nearest to it
     this.undo = { major: [], minor: [] };
@@ -67,12 +73,12 @@ export class HarmonyView {
   mine() { return this.o.prog[this.o.field] === MINE; }
   seq() { return this.o.seq[this.o.field]; }
   prog() { const list = PROGRESSIONS[this.o.field]; return list.find(p => p.id === this.o.prog[this.o.field]) || list[0]; }
-  /** The bars of the progression shown: [{ spec, chord }]. */
+  /** The bars of the progression shown: [{ spec, base (the chord of the key), chord (embellished or inverted), v }]. */
   bars() {
     const o = this.o;
-    if (this.mine()) return this.seq().map(x => ({ spec: spec(x), chord: chordOf(o.tonic, o.field, x, o.tetrad) }));
+    if (this.mine()) return this.seq().map(x => { const base = chordOf(o.tonic, o.field, x, o.tetrad), chord = vary(base, x.v); return { spec: spec(x), base, chord, v: chord.v || '' }; });
     const p = this.prog(), chords = progressionChords(o.tonic, o.field, p, o.tetrad);
-    return chords.map((chord, i) => ({ spec: p.bars[i], chord }));
+    return chords.map((chord, i) => ({ spec: p.bars[i], base: chord, chord, v: '' }));
   }
   /** What the Looper gets: the bars' chord names and colours, the drum beat and an id to know it again. */
   chart() {
@@ -114,7 +120,7 @@ export class HarmonyView {
       this.editSeq(l => { l.splice(at, 0, { ...spec(s), shape: -1 }); return l; });
       this.pick = { from: 'bar', i: at };
     } else {
-      const head = { ...spec(cur.spec), shape: cur.k }, tail = { ...spec(s), shape: -1 };
+      const head = { ...spec(cur.spec), ...(cur.v ? { v: cur.v } : {}), shape: cur.k }, tail = { ...spec(s), shape: -1 };
       this.editSeq(() => [head, tail]);
       this.pick = { from: 'bar', i: 1 };
     }
@@ -130,7 +136,7 @@ export class HarmonyView {
       this.pick = { from: 'bar', i: at };
       this.changed(); return;
     }
-    if (this.pick.from !== 'field' || this.pick.i !== i) this.fieldShape = -1;
+    if (this.pick.from !== 'field' || this.pick.i !== i) { this.fieldShape = -1; this.fieldVar = ''; }
     this.pick = { from: 'field', i }; this.render();
   }
   tool(act) {
@@ -140,6 +146,19 @@ export class HarmonyView {
     else if (act === 'clear') { if (!seq.length) return; this.editSeq(() => []); }
     const n = this.seq().length;
     this.pick = n ? { from: 'bar', i: Math.min(this.pick.from === 'bar' ? this.pick.i : 0, n - 1) } : { from: 'field', i: 0 };
+    this.changed();
+  }
+  /** An embellishment or inversion for the chord shown (a second click goes back to the chord itself). On a bar of a
+   *  ready progression, the progression becomes My sequence with the change on that bar. The hand stays where it is:
+   *  the new chord's shape is the nearest to the one on the neck. */
+  setVar(v) {
+    const cur = this.current; if (!cur) return;
+    if (v === cur.v) v = '';
+    if (this.pick.from === 'field') { this.fieldVar = v; this.fieldShape = -1; this.render(); return; }
+    const i = this.pick.i, k = nearestShape(shapesOf(vary(cur.base, v)), this.shownFrets);
+    const put = x => { const y = { ...x, shape: k }; if (v) y.v = v; else delete y.v; return y; };
+    if (this.mine()) this.editSeq(l => { l[i] = put(l[i]); return l; });
+    else { const p = this.prog(), was = this.chain(this.bars()); this.editSeq(() => p.bars.map((b, j) => (j === i ? put(spec(b)) : { ...spec(b), shape: was[j].k }))); }
     this.changed();
   }
   setShape(k) {
@@ -178,9 +197,9 @@ export class HarmonyView {
     let cur;
     if (this.pick.from === 'bar') cur = { ...bars[this.pick.i], ...chain[this.pick.i] };
     else {
-      const chord = field[this.pick.i], list = shapesOf(chord);
+      const base = field[this.pick.i], chord = vary(base, this.fieldVar), list = shapesOf(chord);
       if (!(this.fieldShape >= 0 && this.fieldShape < list.length)) this.fieldShape = this.shownFrets ? nearestShape(list, this.shownFrets) : 0;
-      cur = { spec: { d: this.pick.i }, chord, list, k: this.fieldShape };
+      cur = { spec: { d: this.pick.i }, base, chord, v: chord.v || '', list, k: this.fieldShape };
     }
     this.current = cur; this.shownFrets = cur.list[cur.k]?.frets || null;
     const chord = cur.chord;
@@ -231,22 +250,42 @@ export class HarmonyView {
     guide.innerHTML = facts + live;
     guide.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => this.setShape(cur.k + (b.dataset.act === 'next' ? 1 : -1)); });
   }
-  /** The chords that usually follow the one shown, with the reason; in My sequence, the tools to undo and remove. */
+  /** Under the progression, by tab: the chords that usually follow the one shown, with the reason; its embellishments,
+   *  with the notes to avoid; or its inversions. In My sequence, the tools to undo, remove and clear. */
   renderNext(cur, mine) {
-    const o = this.o, list = nextChords(o.tonic, o.field, cur.spec, o.tetrad), full = mine && this.pick.from === 'bar' && this.seq().length >= MAX_SEQ;
-    const where = mine && this.pick.from === 'bar' ? `Add it after bar ${this.pick.i + 1}` : `Start My sequence: ${cur.chord.name} then this chord`;
-    const chips = list.map((x, i) => `
-      <button type="button" class="hmnextbtn${x.strong ? ' strong' : ''}" style="--c:${x.chord.color}" data-i="${i}"${full ? ' disabled' : ''} title="${esc(full ? 'My sequence is full (16 bars)' : where)}">
-        <b data-i18n-skip>${esc(x.chord.name)}</b><small>${x.strong ? '<i aria-hidden="true">★</i> ' : ''}<span>${esc(x.why)}</span></small>
-      </button>`).join('');
-    const n = this.seq().length;
-    const tools = mine ? `<span class="ctlgap"></span>
+    const o = this.o, tab = TABS.some(t => t[0] === o.tab) ? o.tab : 'next', n = this.seq().length;
+    const tabs = `<div class="hmseg hmtabs" role="group" aria-label="Around this chord">${TABS.map(([v, t]) => `<button type="button" data-tab="${v}" aria-pressed="${tab === v}">${t}</button>`).join('')}</div>`;
+    let body = '', next = [];
+    if (tab === 'next') {
+      next = nextChords(o.tonic, o.field, cur.spec, o.tetrad);
+      const full = mine && this.pick.from === 'bar' && n >= MAX_SEQ;
+      const where = mine && this.pick.from === 'bar' ? `Add it after bar ${this.pick.i + 1}` : `Start My sequence: ${cur.chord.name} then this chord`;
+      body = `<span class="hmnextlabel"><span>After</span> <b data-i18n-skip style="color:color-mix(in srgb, ${cur.chord.color} 70%, #fff)">${esc(cur.chord.name)}</b></span>` + next.map((x, i) => `
+        <button type="button" class="hmnextbtn${x.strong ? ' strong' : ''}" style="--c:${x.chord.color}" data-i="${i}"${full ? ' disabled' : ''} title="${esc(full ? 'My sequence is full (16 bars)' : where)}">
+          <b data-i18n-skip>${esc(x.chord.name)}</b><small>${x.strong ? '<i aria-hidden="true">★</i> ' : ''}<span>${esc(x.why)}</span></small>
+        </button>`).join('');
+    } else {
+      const list = variations(cur.base).filter(x => x.kind === (tab === 'color' ? 'color' : 'inversion'));
+      const chip = (v, c, small, title) => `<button type="button" class="hmnextbtn hmvarbtn" style="--c:${c.color}" data-v="${esc(v)}" aria-pressed="${cur.v === v}" title="${esc(title)}"><b data-i18n-skip>${esc(c.name)}</b><small>${small}</small></button>`;
+      const third = cur.base.tones[1];
+      const adds = x => `<span data-i18n-skip>${x.adds.map(t => `${esc(t.iv)}: ${esc(t.name)}`).join(' · ')}</span>${x.chord.tones.some(t => t.pc === third.pc) ? '' : ' · <span>no 3rd</span>'}`;
+      body = chip('', cur.base, '<span>As in the key</span>', 'The chord as it is in the key') + list.map(x => (tab === 'color'
+        ? chip(x.v, x.chord, adds(x), x.chord.tones.map(t => t.name).join(' '))
+        : chip(x.v, x.chord, `<span>${IN_BASS[Number(x.v.slice(1))]}</span>`, x.chord.tones.map(t => t.name).join(' ')))).join('');
+      if (tab === 'color') {
+        const avoid = tensions(cur.base).filter(t => t.avoid);
+        if (avoid.length) body += `<span class="hmavoid"><span>Avoid</span> ${avoid.map(t => `<b title="${esc(t.avoid)}"><span data-i18n-skip>${esc(t.note.name)} (${esc(t.note.iv)})</span></b>`).join(' ')}</span>`;
+      }
+    }
+    const tools = mine ? `<span class="hmtools">
       <button type="button" class="hmtool" data-act="undo" title="Undo"${this.undo[o.field].length ? '' : ' disabled'}>↶</button>
       <button type="button" class="hmtool" data-act="remove" title="Remove the selected bar"${n && this.pick.from === 'bar' ? '' : ' disabled'}>✕</button>
-      <button type="button" class="hmtool hmclear" data-act="clear" title="Clear My sequence"${n ? '' : ' disabled'}>Clear</button>` : '';
+      <button type="button" class="hmtool hmclear" data-act="clear" title="Clear My sequence"${n ? '' : ' disabled'}>Clear</button></span>` : '';
     const box = this.q('next');
-    box.innerHTML = `<span class="hmnextlabel"><span>After</span> <b data-i18n-skip style="color:color-mix(in srgb, ${cur.chord.color} 70%, #fff)">${esc(cur.chord.name)}</b></span>${chips}${tools}`;
-    box.querySelectorAll('.hmnextbtn').forEach(b => { b.onclick = () => this.addNext(list[Number(b.dataset.i)].spec); });
+    box.innerHTML = tabs + body + tools;
+    box.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { o.tab = b.dataset.tab; this.changed(); }; });
+    box.querySelectorAll('.hmnextbtn[data-i]').forEach(b => { b.onclick = () => this.addNext(next[Number(b.dataset.i)].spec); });
+    box.querySelectorAll('.hmvarbtn').forEach(b => { b.onclick = () => this.setVar(b.dataset.v); });
     box.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => this.tool(b.dataset.act); });
   }
   /** Frets 0 to 15, high E on top, the nut on the left (on the right for a left-handed player). Shapes view: the chosen

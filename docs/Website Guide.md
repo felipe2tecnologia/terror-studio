@@ -454,8 +454,9 @@ The chosen progression is shown bar by bar. Click a chord or a bar and the
 neck below shows that chord, from the open strings to fret 15, in one of two
 views:
 
-- **Shapes**: the ways to play the chord, each with the root in the bass on
-  the 6th, 5th or 4th string, every note of the chord, a hand span of four
+- **Shapes**: the ways to play the chord, each with the root (in an
+  inversion, the note chosen for the bass) on the 6th, 5th or 4th string as
+  the lowest note, every note of the chord, a hand span of four
   frets and at most four fingers (a barre counts as one). The chosen shape is
   in strong colour over the hand's area, with × on a muted string; the others
   are faint. Click a faint one, or use the arrows by **Shape** under the neck,
@@ -471,8 +472,9 @@ and its shape or its scale.
 
 ### What comes next, and My sequence
 
-Under the progression, **After** lists the chords that usually follow the one
-shown, each with the reason: the V resolves home, the IIm prepares the V, the
+Under the progression are three tabs: **Next chords**, **Embellish** and
+**Inversions** (the last two are described below). In **Next chords**, **After**
+lists the chords that usually follow the one shown, each with the reason: the V resolves home, the IIm prepares the V, the
 VIm is the deceptive cadence, and so on. The classic moves have a star and a
 solid outline. Click one to build **My sequence**:
 
@@ -503,6 +505,40 @@ follows it, bar by bar. The next bar is outlined with a dashed line. The Looper
 page shows the chord and the next one beside the step. In Loop mode, press A to
 record over it: after the count-in, the first recording closes by itself at the
 end of the progression. Clearing the section takes the chords away with it.
+
+### Embellish and Inversions
+
+**Embellish** lists the colours the chord shown can take in the key, each with
+the notes it adds:
+
+- added notes: (add9), 6 and 6(9) on a major or minor chord, and the tetrad
+  (7M, 7, m7, m7(b5)) when the triads are shown;
+- tensions on the tetrad: 7M(9), 7M(#11), 7(9), 7(13), 7(9,13), m7(9), m7(11),
+  m7(9,11), m7(b5)(11), m7(b5)(b13);
+- suspended chords, without the 3rd: sus2, sus4 and 7sus4.
+
+The tensions are the 9th, 11th and 13th of the chord's mode in the key, so they
+always fit the key. A tension a half step above a note of the chord clashes
+with it and is left out; it is shown after **Avoid** (point at it for the
+reason), such as the F over C7M. On a dominant only a clash with the 3rd or
+the 7th counts, so the V7 of a minor key takes 7(b9), 7(b13) and 7(b9,b13);
+the I7 and IV7 of a blues take 7(#9) as well. A chord shows only what its own mode allows: Am7 in C has no 6,
+because its 13th is F, a half step above its 5th.
+
+**Inversions** puts the 3rd, the 5th or (in a tetrad) the 7th in the bass:
+C/E, C/G, C7M/B. The degree shows it the same way: I/3, I/5, I7M/7.
+
+**As in the key** takes the chord back to the plain one. Click a colour or an
+inversion:
+
+- on a chord of the key, the neck shows it;
+- in My sequence, it changes the selected bar, with the shape nearest the one
+  before;
+- on a bar of a ready progression, the progression becomes My sequence with
+  that bar changed.
+
+On the neck, the added notes are white dots with a ring in the degree's colour,
+in **Shapes** and in the arpeggio of **Scale**.
 
 ## Firmware
 
