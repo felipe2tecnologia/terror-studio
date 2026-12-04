@@ -396,9 +396,12 @@ pages both show it, and plugging it back in reconnects it.
 - Per track: reverse, half speed, a filter, mute, decay while overdubbing and a
   fade when stopping.
 - **Sections A, B and C** (verse, chorus, bridge), switched at the end of the loop.
-- A **drum machine**: nine synthesized pieces on a 16-step grid per bar, ready
-  beats (including blues and shuffle with adjustable swing). In **drum mode** the
-  footswitches play the pieces and record the pattern.
+- A **drum machine**: nine pieces of a recorded acoustic kit (free CC0 sounds,
+  credited in `web/drums/CREDITS.md`) on a 16-step grid per bar, ready beats
+  (including blues and shuffle with adjustable swing). If the kit cannot load,
+  synthesized drums play instead. The page's output has a limiter, so the drums
+  and loops never clip. In **drum mode** the footswitches play the pieces and
+  record the pattern.
 - Export the mix or the tracks as WAV, and save or open the session in this
   browser.
 

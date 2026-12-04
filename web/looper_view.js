@@ -35,6 +35,7 @@ const BEATS = {
   Reggae: ['........x.......', '', 'x.x.x.x.x.x.x.x.', '', '', '', '', '', '........x.......'],
   Bossa: ['x..x..x.x..x..x.', '', 'xxxxxxxxxxxxxxxx', '', '', '', '', '', 'x..x...x..x..x..'],
 };
+const KIT = ['kick', 'snare', 'hihat', 'openhat', 'clap', 'crash', 'lowtom', 'hightom', 'rim'];   // web/drums, PIECES order
 const DB = 'terror-studio', STORE = 'looper';
 function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbPut(key, value) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
@@ -394,6 +395,7 @@ export class LooperView {
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 44100 }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
       await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.14.0', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
+      await this.loadKit(ctx, node);   // before the first state, so a progression sent now starts on the recorded drums
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
       // Without a click on the page yet, Chrome keeps the context suspended and resume() waits for that click.
@@ -410,6 +412,18 @@ export class LooperView {
       this.render();
       if (this.jamWanted) this.applyJam();
     } catch (e) { this.chartWanted = null; await this.stopAudio(true); if (!auto) this.hooks.toast?.(e.message || String(e), 'bad'); this.render(); }
+  }
+  /** The acoustic kit (web/drums, CC0, see CREDITS.md), decoded at the context's rate and handed to the engine. If a
+   *  file cannot be read, the synthesized drums play. */
+  async loadKit(ctx, node) {
+    try {
+      const pieces = await Promise.all(KIT.map(async name => {
+        const r = await fetch(new URL(`./drums/${name}.flac`, import.meta.url));
+        if (!r.ok) throw new Error(`${name}: ${r.status}`);
+        return (await ctx.decodeAudioData(await r.arrayBuffer())).getChannelData(0).slice();
+      }));
+      node.port.postMessage({ cmd: 'kit', pieces }, pieces.map(p => p.buffer));
+    } catch (e) { console.warn('Looper: the recorded drums did not load, the synthesized ones play.', e); }
   }
   receive(data) {
     if (data.state) {

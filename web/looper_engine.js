@@ -12,7 +12,7 @@
 // Sections (A, B, C, like verse, chorus and bridge) each hold their own tracks, length and drum pattern; a change of
 // section waits for the end of the playing loop. Tempo (optional): a count-in before the first recording, the first
 // loop rounded to whole bars, new tracks starting on the next bar, a metronome. The drum machine plays a pattern of
-// synthesized drums (16 steps a bar) with the loop; in drum mode the footswitches play and record it. Clicks and drums
+// drums (16 steps a bar) with the loop: a recorded acoustic kit (web/drums), synthesized drums until it loads; in drum mode the footswitches play and record it. Clicks and drums
 // go to the outputs only: the GP-5 does not send the computer's playback back, so they are never recorded.
 export const TRACKS = 4, SECTIONS = 3, MULTS = [1, 2, 4, 8];
 export const PIECES = ['Kick', 'Snare', 'Hi-hat', 'Open hat', 'Clap', 'Crash', 'Low tom', 'High tom', 'Rim'];
@@ -21,6 +21,9 @@ const MAX_STEPS = 128, FADE = 96, MIN_LOOP_S = 0.25, MAX_LOOP_S = 600;
 // The page's output never goes past LIMIT: past full scale the browser cuts the peaks flat and it crackles (measured:
 // the drums alone peaked at +2.8 dBFS on Metal and +2.5 on Disco, before any loop was added on top).
 const LIMIT = 0.97, LIMIT_RELEASE_S = 0.12;
+// The acoustic kit's level per piece (each sound is stored with its peak at -1 dBFS), so the kick and snare lead and the
+// cymbals sit under them, near the synthesized kit's balance.
+const KIT_GAIN = [1, 0.85, 0.5, 0.42, 0.6, 0.45, 0.75, 0.7, 0.6];
 const mod = (a, n) => ((a % n) + n) % n;
 
 function emptyTrack() {
@@ -40,7 +43,7 @@ export class LoopEngine {
     this.qstart = false; this.decay = 1; this.fadeStop = false; this.fixedBars = 0;
     this.recGain = 1;                                  // the recording level, linear (the page sets it in dB)
     this.diag = null;                                  // the black box, when the page turns it on
-    this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222; this.limGain = 1;
+    this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222; this.limGain = 1; this.kit = null;
   }
   // The current section's state, as plain properties (the page and the tests read these).
   get sec() { return this.sections[this.cur]; }
@@ -100,7 +103,7 @@ export class LoopEngine {
       sections: this.sections.map(s => ({ len: s.len / this.rate, used: !!(s.len || s.first) })),
       tracks: S.tracks.map((k, i) => ({ state: this.trackState(i), layers: k.layers.length, redo: k.redo.length, muted: k.muted, reversed: k.reversed,
         half: k.half, cut: k.cut, mult: k.mult, peak: k.peak, pos: S.len ? mod(this.t - S.anchor, tlen(S, k)) / tlen(S, k) : 0 })),
-      drum: { play: d.play, bars: d.bars, vol: d.vol, swing: d.swing, steps, loopSteps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / loopSteps)) % steps : -1,
+      drum: { play: d.play, bars: d.bars, vol: d.vol, swing: d.swing, kit: !!this.kit, steps, loopSteps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / loopSteps)) % steps : -1,
         pat: Array.from({ length: PIECES.length }, (_, p) => Array.from(d.pat.subarray(p * MAX_STEPS, p * MAX_STEPS + steps)).join('')).join('|') },
     };
   }
@@ -314,8 +317,12 @@ export class LoopEngine {
     }
   }
   rand() { this.noise = (this.noise * 1103515245 + 12345) & 0x7fffffff; return this.noise / 0x3fffffff - 1; }
-  /** One sample of a synthesized drum voice (null when it has finished). */
+  /** The recorded kit: one hit per piece (PIECES order) at the engine's rate; null (or a missing piece) plays synthesized. */
+  setKit(pieces) { this.kit = Array.isArray(pieces) && pieces.length === PIECES.length ? pieces.map(p => (p instanceof Float32Array && p.length ? p : null)) : null; }
+  /** One sample of a drum voice, recorded or synthesized (null when it has finished). */
   voice(v) {
+    const hit = this.kit?.[v.p];
+    if (hit) { const n = v.n++; return n < hit.length ? hit[n] * KIT_GAIN[v.p] : null; }
     const r = this.rate, n = v.n++, tt = n / r;
     const tone = f => { v.ph += 2 * Math.PI * f / r; return Math.sin(v.ph); };
     const hiss = () => { const x = this.rand(), y = x - v.hp; v.hp = x; return y; };

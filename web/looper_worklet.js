@@ -12,7 +12,7 @@ class LooperProcessor extends AudioWorkletProcessor {
     this.port.onmessage = ({ data: m }) => {
       const e = this.engine, i = m.track ?? this.ctl.sel;
       // The black box: every command (but its own) with the state before and after; a session's audio is left out.
-      const { session, ...said } = m, logged = e.diag && m.cmd !== 'diag' && m.cmd !== 'diagStart', before = logged ? e.diagState() : null;
+      const { session, ...said } = m, logged = e.diag && !['diag', 'diagStart', 'kit'].includes(m.cmd), before = logged ? e.diagState() : null;
       let result;
       switch (m.cmd) {
         case 'diagStart': e.diagStart(m.seconds); e.diagLog({ cmd: 'diagStart', ...e.diagState() }); break;
@@ -20,6 +20,7 @@ class LooperProcessor extends AudioWorkletProcessor {
         case 'latency': e.setLatency(m.in, m.out); break;
         case 'tempo': e.setTempo(m); break;
         case 'tap': e.tap(); break;
+        case 'kit': e.setKit(m.pieces); break;
         case 'press': result = this.ctl.press(m.sw); break;
         case 'release': this.ctl.release(m.sw); break;
         case 'select': this.ctl.sel = Math.max(0, Math.min(e.tracks.length - 1, m.track)); break;

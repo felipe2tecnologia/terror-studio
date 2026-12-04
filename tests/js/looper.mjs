@@ -308,4 +308,30 @@ LoopEngine.prototype.limit = realLimit;
   assert.ok(later > 0.498, `back to full level 0.6 s after the peak: ${later}`);
 }
 
-console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions, community loops and the output limiter checked');
+// The recorded kit: a piece with a sound plays it, sample by sample at its level, and ends with it; without a kit (or a
+// piece left out) the synthesized voice plays. The nine files are in web/drums, FLAC, under 1 MB in all.
+{
+  const e = new LoopEngine(48000, 2), hit = Float32Array.from({ length: 100 }, (_, i) => 1 - i / 100);
+  const synth = new LoopEngine(48000, 2), sv = { p: 0, n: 0, ph: 0, hp: 0, at: 0 }, first = Array.from({ length: 50 }, () => synth.voice(sv));
+  e.setKit([hit, null, null, null, null, null, null, null, null]);
+  const v = { p: 0, n: 0, ph: 0, hp: 0, at: 0 }, out = []; let x; while ((x = e.voice(v)) !== null) out.push(x);
+  assert.equal(out.length, 100); assert.ok(Math.abs(out[0] - 1) < 1e-6 && Math.abs(out[50] - 0.5) < 1e-6, 'the kick plays its sound at full level');
+  const sn = { p: 1, n: 0, ph: 0, hp: 0, at: 0 }; assert.notEqual(e.voice(sn), null, 'a piece left out plays synthesized');
+  e.setKit(null); const back = { p: 0, n: 0, ph: 0, hp: 0, at: 0 };
+  assert.deepEqual(Array.from({ length: 50 }, () => e.voice(back)), first, 'no kit: the synthesized kick again');
+  e.setKit([hit]); assert.equal(e.kit, null, 'a kit must have every piece');
+  // Through the drum machine: a kick on step 1 sounds the recorded hit at the drum level.
+  const d = new LoopEngine(48000, 2); d.setKit(PIECES.map((_, p) => (p === 0 ? hit : null))); d.setTempo({ bpm: 120, beats: 4 });
+  d.drumStart(); d.drumPreset(['x...............']); d.drum.vol = 1;
+  const o = [new Float32Array(256), new Float32Array(256)]; d.process([new Float32Array(256), new Float32Array(256)], o, 256);
+  const peak = Math.max(...o[0].map(Math.abs)); assert.ok(peak > 0.29 && peak < 0.31, `kick at the drum level: ${peak}`);
+  const names = ['kick', 'snare', 'hihat', 'openhat', 'clap', 'crash', 'lowtom', 'hightom', 'rim'];
+  const view = await fs.readFile(new URL('../../web/looper_view.js', import.meta.url), 'utf8');
+  assert.ok(view.includes(`const KIT = ${JSON.stringify(names).replaceAll('","', "', '").replace('["', "['").replace('"]', "']")}`), 'the page loads the nine pieces in PIECES order');
+  let total = 0;
+  for (const n of names) { const b = await fs.readFile(new URL(`../../web/drums/${n}.flac`, import.meta.url)); assert.equal(b.subarray(0, 4).toString('latin1'), 'fLaC', n); total += b.length; }
+  assert.ok(total < 1 << 20, `the kit is ${total} bytes`);
+  assert.ok((await fs.readFile(new URL('../../web/drums/CREDITS.md', import.meta.url), 'utf8')).includes('CC0'));
+}
+
+console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions, community loops, the output limiter and the recorded kit checked');
