@@ -448,21 +448,48 @@ Below the chords are ready progressions:
   and a minor blues.
 
 The chosen progression is shown bar by bar. Click a chord or a bar and the
-neck below shows that chord from the open strings to fret 15:
+neck below shows that chord, from the open strings to fret 15, in one of two
+views:
 
-- the arpeggio in strong colour, with a white ring on the root;
-- the rest of its scale in faint colour.
+- **Shapes**: the ways to play the chord, each with the root in the bass on
+  the 6th, 5th or 4th string, every note of the chord, a hand span of four
+  frets and at most four fingers (a barre counts as one). The chosen shape is
+  in strong colour over the hand's area, with × on a muted string; the others
+  are faint. Click a faint one, or use the arrows by **Shape** under the neck,
+  to choose it. The name says the frets from the low E: x32010 is the open C.
+- **Scale**: the arpeggio in strong colour, with a white ring on the root, and
+  the rest of its scale in faint colour. The scale is the chord's mode in the
+  key: Dorian for the IIm7, Mixolydian for the V7. A blues dominant takes
+  Mixolydian, and the V7 of a minor key takes the harmonic minor from the V.
 
-The scale is the chord's mode in the key: Dorian for the IIm7, Mixolydian for
-the V7. A blues dominant takes Mixolydian, and the V7 of a minor key takes the
-harmonic minor from the V. **Intervals** or **Notes** chooses what each dot
-says. **Left-handed** puts the nut on the right. The line under the neck spells
-the chord, its arpeggio and its scale.
+**Intervals** or **Notes** chooses what each dot says. **Left-handed** puts the
+nut on the right. The line under the neck spells the chord and its arpeggio,
+and its shape or its scale.
+
+### What comes next, and My sequence
+
+Under the progression, **After** lists the chords that usually follow the one
+shown, each with the reason: the V resolves home, the IIm prepares the V, the
+VIm is the deceptive cadence, and so on. The classic moves have a star and a
+solid outline. Click one to build **My sequence**:
+
+- from a chord of the key or a bar of a ready progression, it starts a new
+  sequence with that chord, in the shape you chose, and the one you clicked;
+- in My sequence, it goes in after the selected bar.
+
+The new chord is selected, so the neck shows its shapes and **After** shows
+what can follow it, and so on. Each new chord takes the shape the hand reaches
+with least movement from the bar before; choose another and the bars after it
+follow. While My sequence is selected, a click on a chord of the key also puts
+it after the selected bar. The buttons on the right undo, remove the selected
+bar and clear the sequence. It holds up to 16 bars, is kept in this browser,
+one for major and one for minor, and moves with the key.
 
 **Loop it** puts the progression on the Looper. It starts the audio if it is
-off and sets the loop length to the progression's bars (4 or 12). The drums
-play a beat that suits it, such as a shuffle for the blues or a bossa for the
-II–V–I. Where the progression goes:
+off and sets the loop length to the progression's bars (4 or 12, or the
+length of My sequence). The drums play a beat that suits it, such as a shuffle
+for the blues or a bossa for the II–V–I; My sequence takes Pop in major and
+Rock in minor. Where the progression goes:
 
 - the section shown, if nothing is recorded there;
 - if something is, the first empty section, which starts at the end of the

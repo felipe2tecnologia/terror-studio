@@ -131,3 +131,115 @@ export function neck(chord, frets = 15) {
   }
   return out;
 }
+
+/** "x32010", or "8-10-10-9-8-8" when a fret has two digits: the frets from the low E to the high E, x = muted. */
+export function shapeName(frets) {
+  const s = frets.map(f => (f < 0 ? 'x' : String(f)));
+  return frets.some(f => f >= 10) ? s.join('-') : s.join('');
+}
+/**
+ * Ways to play the chord (standard tuning, frets 0..frets). Each one has the root in the bass on the 6th, 5th or 4th
+ * string, every note of the chord (a tetrad may leave out a perfect 5th), at least four strings, at most one muted
+ * string between the sounding ones, a hand span of four frets and at most four fingers (a barre is one). The best one of
+ * each region of the neck, from low to high: for C major the open C and the A, G, E and D shapes.
+ * Each: { frets: low E..high E (-1 muted), pos (lowest fret pressed; 0 with open strings), name ("x32010"),
+ * notes: [{ string, fret, pc, name, iv, role: 'root' | 'chord' }] }.
+ */
+export function shapes(chord, frets = 15, max = 6) {
+  const tones = chord.tones, root = chord.root.pc, pcs = new Set(tones.map(n => n.pc));
+  const five = tones.length === 4 && mod(tones[2].pc - root, 12) === 7 ? tones[2].pc : -1;
+  const found = [];
+  const check = (f, bass) => {
+    let top = -1, sounding = 0, inner = 0;
+    for (let s = 0; s < 6; s++) if (f[s] >= 0) { top = s; sounding++; }
+    if (sounding < 4) return;
+    for (let s = bass; s < top; s++) if (f[s] < 0) inner++;
+    if (inner > 1) return;
+    const have = new Set(); for (let s = 0; s < 6; s++) if (f[s] >= 0) have.add(mod(TUNING[s] + f[s], 12));
+    for (const pc of pcs) if (!have.has(pc) && pc !== five) return;
+    const pressed = []; for (let s = 0; s < 6; s++) if (f[s] > 0) pressed.push(s);
+    let lo = 0, hi = 0, fingers = 0;
+    if (pressed.length) {
+      lo = Math.min(...pressed.map(s => f[s])); hi = Math.max(...pressed.map(s => f[s]));
+      if (hi - lo > 3) return;
+      const atLo = pressed.filter(s => f[s] === lo);
+      // A barre: one finger across the lowest fret, from its lowest string to its highest, nothing open or muted under it.
+      let barre = atLo.length >= 2;
+      if (barre) for (let s = atLo[0]; s <= atLo[atLo.length - 1]; s++) if (f[s] < lo) { barre = false; break; }
+      fingers = barre ? 1 + pressed.length - atLo.length : pressed.length;
+      if (fingers > 4) return;
+    }
+    const opens = f.filter(x => x === 0).length;
+    if (opens && hi > 4) return;                    // open strings with a hand past the 4th fret: not a usual way to play it
+    const score = sounding * 10 - inner * 6 - Math.max(0, fingers - 3) * 2 + (hi <= 4 ? opens * 2 : 0) + (have.has(five) ? 1 : 0);
+    found.push({ frets: f.slice(), pos: opens ? 0 : lo, score });
+  };
+  for (let bass = 0; bass <= 2; bass++) for (let fb = 0; fb <= frets; fb++) {
+    if (mod(TUNING[bass] + fb, 12) !== root) continue;
+    const f = [-1, -1, -1, -1, -1, -1]; f[bass] = fb;
+    const options = s => {
+      const o = [-1];
+      for (let x = fb <= 5 ? 0 : Math.max(1, fb - 3); x <= Math.min(frets, fb + 3); x++) if ((x === 0 || x >= fb - 3) && pcs.has(mod(TUNING[s] + x, 12))) o.push(x);
+      return o;
+    };
+    const walk = s => { if (s === 6) { check(f, bass); return; } for (const x of options(s)) { f[s] = x; walk(s + 1); } f[s] = -1; };
+    walk(bass + 1);
+  }
+  found.sort((a, b) => b.score - a.score || a.pos - b.pos);
+  const pick = [];
+  for (const v of found) { if (pick.length >= max) break; if (!pick.some(p => Math.abs(p.pos - v.pos) < 2)) pick.push(v); }
+  pick.sort((a, b) => a.pos - b.pos);
+  return pick.map(v => ({
+    frets: v.frets, pos: v.pos, name: shapeName(v.frets),
+    notes: v.frets.flatMap((fr, s) => {
+      if (fr < 0) return [];
+      const pc = mod(TUNING[s] + fr, 12), n = tones.find(x => x.pc === pc);
+      return [{ string: s, fret: fr, pc, name: n.name, iv: n.iv, role: pc === root ? 'root' : 'chord' }];
+    }),
+  }));
+}
+/** The shape of `list` the hand reaches with least movement from the frets `from` (another chord's shape). */
+export function nearestShape(list, from) {
+  if (!from || !list.length) return 0;
+  const centre = f => { const p = f.filter(x => x > 0); return p.length ? p.reduce((a, b) => a + b, 0) / p.length : 0; };
+  const cost = f => Math.abs(centre(f) - centre(from)) + 0.25 * f.filter((x, s) => (x < 0) !== (from[s] < 0)).length;
+  let best = 0; list.forEach((v, i) => { if (cost(v.frets) < cost(list[best].frets)) best = i; });
+  return best;
+}
+
+// What usually comes next, by the degree of the chord now (functional harmony: tonic, subdominant, dominant), with the
+// reason shown to the player. Strong: the classic move.
+export const REASONS = {
+  home: 'Resolves home', back: 'Back to the tonic', deceptive: 'Deceptive cadence', prep: 'Prepares the V', plagal: 'Plagal: back home',
+  fifth: 'Down a fifth', away: 'Moves away from home', tension: 'Builds tension', relative: 'Relative minor', step: 'One step up',
+  borrowed: 'Borrowed from the minor', rock: 'Rock turnaround',
+};
+const N = (d, why, strong = false, extra = {}) => ({ spec: { d, ...extra }, why, strong });
+const V7 = { q: '7' }, MINOR = { from: 'minor' };
+const NEXT = {
+  major: [
+    [N(3, 'away', true), N(4, 'tension', true), N(5, 'relative'), N(1, 'prep'), N(6, 'borrowed', false, MINOR)],
+    [N(4, 'prep', true), N(2, 'step'), N(6, 'tension')],
+    [N(5, 'fifth', true), N(3, 'step'), N(1, 'prep')],
+    [N(4, 'tension', true), N(0, 'plagal', true), N(1, 'prep'), N(6, 'borrowed', false, MINOR)],
+    [N(0, 'home', true), N(5, 'deceptive'), N(3, 'rock')],
+    [N(1, 'fifth', true), N(3, 'away'), N(4, 'tension')],
+    [N(0, 'home', true), N(2, 'fifth')],
+  ],
+  minor: [
+    [N(3, 'away', true), N(4, 'tension', true, V7), N(5, 'away'), N(6, 'step'), N(1, 'prep')],
+    [N(4, 'prep', true, V7), N(2, 'step')],
+    [N(5, 'fifth', true), N(3, 'step'), N(6, 'away')],
+    [N(4, 'tension', true, V7), N(0, 'plagal'), N(6, 'fifth')],
+    [N(0, 'home', true), N(5, 'deceptive')],
+    [N(6, 'step', true), N(4, 'tension', false, V7), N(0, 'back')],
+    [N(0, 'home', true), N(2, 'fifth'), N(5, 'away')],
+  ],
+};
+// In a major key, the chords borrowed from the minor: bVI climbs to bVII, bVII comes home to the I.
+const BORROWED = { 5: [N(6, 'step', true, MINOR), N(4, 'tension')], 6: [N(0, 'home', true), N(3, 'away')] };
+/** The chords that usually follow `spec` in the key: [{ spec, chord, why (English), strong }]. */
+export function nextChords(tonic, field, spec, tetrad = true) {
+  const list = spec.from && spec.from !== field ? BORROWED[spec.d] || [N(0, 'home', true)] : NEXT[field][spec.d];
+  return list.map(x => ({ spec: x.spec, chord: chordOf(tonic, field, x.spec, tetrad), why: REASONS[x.why], strong: x.strong }));
+}

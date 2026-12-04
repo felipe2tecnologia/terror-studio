@@ -2,7 +2,7 @@
 // notation, the progressions, the scale for each chord and the notes on the neck.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FIELDS, keyName, scaleOf, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, DEGREE_COLORS } from '../../web/harmony.js';
+import { FIELDS, keyName, scaleOf, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, DEGREE_COLORS, shapes, shapeName, nearestShape, nextChords, REASONS, TUNING } from '../../web/harmony.js';
 
 const names = list => list.map(x => x.name);
 const pcs = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -100,4 +100,48 @@ for (let s = 0; s < 6; s++) { const n = spots.filter(p => p.string === s).length
 assert.ok(spots.every(p => p.fret >= 0 && p.fret <= 15));
 const triad = neck(chordOf(0, 'major', { d: 0 }, false));
 assert.equal(triad.find(p => p.string === 1 && p.fret === 2).role, 'scale');   // B: the 7th is only a scale note in a triad
-console.log('Harmony: 12 keys × 2 fields, chord names and labels, progressions, chord scales and the neck checked.');
+
+// Shapes: the usual ones are found, and every shape of every chord of every key is playable and complete.
+const shapesOf = (t, field, spec, tetrad) => shapes(chordOf(t, field, spec, tetrad)).map(s => s.name);
+const has = (list, ...want) => { for (const w of want) assert.ok(list.includes(w), `${w} in ${list.join(' ')}`); };
+has(shapesOf(0, 'major', { d: 0 }, false), 'x32010', 'x35553', '8-10-10-9-8-8');        // C: open, A shape, E shape
+has(shapesOf(9, 'minor', { d: 0 }, false), 'x02210', '577555');                          // Am
+has(shapesOf(9, 'minor', { d: 0 }), 'x02010');                                           // Am7
+has(shapesOf(0, 'major', { d: 4 }), '320001', '353433');                                 // G7
+has(shapesOf(7, 'major', { d: 0 }, false), '320003', '355433');                          // G
+has(shapesOf(2, 'major', { d: 0 }, false), 'xx0232');                                    // D
+has(shapesOf(4, 'major', { d: 0 }, false), '022100');                                    // E
+has(shapesOf(5, 'major', { d: 0 }, false), '133211');                                    // F
+has(shapesOf(11, 'minor', { d: 0 }, false), 'x24432');                                   // Bm
+assert.equal(shapeName([-1, 3, 2, 0, 1, 0]), 'x32010'); assert.equal(shapeName([8, 10, 10, 9, 8, 8]), '8-10-10-9-8-8');
+for (const field of ['major', 'minor']) for (let t = 0; t < 12; t++) for (const tetrad of [false, true]) for (const c of fieldChords(t, field, tetrad)) {
+  const list = shapes(c), what = `${keyName(t, field)} ${field} ${c.name}`;
+  assert.ok(list.length >= 3, `${what}: ${list.length} shapes`);
+  for (const s of list) {
+    const on = s.frets.map((f, i) => [f, i]).filter(([f]) => f >= 0), pressed = on.filter(([f]) => f > 0).map(([f]) => f);
+    assert.ok(on.length >= 4, `${what} ${s.name}: strings`);
+    assert.equal((TUNING[on[0][1]] + on[0][0]) % 12, c.root.pc, `${what} ${s.name}: root in the bass`);
+    assert.ok(!pressed.length || Math.max(...pressed) - Math.min(...pressed) <= 3, `${what} ${s.name}: span`);
+    const got = new Set(s.notes.map(n => n.pc));
+    for (const n of c.tones) assert.ok(got.has(n.pc) || n.iv === '5', `${what} ${s.name}: ${n.name}`);
+    assert.ok(s.notes.every(n => c.tones.some(x => x.pc === n.pc)), `${what} ${s.name}: only chord notes`);
+    assert.ok(s.frets.every(f => f >= -1 && f <= 15));
+  }
+  for (let i = 1; i < list.length; i++) assert.ok(list[i].pos > list[i - 1].pos, `${what}: from low to high`);
+}
+// Voice leading: from the C barre at the 3rd fret the hand goes to the G barre at the 3rd fret, not to the open G.
+const cShapes = shapes(chordOf(0, 'major', { d: 0 }, false)), gShapes = shapes(chordOf(0, 'major', { d: 4 }, false));
+assert.equal(gShapes[nearestShape(gShapes, cShapes.find(s => s.name === 'x35553').frets)].name, '355433');
+assert.equal(gShapes[nearestShape(gShapes, cShapes.find(s => s.name === 'x32010').frets)].name, '320003');
+
+// Next chords: the classic moves, each with a reason.
+const next = (t, field, spec) => nextChords(t, field, spec).map(x => `${x.chord.name}${x.strong ? '*' : ''}`);
+assert.deepEqual(next(0, 'major', { d: 4 }), ['C7M*', 'Am7', 'F7M']);                     // G7 → home, deceptive, rock
+assert.deepEqual(next(0, 'major', { d: 1 }).slice(0, 1), ['G7*']);                       // Dm7 → G7
+assert.deepEqual(next(9, 'minor', { d: 4, q: '7' }).slice(0, 1), ['Am7*']);              // E7 → Am7
+assert.ok(next(9, 'minor', { d: 0 }).includes('E7*'));                                   // Am7 → E7 (the minor key's V7)
+assert.deepEqual(next(0, 'major', { d: 5, from: 'minor' }).slice(0, 1), ['Bb7*']);       // Ab7M (borrowed) → Bb7
+for (const field of ['major', 'minor']) for (let d = 0; d < 7; d++) for (const x of nextChords(4, field, { d })) {
+  assert.ok(Object.values(REASONS).includes(x.why), x.why); assert.ok(x.chord.name);
+}
+console.log('Harmony: 12 keys × 2 fields, chord names and labels, progressions, chord scales, the neck, chord shapes and next chords checked.');

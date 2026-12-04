@@ -1311,6 +1311,38 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .hmbarbtn.now { background: var(--c); }
 .hmbarbtn.now b, .hmbarbtn.now small { color: #0b1320; }
 .hmloop { height: 40px; padding: 0 18px; font-size: 13px; }
+.hmprogbtn.hmmine { border-style: dashed; }
+.hmprogbtn.hmmine[aria-pressed="true"] { border-style: solid; }
+.hmempty { grid-column: 1 / -1; align-self: center; font-size: 12px; font-weight: 600; color: var(--muted); padding: 9px 4px; }
+/* The chords that come next, with the reason, and the tools of My sequence */
+.hmnext { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.hmnextlabel { font: 700 12px var(--head); color: var(--muted); white-space: nowrap; margin-right: 2px; }
+.hmnextlabel b { font-weight: 900; font-size: 14px; }
+.hmnextbtn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: start; gap: 0; padding: 3px 10px 4px; border-radius: 9px; min-width: 0;
+  border: 1px dashed color-mix(in srgb, var(--c) 60%, transparent); background: #0005; }
+.hmnextbtn.strong { border-style: solid; background: color-mix(in srgb, var(--c) 16%, #0b1320); }
+.hmnextbtn:hover { background: color-mix(in srgb, var(--c) 28%, #0b1320); }
+.hmnextbtn:focus-visible, .hmtool:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hmnextbtn[disabled] { opacity: .45; cursor: default; }
+.hmnextbtn b { font: 800 15px/1.15 var(--head); color: #fff; white-space: nowrap; }
+.hmnextbtn small { font: 600 10.5px/1.2 var(--head); color: var(--muted); white-space: nowrap; }
+.hmnextbtn small i { font-style: normal; color: color-mix(in srgb, var(--c) 75%, #fff); }
+.hmtool { all: unset; box-sizing: border-box; cursor: pointer; min-width: 30px; height: 30px; padding: 0 8px; display: inline-grid; place-items: center; border-radius: 8px;
+  border: 1px solid var(--stroke2); background: #0006; font: 800 14px var(--head); color: var(--txt); }
+.hmtool:hover { background: var(--surface3); }
+.hmtool[disabled] { opacity: .35; cursor: default; }
+.hmclear { font-size: 12px; }
+/* Shapes on the neck: the chosen one strong over the hand's area, the others faint */
+.hmneck.pickable svg { cursor: pointer; }
+.hmspan { fill: color-mix(in srgb, var(--c) 13%, transparent); stroke: color-mix(in srgb, var(--c) 45%, transparent); stroke-width: 1.5; }
+.hmneck .hmdot.ghost circle { fill: #0b1320cc; stroke: color-mix(in srgb, var(--c) 45%, transparent); stroke-width: 1.5; }
+.hmneck .hmdot.ghost.root circle { stroke: color-mix(in srgb, var(--c) 80%, transparent); stroke-width: 2.5; }
+.hmneck .hmdot.ghost text { fill: color-mix(in srgb, var(--c) 45%, #8a97a6); font-size: 11.5px; font-weight: 700; }
+.hmmute { fill: #e9e2d0; font: 900 22px var(--head); text-anchor: middle; dominant-baseline: central; }
+.hmshape { display: inline-flex; align-items: center; gap: 6px; }
+.hmshape .hmtool { min-width: 26px; height: 26px; padding: 0; font-size: 16px; }
+.hmshape b { color: var(--txt); font-weight: 800; }
+.hmshapename { font: 900 15px var(--head); letter-spacing: .04em; color: #fff !important; }
 .hmneck { min-height: 0; border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 60%, var(--rig-floor), var(--rig-bg) 72%); padding: 8px 10px; }
 .hmneck svg { display: block; width: 100%; height: auto; }
 .hmwood { fill: #2a1f17; }
@@ -1344,10 +1376,11 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   .main:has(#view-harmony:not([hidden])) .container { flex: 1; min-height: 0; max-width: none; padding: 12px 18px 14px; display: flex; flex-direction: column; }
   .main:has(#view-harmony:not([hidden])) .footer { padding-top: 8px; }
   #view-harmony:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
-  #view-harmony:not([hidden]) .hm { flex: 1; min-height: 0; grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  #view-harmony:not([hidden]) .hm { flex: 1; min-height: 0; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
   #view-harmony .hmneck { display: grid; place-items: center; overflow: hidden; }
   #view-harmony .hmneck svg { width: 100%; height: 100%; max-height: 100%; }
 }
+@media (min-width: 901px) and (max-width: 1180px) { .hmseg button { padding: 6px 8px; } .hmbar { gap: 8px 10px; } .hmhint { display: none; } }
 @media (max-width: 760px) { .hmfield { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hmprog { grid-template-columns: 1fr; } }
 /* The Looper: the chord of the bar, while a progression from the Harmony page plays. */
 .lpchord { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 10px; border-radius: 9px; background: var(--c, #fff); color: #0b1320; font: 900 20px/1.1 var(--head); white-space: nowrap; }

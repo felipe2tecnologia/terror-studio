@@ -18,6 +18,9 @@ export const TRACKS = 4, SECTIONS = 3, MULTS = [1, 2, 4, 8];
 export const PIECES = ['Kick', 'Snare', 'Hi-hat', 'Open hat', 'Clap', 'Crash', 'Low tom', 'High tom', 'Rim'];
 export const DRUM_PAGES = [[0, 1, 2], [3, 4, 5], [6, 7, 8]];
 const MAX_STEPS = 128, FADE = 96, MIN_LOOP_S = 0.25, MAX_LOOP_S = 600;
+// The page's output never goes past LIMIT: past full scale the browser cuts the peaks flat and it crackles (measured:
+// the drums alone peaked at +2.8 dBFS on Metal and +2.5 on Disco, before any loop was added on top).
+const LIMIT = 0.97, LIMIT_RELEASE_S = 0.12;
 const mod = (a, n) => ((a % n) + n) % n;
 
 function emptyTrack() {
@@ -37,7 +40,7 @@ export class LoopEngine {
     this.qstart = false; this.decay = 1; this.fadeStop = false; this.fixedBars = 0;
     this.recGain = 1;                                  // the recording level, linear (the page sets it in dB)
     this.diag = null;                                  // the black box, when the page turns it on
-    this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222;
+    this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222; this.limGain = 1;
   }
   // The current section's state, as plain properties (the page and the tests read these).
   get sec() { return this.sections[this.cur]; }
@@ -388,6 +391,7 @@ export class LoopEngine {
     }
     this.play_(output, from, n);
     this.drumOut(output, n);
+    this.limit(output, n);
     const D = this.diag;
     if (D) for (let s = 0; s < n; s++) { const j = (this.t + s) % D.size; D.in[j] = input.length ? inC(0)[s] : 0; D.out[j] = output[0]?.[s] ?? 0; }
     this.t += n;
@@ -484,9 +488,20 @@ export class LoopEngine {
         const x = this.voice(voice);
         if (x === null) this.voices.splice(j, 1); else v += x;
       }
-      v *= vol * 0.6;
+      v *= vol * 0.3;   // 0.6 before: at the default volume the drums alone peaked at −1 to +2.8 dBFS and buried the guitar
       for (const o of output) o[s] += v;
     }
+  }
+  /** A peak over LIMIT turns the whole output down at once, so it never clips; the level comes back over 120 ms. */
+  limit(output, n) {
+    const rel = 1 - Math.exp(-1 / (LIMIT_RELEASE_S * this.rate));
+    let g = this.limGain;
+    for (let s = 0; s < n; s++) {
+      let peak = 0; for (const o of output) { const a = Math.abs(o[s]); if (a > peak) peak = a; }
+      g = Math.min(peak > LIMIT ? LIMIT / peak : 1, g + (1 - g) * rel);
+      if (g < 1) for (const o of output) o[s] *= g;
+    }
+    this.limGain = g;
   }
   /** Count-in and metronome clicks, added to the output (beat 1 higher). Each click is timed to be heard on the beat. */
   clickTick(output, n) {

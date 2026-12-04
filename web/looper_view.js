@@ -286,7 +286,9 @@ export class LooperView {
     this.q('bpm').value = t.bpm; this.q('beats').value = String(t.beats); this.q('countBars').value = String(t.countBars);
     for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) this.q(role).checked = !!t[role];
     this.q('clickGain').value = t.clickGain; this.q('decay').value = t.decay;
-    this.q('fixedBars').value = String(t.fixedBars || 0);
+    const fixed = this.q('fixedBars'), bars = String(t.fixedBars || 0);   // a sequence from the Harmony page can have any length
+    if (![...fixed.options].some(x => x.value === bars)) fixed.add(new Option(`${bars} bars`, bars));
+    fixed.value = bars;
     this.q('recGain').value = t.recGain; this.q('recGainv').textContent = `+${t.recGain} dB`;
   }
   /** The guide, in places the page already has (the tracks fit the window with no height to spare): the step and how

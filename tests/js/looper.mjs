@@ -6,6 +6,9 @@ const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
 const { LoopEngine, LoopController, FootGestures, FOOT_MAP, footMapNow } = await import(new URL(`looper_engine.js?v=${version}`, root));
+// These checks compare exact sums of what was played, louder than full scale at times: the output limiter is checked
+// on its own at the end, with it switched back on.
+const realLimit = LoopEngine.prototype.limit; LoopEngine.prototype.limit = () => {};
 
 const RATE = 1000, IN = 10, OUT = 7, BLOCK = 10;
 const sig = p => ((p * 37) % 997) / 1000 + 0.001;          // a different value for every played instant
@@ -284,4 +287,25 @@ assert.ok(box.events.some(x => x.gesture === 'double' && x.sw === 0), 'the doubl
 const recNow = box.events.find(x => x.auto?.tracks.startsWith('rec'));
 assert.ok(recNow && recNow.t >= 14007 && recNow.t <= 14020 && recNow.auto.first === 14007, 'the count-in ending is logged');
 
-console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions and community loops checked');
+// The output limiter: drums and a loop louder than full scale never go past it, a quiet output is not touched, and the
+// level comes back after a peak.
+LoopEngine.prototype.limit = realLimit;
+{
+  const R = 44100, N = 128, loud = new LoopEngine(R, 2); loud.setTempo({ bpm: 100, beats: 4, fixedBars: 4 });
+  loud.drumStart(); loud.drum.vol = 1; loud.drumPreset(['xxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxx', 'xxxxxxxxxxxxxxxx', '', 'xxxxxxxxxxxxxxxx', 'x...............']);
+  loud.record(0); let peak = 0;
+  while (loud.t < R * 6) {
+    const o = [new Float32Array(N), new Float32Array(N)]; loud.process([new Float32Array(N).fill(0.3), new Float32Array(N).fill(0.3)], o, N);
+    for (const x of o[0]) peak = Math.max(peak, Math.abs(x));
+  }
+  assert.ok(peak > 0.9 && peak <= 0.97 + 1e-6, `drums and a loud loop stay under the limit: ${peak}`);
+  const q = new LoopEngine(R, 2), o = [new Float32Array(N).fill(0.5), new Float32Array(N).fill(-0.5)];
+  q.limit(o, N); assert.equal(o[0][N - 1], 0.5); assert.equal(o[1][0], -0.5);
+  const p = [new Float32Array(N), new Float32Array(N)]; p[0][0] = 1.94; q.limit(p, N); near(p[0][0], 0.97, 'a peak twice the limit is halved');
+  const after = ms => { let v = 0; for (let k = 0; k < ms * R / 1000 / N; k++) { const z = [new Float32Array(N).fill(0.5), new Float32Array(N).fill(0.5)]; q.limit(z, N); v = z[0][N - 1]; } return v; };
+  const soon = after(120), later = after(520);   // release time constant 120 ms
+  assert.ok(soon > 0.4 && soon < 0.49, `coming back 120 ms after the peak: ${soon}`);
+  assert.ok(later > 0.498, `back to full level 0.6 s after the peak: ${later}`);
+}
+
+console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions, community loops and the output limiter checked');
