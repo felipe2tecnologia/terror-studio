@@ -17,6 +17,7 @@ import { startSkins } from './skin.js?v=1.14.0';
 import { StockView } from './stock_view.js?v=1.14.0';
 import { ControllerView } from './controller_view.js?v=1.14.0';
 import { LooperView } from './looper_view.js?v=1.14.0';
+import { HarmonyView } from './harmony_view.js?v=1.14.0';
 import { detectFrost } from './onboarding.js?v=1.14.0';
 import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.0';
 import { CommunityView } from './community_view.js?v=1.14.0';
@@ -110,7 +111,7 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', community: 'COMMUNITY', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', harmony: 'HARMONY', community: 'COMMUNITY', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let libraryKind = 'amps';
 let community = null;   // the Community page reads its list the first time it is shown
 let hideSpectrum = null;   // leaving the Editor closes the spectrum's audio
@@ -235,7 +236,9 @@ const looper = new LooperView($('looper'), {
   controllerReady: () => !!controller?.records,
   feet: () => controller?.feet() || null,
   share: (blob, meta) => { go('community'); community.startPublish(blob, meta); },
+  chart: now => harmony.follow(now),   // the bar of a progression from the Harmony page
 });
+const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart) });
 controller = new ControllerView($('controller'), {
   loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,

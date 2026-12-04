@@ -63,6 +63,7 @@ export class LooperView {
     this.offset = Number(localStorage.getItem(OFFSET_KEY) || 0) || 0;
     try { this.tempo = { ...TEMPO_DEFAULT, ...JSON.parse(localStorage.getItem(TEMPO_KEY) || '{}') }; } catch { this.tempo = { ...TEMPO_DEFAULT }; }
     this.taps = []; this.gridPage = 0; this.waiting = {}; this.jam = null; this.jamWanted = null;
+    this.chart = null; this.chartWanted = null; this.chartKey = '';   // a progression from the Harmony page
     this.build(); this.render();
     setInterval(() => { this.keepLight(); if (!this.ctx) this.renderFeet(); }, 1000);   // with the audio off nothing else redraws it
     this.autoAudio(); navigator.mediaDevices?.addEventListener?.('devicechange', () => this.autoAudio());   // the GP-5 plugged in later
@@ -109,7 +110,7 @@ export class LooperView {
           <button class="btn ghost small" type="button" data-role="tclose">Close the tuner</button>
         </div>
         <div class="lpsections" role="group" aria-label="Sections" data-role="sections"></div>
-        <div class="lpmaster"><span data-role="length">—</span><span class="lpcount" data-role="count" aria-live="assertive"></span><div class="lpbeat"><div data-role="pos"></div></div></div>
+        <div class="lpmaster"><span data-role="length">—</span><span class="lpchord" data-role="chord" hidden><b data-role="chordnow" data-i18n-skip></b><small><span>next</span> <b data-role="chordnext" data-i18n-skip></b></small></span><span class="lpcount" data-role="count" aria-live="assertive"></span><div class="lpbeat"><div data-role="pos"></div></div></div>
         <div class="lptracks" data-role="tracks"></div>
         <div class="lpall">
           <button class="btn ghost small" type="button" data-cmd="playAll">Play all</button>
@@ -406,12 +407,20 @@ export class LooperView {
       this.sendLatency(); setTimeout(() => this.sendLatency(), 1000);   // Chrome reports the output latency once it runs
       this.render();
       if (this.jamWanted) this.applyJam();
-    } catch (e) { await this.stopAudio(true); if (!auto) this.hooks.toast?.(e.message || String(e), 'bad'); this.render(); }
+    } catch (e) { this.chartWanted = null; await this.stopAudio(true); if (!auto) this.hooks.toast?.(e.message || String(e), 'bad'); this.render(); }
   }
   receive(data) {
     if (data.state) {
       this.state = data.state;
       if (this.jam && data.state.sections && !data.state.sections.some(x => x.used)) this.jam = null;   // cleared: no longer a reply
+      if (this.chart) {
+        // The worklet sends a state after every command: first the section emptied by placeChart (until then the
+        // states show the loop that was there), then its drums; once they play, a section emptied again takes the
+        // chords with it.
+        const c = this.chart, used = data.state.sections?.[c.section]?.used;
+        if (c.fresh) { if (!used) c.fresh = false; } else if (used) c.live = true; else if (c.live) this.chart = null;
+      }
+      if (this.chartWanted) this.placeChart();
       if (data.state.bpm && data.state.bpm !== this.tempo.bpm) { this.tempo.bpm = data.state.bpm; try { localStorage.setItem(TEMPO_KEY, JSON.stringify(this.tempo)); } catch { /* private */ } this.showTempo(); }
       this.render(); this.keepLight(); this.sendScreen();
     }
@@ -454,6 +463,40 @@ export class LooperView {
     });
   }
   /** A loop from the Community page: it replaces this section's tracks, on track 1, with its tempo, and plays. */
+  /** A progression from the Harmony page ({ id, beat, bars: [{ name, color }] }): drums and a loop as long as the
+   *  progression, on the section shown if nothing is recorded there (else on the first empty one), and the chord of
+   *  each bar on the guide. Without the audio it starts it (the click on the Harmony page counts). */
+  loopChart(chart) {
+    this.chartWanted = { ...chart, section: -1 };
+    if (!this.ctx) this.startAudio(); else this.placeChart();
+  }
+  placeChart() {
+    const s = this.state, c = this.chartWanted;
+    if (!s || !this.node || !c) return;                  // the audio is starting: the first state places it
+    const busy = s.tracks.some(k => k.layers || ['count', 'arm', 'rec', 'dub'].includes(k.state));
+    const target = busy ? s.sections.findIndex((x, i) => !x.used && i !== s.section) : s.section;
+    if (target < 0) { this.chartWanted = null; this.hooks.toast?.('Every section has a recording: clear one to loop the progression.', 'bad'); return; }
+    if (target !== s.section) {                          // a loop plays here: the change waits for the end of it
+      if (c.section !== target) { c.section = target; this.send({ cmd: 'section', i: target }); if (s.tracks.some(k => k.state === 'play')) this.hooks.toast?.(`The progression starts on section ${SECTION_NAMES[target]} at the end of this loop.`); }
+      return;
+    }
+    this.chartWanted = null;
+    this.tempo.fixedBars = c.bars.length; this.saveTempo();   // the first recording closes itself at the end of the progression
+    const b = BEATS[c.beat] || BEATS.Pop, rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
+    // On an empty section: the drums' loop takes the progression's bars first, then the beat fills all of them.
+    this.send({ cmd: 'clearAll' }); this.send({ cmd: 'drumStart' }); this.send({ cmd: 'drumPreset', rows, swing });
+    this.chart = { id: c.id, bars: c.bars, section: target, fresh: true, live: false };
+    this.hooks.toast?.(`${c.bars.length} bars with drums on section ${SECTION_NAMES[target]}. In Loop mode, press A to record over them.`, 'ok');
+    this.render();
+  }
+  /** The bar of the progression playing now: { chart, bar (from 1), of, section, now, next }, or null. */
+  chartNow() {
+    const c = this.chart, s = this.state;
+    if (!c || c.fresh || !s || !this.ctx || s.section !== c.section) return null;
+    const heard = s.count || s.drum?.play || s.tracks.some(k => ['play', 'rec', 'dub'].includes(k.state));
+    const n = c.bars.length, bar = !heard ? 0 : s.count ? 1 : s.recBar ? (s.recBar - 1) % n + 1 : s.playBar ? (s.playBar - 1) % n + 1 : 0;
+    return bar ? { chart: c, bar, of: n, section: c.section, now: c.bars[bar - 1], next: c.bars[bar % n] } : null;
+  }
   loadJam(it, url) {
     this.jamWanted = { it, url };
     if (!this.ctx) { this.hooks.toast?.(`Start the audio to open "${it.title}".`); this.render(); return; }
@@ -482,7 +525,8 @@ export class LooperView {
   }
   async stopAudio(quiet) {
     this.toggleTuner(false);
-    const ctx = this.ctx; this.ctx = null; this.node = null; this.state = null; this.asleep = false;
+    const ctx = this.ctx; this.ctx = null; this.node = null; this.state = null; this.asleep = false; this.chart = null;
+    if (!quiet) this.chartWanted = null;                 // quiet: startAudio clearing the old audio, a progression may be waiting for it
     this.stream?.getTracks().forEach(t => t.stop()); this.stream = null;
     if (ctx) try { await ctx.close(); } catch { /* closed */ }
     if (!quiet) { this.keepLight(true); this.render(); }
@@ -642,6 +686,10 @@ export class LooperView {
     this.q('latency').textContent = this.lat ? `Measured delay: in ${this.lat.in.toFixed(1)} ms, out ${this.lat.out.toFixed(1)} ms.` : '';
     const c = this.q('count'); c.textContent = s?.count ? String(s.count.of - s.count.beat + 1) : ''; c.hidden = !s?.count;
     this.q('pos').style.width = `${((s?.pos || 0) * 100).toFixed(1)}%`;
+    const now = this.chartNow(), chip = this.q('chord'), key = now ? `${now.chart.id}.${now.section}.${now.bar}` : '';
+    chip.hidden = !now;
+    if (now) { chip.style.setProperty('--c', now.now.color); this.q('chordnow').textContent = now.now.name; this.q('chordnext').textContent = now.next.name; }
+    if (key !== this.chartKey) { this.chartKey = key; this.hooks.chart?.(now); }   // the Harmony page follows the bar
     this.root.querySelectorAll('.lpsection').forEach((b, i) => {
       b.setAttribute('aria-pressed', String((s?.section ?? 0) === i)); b.classList.toggle('next', s?.next === i); b.classList.toggle('used', !!s?.sections?.[i]?.used); b.disabled = !this.ctx;
     });

@@ -1275,3 +1275,82 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 /* Terror: the selected preset's buttons (Export, Share, Duplicate to…, ↑ ↓, delete) keep their words whole on
    windows up to 1240 px too (the Portuguese ones are longer): they take a second line, as on wider windows. */
 @media (min-width: 761px) and (max-width: 1240px) { #view-presets .libacts2 { flex-wrap: wrap; } #view-presets .libacts2 .btn:not(.narrow) { min-width: max-content; } }
+
+/* ---- Harmony page (harmony_view.js): the key's chords in one colour per degree, the progressions bar by bar, the
+ * neck with the chord's arpeggio (strong) over its scale (faint), and a line with what the chord is made of. ---- */
+.hm { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.hmbar { display: flex; align-items: end; gap: 10px 14px; flex-wrap: wrap; }
+.hmkey { display: grid; gap: 4px; margin: 0; font-size: 11px; font-weight: 700; }
+.hmkey select { height: 32px; width: auto; min-width: 74px; font: 800 14px var(--head); }
+.hmseg { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: #0007; border: 1px solid var(--stroke2); }
+.hmseg button { all: unset; cursor: pointer; padding: 6px 11px; border-radius: 7px; font: 700 12px var(--head); color: var(--muted); }
+.hmseg button:hover { color: var(--txt); }
+.hmseg button[aria-pressed="true"] { color: var(--txt); background: var(--surface3); box-shadow: inset 0 0 0 1px var(--blue); }
+.hmseg button:focus-visible, .hmchordbtn:focus-visible, .hmbarbtn:focus-visible, .hmprogbtn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hmlefty { margin: 0 0 6px !important; }
+.hmfield { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.hmchordbtn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; gap: 1px; padding: 7px 4px 6px; border-radius: 12px; min-width: 0;
+  background: color-mix(in srgb, var(--c) 12%, #0b1320); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); border-top: 4px solid var(--c); }
+.hmchordbtn:hover { background: color-mix(in srgb, var(--c) 20%, #0b1320); }
+.hmchordbtn.sel { box-shadow: 0 0 0 2px var(--c), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent); }
+.hmdeg { font: 700 11px var(--head); color: color-mix(in srgb, var(--c) 70%, #fff); }
+.hmchordbtn b { font: 800 clamp(16px, 1.6vw, 22px)/1.15 var(--head); color: #fff; white-space: nowrap; }
+.hmchordbtn small { font-size: 10px; font-weight: 600; color: var(--muted); }
+.hmprog { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 8px 12px; align-items: center; }
+.hmprogs { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.hmprogbtn { all: unset; cursor: pointer; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--stroke2); font: 700 12px var(--head); color: var(--muted); background: #0005; white-space: nowrap; }
+.hmprogbtn:hover { color: var(--txt); }
+.hmprogbtn[aria-pressed="true"] { color: #fff; border-color: var(--blue); background: var(--surface3); }
+.hmstrip { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 4px; min-width: 0; }
+.hmbarbtn { all: unset; box-sizing: border-box; cursor: pointer; display: grid; justify-items: center; min-width: 0; padding: 5px 2px 4px; border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 10%, #0b1320); border: 1px solid #ffffff14; border-bottom: 3px solid var(--c); }
+.hmbarbtn b { font: 800 clamp(12px, 1.25vw, 17px)/1.2 var(--head); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hmbarbtn small { font: 700 10px var(--head); color: color-mix(in srgb, var(--c) 65%, #fff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.hmbarbtn.sel { box-shadow: 0 0 0 2px var(--c); }
+.hmbarbtn.next { border-style: dashed; border-color: color-mix(in srgb, var(--c) 70%, transparent); }
+.hmbarbtn.now { background: var(--c); }
+.hmbarbtn.now b, .hmbarbtn.now small { color: #0b1320; }
+.hmloop { height: 40px; padding: 0 18px; font-size: 13px; }
+.hmneck { min-height: 0; border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 60%, var(--rig-floor), var(--rig-bg) 72%); padding: 8px 10px; }
+.hmneck svg { display: block; width: 100%; height: auto; }
+.hmwood { fill: #2a1f17; }
+.hminlay { fill: #ffffff26; }
+.hmfret { stroke: #b9c2cc66; stroke-width: 2.5; }
+.hmnut { stroke: #e9e2d0; stroke-width: 7; }
+.hmstring { stroke: #cfd6de99; }
+.hmfretno { fill: var(--muted); font: 600 13px var(--head); text-anchor: middle; }
+.hmfretno.mark { fill: var(--txt); font-weight: 800; }
+.hmdot text { font: 800 14px var(--head); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.hmdot.root circle { fill: var(--c); stroke: #fff; stroke-width: 3; }
+.hmdot.chord circle { fill: var(--c); stroke: #0b1320; stroke-width: 1.5; }
+.hmdot.root text, .hmdot.chord text { fill: #0b1320; }
+.hmdot.scale circle { fill: #0b1320e6; stroke: color-mix(in srgb, var(--c) 55%, transparent); stroke-width: 2; }
+.hmdot.scale text { fill: color-mix(in srgb, var(--c) 55%, #8a97a6); font-weight: 700; font-size: 12.5px; }
+.hmguide { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.hmnow { font: 900 22px/1 var(--head); color: #0b1320; background: var(--c); border-radius: 8px; padding: 5px 10px; }
+.hmfact b { color: var(--txt); font-weight: 800; }
+.hmnotes { letter-spacing: .02em; }
+.hmlive { font: 800 14px var(--head); color: var(--txt); }
+.hmlive b { color: #fff; }
+.hmlive.dim, .hmhint { font-size: 12px; font-weight: 600; color: var(--muted); }
+#view-harmony .heading { margin-bottom: 0; align-items: center; }
+#view-harmony .heading h1 { font-size: clamp(24px, 2.4vw, 32px); margin: 0 0 2px; }
+#view-harmony .heading .eyebrow { margin-bottom: 4px; }
+#view-harmony .heading p { font-size: 13px; line-height: 1.45; }
+@media (min-width: 901px) and (max-height: 800px) { #view-harmony .heading p { display: none; } }
+/* On a computer the page fits the window: the neck takes what the other bands leave. */
+@media (min-width: 901px) {
+  .main:has(#view-harmony:not([hidden])) { height: max(100dvh, 640px); }
+  .main:has(#view-harmony:not([hidden])) .container { flex: 1; min-height: 0; max-width: none; padding: 12px 18px 14px; display: flex; flex-direction: column; }
+  .main:has(#view-harmony:not([hidden])) .footer { padding-top: 8px; }
+  #view-harmony:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  #view-harmony:not([hidden]) .hm { flex: 1; min-height: 0; grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  #view-harmony .hmneck { display: grid; place-items: center; overflow: hidden; }
+  #view-harmony .hmneck svg { width: 100%; height: 100%; max-height: 100%; }
+}
+@media (max-width: 760px) { .hmfield { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hmprog { grid-template-columns: 1fr; } }
+/* The Looper: the chord of the bar, while a progression from the Harmony page plays. */
+.lpchord { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 10px; border-radius: 9px; background: var(--c, #fff); color: #0b1320; font: 900 20px/1.1 var(--head); white-space: nowrap; }
+.lpchord[hidden] { display: none; }
+.lpchord small { font: 700 11px var(--head); opacity: .8; }
+.lpchord small b { font-weight: 900; }

@@ -431,6 +431,49 @@ with how many cents it is off, so you can tune while looping without looking
 down at the pedal. It starts the audio if it is off and reads notes down to
 about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 
+## Harmony
+
+**Harmony** is a composition helper. Choose a **key** and a **field**: **Major**,
+or **Minor** (the natural minor). It shows the seven chords of the key, as
+**Triads** or **Tetrads**, in Brazilian chord notation (C7M, Dm7, Bm7(b5), B°).
+Each chord has its degree (I7M, IIm7, bVII7) and its function: tonic,
+subdominant or dominant. Each degree keeps one colour in every key, so the I is
+always gold and the V always red.
+
+Below the chords are ready progressions:
+
+- Major: Pop, Pop from the VIm, Rock classic, II–V–I, Rock with borrowed
+  chords, and a 12-bar blues.
+- Minor: Andalusian cadence, Epic, Aeolian vamp, Minor cadence, Minor II–V–I,
+  and a minor blues.
+
+The chosen progression is shown bar by bar. Click a chord or a bar and the
+neck below shows that chord from the open strings to fret 15:
+
+- the arpeggio in strong colour, with a white ring on the root;
+- the rest of its scale in faint colour.
+
+The scale is the chord's mode in the key: Dorian for the IIm7, Mixolydian for
+the V7. A blues dominant takes Mixolydian, and the V7 of a minor key takes the
+harmonic minor from the V. **Intervals** or **Notes** chooses what each dot
+says. **Left-handed** puts the nut on the right. The line under the neck spells
+the chord, its arpeggio and its scale.
+
+**Loop it** puts the progression on the Looper. It starts the audio if it is
+off and sets the loop length to the progression's bars (4 or 12). The drums
+play a beat that suits it, such as a shuffle for the blues or a bossa for the
+II–V–I. Where the progression goes:
+
+- the section shown, if nothing is recorded there;
+- if something is, the first empty section, which starts at the end of the
+  loop that is playing.
+
+While it plays, the bar's chord lights up on the Harmony page and the neck
+follows it, bar by bar. The next bar is outlined with a dashed line. The Looper
+page shows the chord and the next one beside the step. In Loop mode, press A to
+record over it: after the count-in, the first recording closes by itself at the
+end of the progression. Clearing the section takes the chords away with it.
+
 ## Firmware
 
 Use this page to select a local `.bin`, review its identity/sections and
