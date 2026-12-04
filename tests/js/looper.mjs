@@ -254,4 +254,18 @@ near(e.tracks[0].layers[1][0][350], 0.05, 'an overdub at 0 dB is recorded as pla
 near(e.tracks[0].layers[0][0][300], kept, 'the first loop keeps its level');
 e.setTempo({ recGain: 99 }); near(e.recGain, 10 ** (24 / 20), 'at most +24 dB');
 
+// The black box (off unless asked): the last seconds of the raw input and of the output, in order across the ring's
+// wrap, the gestures, and the state changes that happen on their own (a count-in ending).
+assert.equal(new LoopEngine(RATE, 2).diagExport(), null);
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ bpm: 120, beats: 4, countBars: 1, recGain: 12 }); e.diagStart(10);
+const boxOut = [], ctlBox = new LoopController(e), go = to => { while (e.t < to) { run(e, e.t + BLOCK, sig, boxOut); e.diagWatch(); } };
+go(11000); ctlBox.press(0); go(11200); ctlBox.press(0);    // a second press within 0.4 s: a double (the count-in is taken back)
+go(12000); ctlBox.press(0); go(14500);                      // a count-in of 4 beats of 500 frames: recording from 14007
+const box = e.diagExport();
+assert.equal(box.to, 14500); assert.equal(box.from, 4500); assert.equal(box.in.length, 10000);
+for (const s of [0, 5499, 5500, 9999]) { near(box.in[s], sig(box.from + s - IN), `raw input at ${s}`); near(box.out[s], boxOut[box.from + s], `output at ${s}`); }
+assert.ok(box.events.some(x => x.gesture === 'double' && x.sw === 0), 'the double press is logged');
+const recNow = box.events.find(x => x.auto?.tracks.startsWith('rec'));
+assert.ok(recNow && recNow.t >= 14007 && recNow.t <= 14020 && recNow.auto.first === 14007, 'the count-in ending is logged');
+
 console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions and community loops checked');

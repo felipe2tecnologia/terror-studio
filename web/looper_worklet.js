@@ -11,11 +11,16 @@ class LooperProcessor extends AudioWorkletProcessor {
     this.next = 0;
     this.port.onmessage = ({ data: m }) => {
       const e = this.engine, i = m.track ?? this.ctl.sel;
+      // The black box: every command (but its own) with the state before and after; a session's audio is left out.
+      const { session, ...said } = m, logged = e.diag && m.cmd !== 'diag' && m.cmd !== 'diagStart', before = logged ? e.diagState() : null;
+      let result;
       switch (m.cmd) {
+        case 'diagStart': e.diagStart(m.seconds); e.diagLog({ cmd: 'diagStart', ...e.diagState() }); break;
+        case 'diag': { const d = e.diagExport(); this.port.postMessage({ diag: d }, d ? [d.in.buffer, d.out.buffer] : []); break; }
         case 'latency': e.setLatency(m.in, m.out); break;
         case 'tempo': e.setTempo(m); break;
         case 'tap': e.tap(); break;
-        case 'press': this.ctl.press(m.sw); break;
+        case 'press': result = this.ctl.press(m.sw); break;
         case 'release': this.ctl.release(m.sw); break;
         case 'select': this.ctl.sel = Math.max(0, Math.min(e.tracks.length - 1, m.track)); break;
         case 'record': e.record(i); break;
@@ -46,6 +51,7 @@ class LooperProcessor extends AudioWorkletProcessor {
         case 'save': this.port.postMessage({ session: e.serialize() }); break;
         case 'restore': this.port.postMessage({ restored: e.restore(m.session) }); break;
       }
+      if (logged) { e.diagLog({ ...said, result, sel: this.ctl.sel, before, after: e.diagState() }); e.diag.key = JSON.stringify(e.diagState()); }
       this.post(true);
     };
   }
@@ -58,6 +64,7 @@ class LooperProcessor extends AudioWorkletProcessor {
     const out = outputs[0];
     this.ctl.tick();
     this.engine.process(inputs[0] || [], out, out[0].length);
+    this.engine.diagWatch();
     this.post(false);
     return true;
   }

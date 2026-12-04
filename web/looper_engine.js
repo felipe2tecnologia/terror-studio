@@ -36,6 +36,7 @@ export class LoopEngine {
     this.bpm = 0; this.beats = 4; this.countBars = 0; this.quantize = false; this.metro = false; this.clickGain = 0.3;
     this.qstart = false; this.decay = 1; this.fadeStop = false; this.fixedBars = 0;
     this.recGain = 1;                                  // the recording level, linear (the page sets it in dB)
+    this.diag = null;                                  // the black box, when the page turns it on
     this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222;
   }
   // The current section's state, as plain properties (the page and the tests read these).
@@ -379,7 +380,37 @@ export class LoopEngine {
     }
     this.play_(output, from, n);
     this.drumOut(output, n);
+    const D = this.diag;
+    if (D) for (let s = 0; s < n; s++) { const j = (this.t + s) % D.size; D.in[j] = input.length ? inC(0)[s] : 0; D.out[j] = output[0]?.[s] ?? 0; }
     this.t += n;
+  }
+
+  // ---- black box (a diagnosis, off unless the page asks): the last seconds of what came in from the GP-5 and what went
+  // out to it, frame by frame, and every command with the looper's state before and after, so a session that went wrong
+  // can be measured afterwards (the guitar's notes against the drums and clicks, the presses against the bar, the
+  // latency the page assumed against the one heard). The input is the raw guitar, before the recording level.
+  diagStart(seconds = 120) {
+    const size = Math.round(Math.max(10, Math.min(300, seconds)) * this.rate);
+    this.diag = { size, in: new Float32Array(size), out: new Float32Array(size), events: [], key: '' };
+  }
+  diagLog(ev) { const D = this.diag; if (!D) return; if (D.events.length >= 5000) D.events.shift(); D.events.push({ t: this.t, ...ev }); }
+  diagState() {
+    const S = this.sec;
+    return { sec: this.cur, len: S.len, anchor: S.anchor, first: S.first ? S.first.start : null, tracks: S.tracks.map((k, i) => this.trackState(i)).join(','),
+      writers: S.tracks.map(k => (k.writer ? `${k.writer.kind}@${k.writer.start}` : '')).join(','), mult: S.tracks.map(k => k.mult).join(','), drum: S.drum.play, bpm: this.bpm };
+  }
+  /** Logs the state when it changed on its own (a count-in ending, a fixed length closing, a section change). */
+  diagWatch() {
+    const D = this.diag; if (!D) return;
+    const st = this.diagState(), key = JSON.stringify(st);
+    if (key !== D.key) { if (D.key) this.diagLog({ auto: st }); D.key = key; }
+  }
+  diagExport() {
+    const D = this.diag; if (!D) return null;
+    const n = Math.min(this.t, D.size), from = this.t - n, inp = new Float32Array(n), out = new Float32Array(n);
+    for (let s = 0; s < n; s++) { const j = (from + s) % D.size; inp[s] = D.in[j]; out[s] = D.out[j]; }
+    return { rate: this.rate, from, to: this.t, in: inp, out, events: D.events.slice(), inLat: this.inLat, outLat: this.outLat, bpm: this.bpm, beats: this.beats,
+      countBars: this.countBars, quantize: this.quantize, qstart: this.qstart, fixedBars: this.fixedBars, recGain: this.recGain, state: this.diagState() };
   }
   writeInput(S, inC, n) {
     for (let i = 0; i < S.tracks.length; i++) {
@@ -552,7 +583,7 @@ export class LoopController {
         return null;
       },
       double: sw => {
-        const i = sel();
+        const i = sel(); e.diagLog({ gesture: 'double', sw });
         if (this.drum) { if (sw === 3) e.drumClear(); return; }
         if (sw === 0) e.stop(i);
         if (sw === 1) { if (e.anyPlaying()) e.stopAll(); else e.playAll(); }
@@ -561,7 +592,7 @@ export class LoopController {
         if (sw === 3) e.section((e.cur + 1) % e.sections.length);
       },
       hold: sw => {
-        const i = sel(), s = e.trackState(i);
+        const i = sel(), s = e.trackState(i); e.diagLog({ gesture: 'hold', sw });
         if (sw === 3) { this.drum = !this.drum; if (this.drum) e.drumStart(); this.onevent('drum'); return; }
         if (this.drum) return;
         if (sw === 0) { if (s === 'stop' || s === 'empty') e.clear(i); else e.undo(i); }

@@ -36,14 +36,19 @@ const DB = 'terror-studio', STORE = 'looper';
 function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbPut(key, value) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 async function idbGet(key) { const db = await idb(); return new Promise((ok, no) => { const r = db.transaction(STORE).objectStore(STORE).get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
-/** 16-bit stereo WAV from channels of float samples. */
-function wav(chs, rate) {
-  const n = chs[0].length, data = new DataView(new ArrayBuffer(44 + n * 4)), w = (o, s) => [...s].forEach((c, i) => data.setUint8(o + i, c.charCodeAt(0)));
-  w(0, 'RIFF'); data.setUint32(4, 36 + n * 4, true); w(8, 'WAVEfmt '); data.setUint32(16, 16, true); data.setUint16(20, 1, true); data.setUint16(22, 2, true);
+/** 16-bit stereo WAV from channels of float samples. `note`: text kept in a chunk of its own after the audio (players
+ *  skip it), so the black box is one file. */
+function wav(chs, rate, note = '') {
+  const n = chs[0].length, extra = note ? new TextEncoder().encode(note) : null, pad = extra ? extra.length + (extra.length & 1) : 0;
+  const data = new DataView(new ArrayBuffer(44 + n * 4 + (extra ? 8 + pad : 0))), w = (o, s) => [...s].forEach((c, i) => data.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); data.setUint32(4, 36 + n * 4 + (extra ? 8 + pad : 0), true); w(8, 'WAVEfmt '); data.setUint32(16, 16, true); data.setUint16(20, 1, true); data.setUint16(22, 2, true);
   data.setUint32(24, rate, true); data.setUint32(28, rate * 4, true); data.setUint16(32, 4, true); data.setUint16(34, 16, true); w(36, 'data'); data.setUint32(40, n * 4, true);
   for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) data.setInt16(44 + i * 4 + c * 2, Math.max(-1, Math.min(1, chs[Math.min(c, chs.length - 1)][i])) * 32767, true);
+  if (extra) { const o = 44 + n * 4; w(o, 'json'); data.setUint32(o + 4, extra.length, true); new Uint8Array(data.buffer, o + 8, extra.length).set(extra); }
   return new Blob([data.buffer], { type: 'audio/wav' });
 }
+// The black box (looper_engine.js): on when the page is opened with ?diag=1.
+const DIAG = new URLSearchParams(globalThis.location?.search || '').has('diag');
 function download(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 
 export class LooperView {
@@ -89,6 +94,7 @@ export class LooperView {
           <button class="btn ghost small" type="button" data-cmd="playAll">Play all</button>
           <button class="btn ghost small" type="button" data-cmd="stopAll">Stop all</button>
           <button class="btn ghost small" type="button" data-cmd="clearAll">Clear the section</button>
+          <button class="btn ghost small" type="button" data-role="diag" hidden title="Saves the last 2 minutes in Downloads: the guitar that came in, what the computer played and every press, to measure what went wrong">Black box</button>
         </div>
       </div>
       <div class="lpside">
@@ -224,6 +230,7 @@ export class LooperView {
       if (sw === 4) this.q('modes').after(card); else feet.append(card);   // B+C sits beside the modes it switches
     });
     this.q('find').onclick = () => this.hooks.findController?.();
+    this.q('diag').hidden = !DIAG; this.q('diag').onclick = () => this.saveDiag();
     this.q('tuner').onclick = () => this.toggleTuner(); this.q('tclose').onclick = () => this.toggleTuner(false);
     this.q('audio').onclick = () => (this.ctx ? this.stopAudio() : this.startAudio());
     const off = this.q('offset'); off.value = this.offset;
@@ -313,8 +320,24 @@ export class LooperView {
   }
   /** A footswitch of the controller pressed or released (from the Controller page or a click here): lights it. */
   foot(sw, down) { this.lit = this.lit || [false, false, false, false]; this.lit[sw] = down; this.renderFeet(); }
-  press(sw) { if (!this.node) { this.hooks.toast?.('Start the audio on the Looper page first.', 'bad'); return; } this.send({ cmd: 'press', sw }); }
-  release(sw) { this.send({ cmd: 'release', sw }); }
+  // ms and ct: when the page sent it (the black box measures how late a press reaches the audio clock).
+  press(sw) { if (!this.node) { this.hooks.toast?.('Start the audio on the Looper page first.', 'bad'); return; } this.send({ cmd: 'press', sw, ms: performance.now(), ct: this.ctx?.currentTime }); }
+  release(sw) { this.send({ cmd: 'release', sw, ms: performance.now(), ct: this.ctx?.currentTime }); }
+  /** The black box (?diag=1): one WAV in Downloads with the last 2 minutes, left the guitar that came in (raw), right
+   *  what the page played (loops, drums, clicks), and in a chunk of its own the JSON of every command and state change. */
+  saveDiag() {
+    this.ask({ cmd: 'diag' }, 'diag', d => {
+      if (!d) { this.hooks.toast?.('The black box is off: open the page with ?diag=1 and start the audio.', 'bad'); return; }
+      const ctx = this.ctx, track = this.stream?.getAudioTracks()[0], { in: inp, out, ...rest } = d;
+      const info = { ...rest, saved: new Date().toISOString(), ua: navigator.userAgent, tempo: this.tempo, offset: this.offset, lat: this.lat,
+        ctx: ctx && { rate: ctx.sampleRate, base: ctx.baseLatency, output: ctx.outputLatency, time: ctx.currentTime, stamp: ctx.getOutputTimestamp?.(), now: performance.now() },
+        input: track?.getSettings?.(), inLabel: this.q('in').selectedOptions[0]?.textContent, outLabel: this.q('out').selectedOptions[0]?.textContent,
+        channels: 'left: the guitar from the GP-5 (raw, before the recording level); right: what the page played. Sample 0 is engine frame `from`.' };
+      const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      download(wav([inp, out], d.rate, JSON.stringify(info)), `terror-caixa-preta-${stamp}.wav`);
+      this.hooks.toast?.('Black box saved in Downloads.', 'ok');
+    });
+  }
 
   // ---- audio: the GP-5 USB input in, the GP-5 USB output out, nothing monitored here (the pedal already plays the guitar)
   async devices() {
@@ -343,6 +366,7 @@ export class LooperView {
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
       await ctx.resume();
       this.ctx = ctx; this.node = node;
+      if (DIAG) this.send({ cmd: 'diagStart', seconds: 120 });
       const inLabel = this.q('in').selectedOptions[0]?.textContent || '', outLabel = this.q('out').selectedOptions[0]?.textContent || '';
       this.warn = GP5.test(inLabel) && GP5.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
       this.send({ cmd: 'tempo', ...this.tempo });
