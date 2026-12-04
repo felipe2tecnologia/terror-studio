@@ -35,6 +35,7 @@ export class LoopEngine {
     this.sections = Array.from({ length: SECTIONS }, () => emptySection(tracks)); this.cur = 0; this.nextSec = -1;
     this.bpm = 0; this.beats = 4; this.countBars = 0; this.quantize = false; this.metro = false; this.clickGain = 0.3;
     this.qstart = false; this.decay = 1; this.fadeStop = false; this.fixedBars = 0;
+    this.recGain = 1;                                  // the recording level, linear (the page sets it in dB)
     this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222;
   }
   // The current section's state, as plain properties (the page and the tests read these).
@@ -45,7 +46,7 @@ export class LoopEngine {
   get tracks() { return this.sec.tracks; } set tracks(v) { this.sec.tracks = v; }
   get drum() { return this.sec.drum; }
 
-  setTempo({ bpm, beats, countBars, quantize, metro, clickGain, qstart, decay, fadeStop, fixedBars } = {}) {
+  setTempo({ bpm, beats, countBars, quantize, metro, clickGain, qstart, decay, fadeStop, fixedBars, recGain } = {}) {
     if (bpm !== undefined) this.bpm = bpm ? Math.max(40, Math.min(240, Number(bpm))) : 0;
     if (beats !== undefined) this.beats = Math.max(1, Math.min(12, beats | 0));
     if (countBars !== undefined) this.countBars = Math.max(0, Math.min(4, countBars | 0));
@@ -56,6 +57,9 @@ export class LoopEngine {
     if (decay !== undefined) this.decay = Math.max(0, Math.min(1, Number(decay)));
     if (fadeStop !== undefined) this.fadeStop = !!fadeStop;
     if (fixedBars !== undefined) this.fixedBars = Math.max(0, Math.min(32, fixedBars | 0));   // 0: the first loop closes on the press
+    // Recording level in dB (0 to +24): the GP-5 sends the guitar to the computer before its VOL knob, about 20 dB
+    // under full scale (measured 04/12: peaks of -21 dBFS), so a loop at unity was far quieter than the drums.
+    if (recGain !== undefined) this.recGain = 10 ** (Math.max(0, Math.min(24, Number(recGain) || 0)) / 20);
   }
   beatFrames() { return this.bpm ? Math.round(60 / this.bpm * this.rate) : 0; }
   barFrames() { return this.beatFrames() * this.beats; }
@@ -350,7 +354,7 @@ export class LoopEngine {
 
   // ---- audio: input and output are arrays of channels (Float32Array), n frames each; output is overwritten
   process(input, output, n) {
-    const ch = this.ch, inC = c => input[Math.min(c, input.length - 1)];
+    const ch = this.ch, inC = c => input[Math.min(c, input.length - 1)], G = this.recGain;
     for (const o of output) o.fill(0, 0, n);
     const F = this.first;
     if (F && input.length) {
@@ -359,7 +363,7 @@ export class LoopEngine {
         if (p < F.start) continue;
         if (F.count >= MAX_LOOP_S * this.rate) break;
         if (F.count >= F.data[0].length) F.data = F.data.map(d => { const b = new Float32Array(d.length * 2); b.set(d); return b; });
-        for (let c = 0; c < ch; c++) F.data[c][F.count] = inC(c)[s];
+        for (let c = 0; c < ch; c++) F.data[c][F.count] = inC(c)[s] * G;
         F.count++;
       }
     }
@@ -391,7 +395,7 @@ export class LoopEngine {
           // Decay: each time an overdub goes round, the older layers get quieter (the pass being recorded stays).
           if (w.kind === 'dub' && w.end === Infinity && this.decay < 1 && w.last >= 0 && idx < w.last) this.decayLayers(S, i, w.layer);
           w.last = idx;
-          const g = Math.min(1, (p - w.start) / FADE, (w.end - p) / FADE);
+          const g = Math.min(1, (p - w.start) / FADE, (w.end - p) / FADE) * this.recGain;
           const sameSize = k.mix[0].length === size;
           for (let c = 0; c < this.ch; c++) { const x = inC(c)[s] * g; w.layer[c][idx] += x; if (sameSize) k.mix[c][idx] += x; }
         }

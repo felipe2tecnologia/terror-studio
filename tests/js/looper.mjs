@@ -241,4 +241,17 @@ const mix = LooperView.mixOf(e.exportTracks());
 assert.equal(mix[0].length, 400); near(mix[1][10], R[10] + e.tracks[1].mix[1][10], 'the shared mix sums the tracks');
 e.mute(0); near(LooperView.mixOf(e.exportTracks())[0][10], e.tracks[1].mix[0][10], 'a muted track is left out');
 
+// Recording level (dB): the GP-5 sends the guitar about 20 dB under full scale, so the page records it louder.
+// The first loop and an overdub both take it; what was already recorded keeps its level.
+const quiet = p => sig(p) * 0.1;
+e = new LoopEngine(RATE, 2); e.setLatency(IN, OUT); e.setTempo({ recGain: 12 });
+run(e, 100, quiet); e.record(0, 100); run(e, 600, quiet); e.record(0, 600); e.close(0, 600);
+const g12 = 10 ** (12 / 20);
+for (const j of [150, 300, 420]) near(e.tracks[0].layers[0][0][j], quiet(100 + j) * g12, `+12 dB at ${j}`);
+e.setTempo({ recGain: 0 }); const kept = e.tracks[0].layers[0][0][300];
+run(e, 1800); e.record(0, 1800); run(e, 2300, p => (p >= 1950 && p < 1960 ? 0.05 : 0)); e.record(0, 2300);
+near(e.tracks[0].layers[1][0][350], 0.05, 'an overdub at 0 dB is recorded as played');
+near(e.tracks[0].layers[0][0][300], kept, 'the first loop keeps its level');
+e.setTempo({ recGain: 99 }); near(e.recGain, 10 ** (24 / 20), 'at most +24 dB');
+
 console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions and community loops checked');

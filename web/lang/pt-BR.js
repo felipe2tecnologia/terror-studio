@@ -929,6 +929,8 @@ export default {
     'Audio': 'Áudio',
     'GP-5 input (guitar)': 'Entrada da GP-5 (guitarra)',
     'GP-5 output (loops)': 'Saída da GP-5 (loops)',
+    'Recording level': 'Nível da gravação',
+    'The GP-5 sends the guitar to the computer about 20 dB under full scale, before its VOL knob. +12 dB brings the loops to the level of the drums. It changes what you record from now on.': 'A GP-5 manda a guitarra ao computador uns 20 dB abaixo do máximo, antes do knob VOL. +12 dB deixa os loops no nível da bateria. Vale para o que você gravar daqui em diante.',
     'Timing correction': 'Correção de tempo',
     'Keep DIRECT MONITORING on (GLOBAL SETTINGS → AUDIO) so the guitar is heard while loops play. If overdubs land late, move the correction to the right.': 'Deixe o DIRECT MONITORING ligado (GLOBAL SETTINGS → AUDIO) para ouvir a guitarra enquanto os loops tocam. Se as sobreposições ficarem atrasadas, mova a correção para a direita.',
     'Footswitches in Loop mode': 'Botões no modo Loop',

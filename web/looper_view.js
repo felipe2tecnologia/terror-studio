@@ -13,7 +13,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
 const LED_STATE = { count: 5, arm: 5, rec: 2, dub: 3, play: 4 };
 const TEMPO_KEY = 'frost.looper.tempo';
-const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false, fixedBars: 0 };
+const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false, fixedBars: 0, recGain: 12 };   // recGain in dB
 const GP5 = /GP-5|Open FW|OpenGP5/i;
 const OFFSET_KEY = 'frost.looper.offset';
 const RING = 2 * Math.PI * 42;
@@ -129,7 +129,8 @@ export class LooperView {
         <fieldset class="ctlpanel lpaudio" data-panel="audio"><legend>Audio</legend>
           <label><span class="ctllabel">GP-5 input (guitar)</span><select data-role="in"></select></label>
           <label><span class="ctllabel">GP-5 output (loops)</span><select data-role="out"></select></label>
-          <label><span class="ctllabel">Timing correction</span><span class="lpoffset"><input type="range" min="-40" max="40" step="1" data-role="offset"><output data-role="offsetv"></output></span></label>
+          <div class="lptwo"><label title="The GP-5 sends the guitar to the computer about 20 dB under full scale, before its VOL knob. +12 dB brings the loops to the level of the drums. It changes what you record from now on."><span class="ctllabel">Recording level</span><span class="lpoffset"><input type="range" min="0" max="24" step="1" data-role="recGain"><output data-role="recGainv"></output></span></label>
+          <label><span class="ctllabel">Timing correction</span><span class="lpoffset"><input type="range" min="-40" max="40" step="1" data-role="offset"><output data-role="offsetv"></output></span></label></div>
           <p class="ctlnote" data-role="latency"></p>
           <div class="lptemporow">
             <button class="btn primary small" type="button" data-role="shareMix" title="Publish the mix of this section on the Community page, where others can hear it and record over it">Share the mix with the community</button>
@@ -235,6 +236,8 @@ export class LooperView {
     tempoField('clickGain', f => Number(f.value)); tempoField('decay', f => Number(f.value));
     this.q('clickGain').oninput = this.q('clickGain').onchange; this.q('decay').oninput = this.q('decay').onchange;
     tempoField('fixedBars', f => Number(f.value));
+    tempoField('recGain', f => Number(f.value));
+    this.q('recGain').oninput = () => { this.q('recGainv').textContent = `+${this.q('recGain').value} dB`; this.q('recGain').onchange(); };
     this.q('tap').onclick = () => this.tapTempo();
     this.tab = localStorage.getItem('frost.looper.tab') || 'tempo';
     this.root.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { this.tab = b.dataset.tab; try { localStorage.setItem('frost.looper.tab', this.tab); } catch { /* private */ } this.showTab(); }; });
@@ -253,6 +256,7 @@ export class LooperView {
     for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) this.q(role).checked = !!t[role];
     this.q('clickGain').value = t.clickGain; this.q('decay').value = t.decay;
     this.q('fixedBars').value = String(t.fixedBars || 0);
+    this.q('recGain').value = t.recGain; this.q('recGainv').textContent = `+${t.recGain} dB`;
   }
   /** The guide, in places the page already has (the tracks fit the window with no height to spare): the step and how
    *  far it is on the loop label over the tracks, the next press on the status line at the top. */
