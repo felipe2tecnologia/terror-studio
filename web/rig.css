@@ -739,6 +739,9 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 
 /* "More controls": what did not fit on the pedal, in a small popover over the block */
 .rig .morepop { position: absolute; z-index: 30; left: 50%; top: 10%; transform: translateX(-50%); width: max(100%, 244px); max-height: 80%; overflow: auto; display: grid; gap: 8px; padding: 10px 12px 12px; border-radius: 12px; background: #15171cf2; border: 1px solid var(--chip-line); color: var(--txt); box-shadow: 0 18px 40px #000c; cursor: default; font-size: 12px; text-align: left; }
+/* Frost / Vintage / Noir: a cabinet or amp block is short, so 80% of it is a tiny scrolling box; the popover grows to its
+   content instead (openMore() lifts it, or caps it with a scroll, when it would pass the bottom of the board). */
+:root:not([data-gear="color"]) .rig .morepop { max-height: none; }
 .rig .morehead { display: flex; align-items: center; gap: 8px; }
 .rig .morehead b { flex: 1; min-width: 0; font: 700 13px/1.2 var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rig .morex { all: unset; box-sizing: border-box; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--muted); font-size: 12px; }
@@ -759,7 +762,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 
 /* the amp strip: the amp's controls (a block you pick on the board only takes the strip when the chain has no amp) */
 .rig .inspector { grid-template-rows: auto minmax(0, 1fr); }
-.rig .inspectorhead { padding: 4px 12px 0; min-height: 30px; background: none; border: 0; }
+.rig .inspectorhead { padding: 8px 8px 8px 12px; min-height: 0; background: none; border: 0; }   /* the same 8 px above, beside and under the Change amp button */
 .rig .stripcap { flex: 1; min-width: 0; font: 600 12px/1.2 var(--head); letter-spacing: .02em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rig .headbtns .btn { height: 26px; padding: 0 10px; font-size: 12px; }
 .rig .inspector fieldset.pedalface { gap: clamp(10px, 1.6vw, 28px); padding: 0 clamp(14px, 2vw, 28px) 8px; }
@@ -974,3 +977,20 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .fx-dialog .fx-star:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 @media (hover: none) { .fx-dialog .fx-star { opacity: .85; } }
 @media (prefers-reduced-motion: reduce) { .fx-dialog .fx-star { transition: none; } }
+
+/* ---- Frost / Vintage / Noir pedals: the footswitch drawn on the pedal is its on / off switch (live.js); no slide switch ---- */
+#view-live .rig .block-sw.footsw {
+  all: unset; box-sizing: border-box; position: absolute; z-index: 2; transform: translate(-50%, -50%); border-radius: 50%; cursor: pointer; background: none; }
+#view-live .rig .block-sw.footsw .block-sw-thumb { display: none; }
+#view-live .rig .block-sw.footsw:hover:not(:disabled) { background: radial-gradient(circle, #ffffff33 0 45%, transparent 68%); }
+#view-live .rig .block-sw.footsw:active:not(:disabled) { background: radial-gradient(circle, #00000066 0 46%, transparent 66%); }
+#view-live .rig .block-sw.footsw:disabled { cursor: default; }
+#view-live .rig .block-sw.footsw:focus-visible { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
+
+/* The skin menu's button keeps one width whatever skin is chosen: room for the longest name, "Skin · Color Dark", so its
+   menu (as wide as the button in the Color skins) never cuts a name. */
+#skin { width: 172px; min-width: 172px; max-width: none; }
+
+/* Frost / Vintage / Noir: no "Change amp" (or Replace / Add effect) button over the amp strip; the model menu under
+   each block changes the model. */
+#view-live .rig .inspectorhead .browse-effects { display: none; }

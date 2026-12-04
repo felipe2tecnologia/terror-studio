@@ -390,7 +390,15 @@ export class LiveView extends EventTarget {
     if (this.chainState !== c || !b.isConnected) return;
     b.append(pop); b.classList.add('more-open');
     const sr = this.strip.parentElement?.getBoundingClientRect?.(), pr = pop.getBoundingClientRect();   // keep the popover inside the board
-    if (sr) { let dx = 0; if (pr.right > sr.right - 8) dx = sr.right - 8 - pr.right; if (pr.left + dx < sr.left + 8) dx = sr.left + 8 - pr.left; if (dx) pop.style.translate = `${Math.round(dx)}px 0`; } b.querySelector('.block-more')?.setAttribute('aria-expanded', 'true'); this.moreSlot = s;
+    if (sr) {
+      let dx = 0, dy = 0; if (pr.right > sr.right - 8) dx = sr.right - 8 - pr.right; if (pr.left + dx < sr.left + 8) dx = sr.left + 8 - pr.left;
+      if (!isColor()) {   // it grows to its content (rig.css): lift it when it would pass the bottom of the board, cap it with a scroll when the board is too short
+        const room = sr.height - 16, h = Math.min(pr.height, room); if (pr.height > room) pop.style.maxHeight = `${Math.floor(room)}px`;
+        if (pr.top + h > sr.bottom - 8) dy = sr.bottom - 8 - (pr.top + h); if (pr.top + dy < sr.top + 8) dy = sr.top + 8 - pr.top;
+      }
+      if (dx || dy) pop.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
+    }
+    b.querySelector('.block-more')?.setAttribute('aria-expanded', 'true'); this.moreSlot = s;
     (body.querySelector('input,select') || swap).focus?.({ preventScroll: true });
   }
   /** render() from inside an operation that paused polling (exclusive() in app.js: a recall, Compare): that operation owns
@@ -432,9 +440,16 @@ export class LiveView extends EventTarget {
         sw.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.toggle(s, sw.getAttribute('aria-checked') !== 'true'); };
         const more = el('button', 'block-more', '⋯'); more.type = 'button'; more.title = 'More controls'; more.setAttribute('aria-label', `More controls: ${eff.name}`); more.setAttribute('aria-haspopup', 'true'); more.setAttribute('aria-expanded', 'false');
         more.onclick = e => { e.stopPropagation(); if (this.selected !== s) this.select(s); this.openMore(b, s); };
-        row.append(...(isColor() ? [] : [sw]), el('span', 'block-state-text', stateText(eff, on)), more);
+        // A pedal is switched with the footswitch drawn on it (every skin); amp heads and cabinets of the Frost / Vintage /
+        // Noir skins have none, so they keep the slide switch under the block.
+        const onArt = isColor() || kind === 'pedal';
+        row.append(...(onArt ? [] : [sw]), el('span', 'block-state-text', stateText(eff, on)), more);
         foot.append(row);
         b.append(model, foot);
+        if (!isColor() && kind === 'pedal') {   // gear.js pedalSvg: the footswitch at (50, 153) of a 100 x 175 pedal, 1 unit = 1cqw
+          sw.classList.add('footsw'); sw.style.left = '50cqw'; sw.style.top = '153cqw'; sw.style.width = sw.style.height = '24cqw';
+          b.append(sw);
+        }
         if (isColor()) {   // the footswitch on the picture is the switch (a wide pedal has two: the second one presses the first)
           const F = colorFace(pedalLayout(eff)), u = 100 / F.W;
           F.feet.forEach((f, i) => {
@@ -652,7 +667,7 @@ export class LiveView extends EventTarget {
     this.selected = s;
     for (const b of this.strip.children) { const on = Number(b.dataset.slot) === s; b.classList.toggle('active', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }
     this.renderLibrary();
-    if (this.stripSlot() !== this.stripShown) await this.renderInspector();   // the strip is the amp's: it follows the selection only when the chain has no amp
+    if (this.stripSlot() !== this.stripShown) await this.renderInspector();   // the strip is the amp's: it follows the selection only to a cabinet or when the chain has no amp
   }
 
   renderLibrary() {
@@ -718,9 +733,11 @@ export class LiveView extends EventTarget {
     page.textContent=`${this.fxPage+1} / ${pages}`;prev.disabled=this.fxPage===0;next.disabled=this.fxPage>=pages-1;
   }
 
-  /** The block the bottom strip shows: the amp (or NAM capture head) when the chain has one, otherwise the selected block. */
+  /** The block the bottom strip shows: the selected cabinet (Frost / Vintage / Noir: its drawing has no controls), else the amp
+   *  (or NAM capture head) when the chain has one, otherwise the selected block. */
   stripSlot() {
     const c = this.chainState;
+    if (!isColor() && c?.types?.[this.selected] === 3) return this.selected;
     if (c?.order && catalog) {
       const a = c.order.find(s => { const k = gearKind(c.types[s], catalog.effects[c.types[s]]); return k === 'amp' || k === 'capture'; });
       if (a != null) return a;

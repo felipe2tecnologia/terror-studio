@@ -380,6 +380,15 @@
 [data-gear="color"] .studiobrand { position: absolute; }
 [data-gear="color"] .nav a:focus-visible { outline: 2px solid #3B5A70; outline-offset: -2px; box-shadow: 0 0 0 2px #F4F5F4 inset; }
 
+/* Title bar (both Color skins): every control 44 px tall and centred in the 56 px bar, the preset selector included;
+   the logo keeps its dark box. */
+[data-gear="color"] .topright > #studio-search, [data-gear="color"] .topright > .skinpick, [data-gear="color"] .topright > .lang,
+[data-gear="color"] .topright > .status, [data-gear="color"] .topright > .btn { height: 44px; min-height: 44px; border-radius: 22px; }
+[data-gear="color"] .studiopreset #preset-nav:not([hidden]) { height: 44px; top: 6px; border-radius: 22px; padding: 0 3px; }
+[data-gear="color"] .studiopreset #preset-nav > .btn { width: 38px; height: 38px; border-radius: 19px; }
+[data-gear="color"] .studiopreset #preset-nav .presetnavname { height: 38px; border-radius: 19px; font-size: 16px; }
+[data-gear="color"] .studiobrand { top: 6px; height: 44px; }
+
 /* DSP LIMIT popup — Nordic Studio warning card */
 [data-gear="color"] .limitpopup {
   background: #FFFFFF;
