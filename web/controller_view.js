@@ -5,6 +5,7 @@
 // to the GP-5.
 import { CHOC, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS, QUICK, QUICK_DEFAULTS, quickSetup, recognize, toMessage, setupOfRecord, recordOfSetup, parseRecord, buildRecord, describe, switchFor, recordAddress, pedalValue, choiceValue, ChocolateLink, SimulatedChocolate, GESTURE_KINDS, isHeld, gestureRecord, gesturesOf, actionOfQuick, describeAction, PairGate } from './chocolate.js?v=1.14.0';
 import { loadCatalog, formatValue } from './live.js?v=1.14.0';
+import { DeviceLock } from './pedal.js?v=1.14.0';
 import { Tour } from './tour.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 
@@ -50,6 +51,7 @@ export class ControllerView {
   constructor(root, hooks) {
     this.root = root; this.hooks = hooks;
     this.link = null; this.access = null; this.input = null; this.demo = false; this.busy = false; this.catalog = null;
+    this.lock = new DeviceLock('terror-studio-chocolate');
     this.records = null; this.saved = []; this.setups = []; this.custom = [false, false, false, false]; this.sel = 0;
     this.group = 0; this.groupSetups = null;                    // the controller's 8 groups; the page shows this.group
     this.lit = [false, false, false, false]; this.toggled = [false, false, false, false];
@@ -187,7 +189,8 @@ export class ControllerView {
       if (seen.size) this.autoFind();
     } catch { /* no permission API: Find controller, as before */ }
   }
-  autoFind() { if (!this.link && !this.busy && !this.finding) this.find(true); }
+  /** Another open tab of the site that has the controller keeps it: two tabs would send every press to the GP-5 twice. */
+  async autoFind() { if (!this.link && !this.busy && !this.finding && !(await this.lock.taken()) && !this.link) this.find(true); }
   /** quiet: found by itself, so "no controller on USB" is not an error to show. */
   async find(quiet = false) {
     if (this.busy || this.finding) return;
@@ -197,7 +200,7 @@ export class ControllerView {
       const access = await navigator.requestMIDIAccess({ sysex: true });
       const out = [...access.outputs.values()].find(p => p.state === 'connected' && PORT.test(p.name)), inp = [...access.inputs.values()].find(p => p.state === 'connected' && PORT.test(p.name));
       if (!out || !inp) throw Object.assign(new Error('No Chocolate Plus on USB. Plug it into this computer with its switch on U, then try again.'), { absent: true });
-      this.access = access; this.input = inp; this.link = new ChocolateLink(out); this.demo = false;
+      this.access = access; this.input = inp; this.link = new ChocolateLink(out); this.demo = false; this.lock.hold();
       inp.onmidimessage = e => this.link?.receive(e.data);
       access.onstatechange = e => { if (e.port.id === inp.id && e.port.state === 'disconnected') this.lost(); };
       this.link.onshort = d => this.pressed(d);
@@ -264,6 +267,7 @@ export class ControllerView {
   stop() {
     if (this.input) this.input.onmidimessage = null;
     if (this.access) this.access.onstatechange = null;
+    this.lock.free();
     this.link = null; this.input = null; this.access = null; this.records = null; this.groupSetups = null; this.header = null; this.group = 0; this.demo = false;
     this.lit = [false, false, false, false]; this.toggled = [false, false, false, false];
     this.q('name').textContent = 'Chocolate Plus'; this.q('last').textContent = ''; this.say('');

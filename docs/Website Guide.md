@@ -23,11 +23,13 @@ connects the live editor after Frost is installed; it is not required before
 installation. The installer still asks you to confirm before writing.
 
 If you have already allowed MIDI/SysEx access, the page checks the connected
-pedal for a Frost identity reply when opened or brought back into focus.
-When confirmed, it shows **Frost detected on your GP-5** and makes
-**Connect GP-5** the main button. The check only reads identity; click Connect
-to start editing. It does not prompt for permission on arrival, and a missing
-reply keeps the installation guidance without claiming stock was detected.
+pedal for a Frost identity reply when opened, brought back into focus, or when
+the pedal is plugged in or switched on. When Frost answers, the editor connects
+by itself, as if you had clicked **Connect GP-5**. Only one tab of the site
+connects by itself: if another open tab already has the pedal, this one shows
+**Frost detected on your GP-5** and leaves the connection to you. It does not
+prompt for permission on arrival, and a missing reply keeps the installation
+guidance without claiming stock was detected.
 
 1. Use desktop Chrome or Edge. Power the pedal and connect a USB data cable.
 2. Close other editors and tabs connected to the GP-5.

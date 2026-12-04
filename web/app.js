@@ -1,6 +1,6 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.14.0';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, DeviceLock } from './pedal.js?v=1.14.0';
 import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.14.0';
 import { convertIr, readWav, irWav } from './ir.js?v=1.14.0';
 import { LiveView, loadCatalog, formatValue } from './live.js?v=1.14.0';
@@ -282,6 +282,7 @@ for (const [id, kind] of [['amp-t3k', 'amps'], ['amp-t3k-more', 'amps'], ['cab-t
   (id.endsWith('-more') ? $(id).parentElement : $(id)).hidden = !tone3000Key();
 }
 startWelcome(go);   // first visit: what Terror Studio, Frost and OpenGP5 are, and the tour of the site
+const gp5Lock = new DeviceLock('terror-studio-gp5');
 async function connect() {
   if (state.checking || state.mode === 'connecting') return;
   if (state.op || isBusy()) { toast('Wait until the running operation finishes.', 'bad'); return; }
@@ -300,6 +301,7 @@ async function connect() {
       return;
     }
     pedal.onlost = () => lost();
+    gp5Lock.hold();
     Object.assign(state, { pedal, files, store: who.storage >= 2 ? new Store(files, who.storage) : null, mode: 'frost', dirty: false });
     showStatus(); toast('Connected to the GP-5.', 'ok');
     if (state.store) await state.store.migrate();
@@ -312,6 +314,7 @@ async function connect() {
 }
 function disconnect() {
   live.detach(); if (state.pedal) state.pedal.close();
+  gp5Lock.free();
   for (const kind of ['amps', 'cabs']) {
     delete importTargets[kind]; delete uploadedTargets[kind]; $(libraryPrefix(kind) + '-result').hidden = true;
   }
@@ -1265,6 +1268,28 @@ async function detectInstalledFrost() {
     const found = await detectFrost(navigator, idle);
     if (idle()) state.detectedFrost = found;
   } finally { state.checking = false; showStatus(); updateButtons(); }
+  // The GP-5 connects by itself: a pedal that answers as Frost is connected without a click, unless another tab of the
+  // site has it. detectFrost asks for nothing: before the site may use MIDI (the first Connect GP-5), it finds nothing.
+  if (state.detectedFrost && idle() && !(await gp5Lock.taken()) && idle()) connect();
+}
+/** The GP-5 plugged in or switched on with the page open: checked and connected (a moment later, once it has started). */
+async function watchGp5() {
+  if (!navigator.requestMIDIAccess || !navigator.permissions) return;
+  try {
+    const p = await navigator.permissions.query({ name: 'midi', sysex: true });
+    if (p.state !== 'granted') { p.onchange = () => { if (p.state === 'granted') watchGp5(); }; return; }
+    const access = await navigator.requestMIDIAccess({ sysex: true });
+    // A port that opens or closes also says "connected": only one that was not there before is a plug-in.
+    const isGp5 = port => port.type === 'input' && /GP-5/.test(port.name || '');
+    const seen = new Set([...access.inputs.values()].filter(x => x.state === 'connected' && isGp5(x)).map(x => x.id));
+    let timer = null;
+    access.addEventListener('statechange', ({ port }) => {
+      if (!isGp5(port)) return;
+      if (port.state !== 'connected') { seen.delete(port.id); return; }
+      if (seen.has(port.id)) return;
+      seen.add(port.id); clearTimeout(timer); timer = setTimeout(() => detectInstalledFrost(), 1500);
+    });
+  } catch { /* no permission API: Connect GP-5, as before */ }
 }
 function updateButtons() {
   const on = !!state.store, hw = hardware(), op = state.op || (isBusy() ? 'firmware' : null), conv = !!state.worker;
@@ -1313,7 +1338,7 @@ function updateButtons() {
 }
 renderLists(); setLivePanel(); updateButtons();
 if (new URLSearchParams(location.search).has('demo')) demo(false);
-else detectInstalledFrost();
+else { detectInstalledFrost(); watchGp5(); }
 addEventListener('focus', () => detectInstalledFrost());
 
 // ---------- Color skins: title bar, heading title and status bar wiring ----------

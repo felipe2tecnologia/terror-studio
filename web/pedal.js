@@ -22,6 +22,20 @@ export function parseSysex(msg) {
   return crc8([0, cls, index, ln, ...pl]) === crc ? Uint8Array.from(pl) : null;
 }
 
+/** One tab at a time connects a device by itself (the GP-5, the Chocolate Plus): the tab that has it keeps a Web Lock
+ *  until it lets the device go, and another open tab of the site then leaves it alone (its button still connects). */
+export class DeviceLock {
+  constructor(name) { this.name = name; this.want = false; this.release = null; }
+  hold() {
+    if (this.want || !globalThis.navigator?.locks) return;
+    this.want = true;
+    navigator.locks.request(this.name, { ifAvailable: true }, lock => (lock && this.want ? new Promise(r => { this.release = r; }) : null)).catch(() => {});
+  }
+  free() { this.want = false; this.release?.(); this.release = null; }
+  /** Held by another tab (this one, holding it, is connected and does not ask). */
+  async taken() { try { return !!(await navigator.locks?.query())?.held?.some(l => l.name === this.name); } catch { return false; } }
+}
+
 // ---- Web MIDI transport ----
 export class MidiPedal {
   static async connect() {
