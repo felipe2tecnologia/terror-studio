@@ -1271,3 +1271,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   .sidebar .nav a { padding-top: 4px; padding-bottom: 4px; }
   .sidebarfoot .version { display: none; }
 }
+
+/* Terror: the selected preset's buttons (Export, Share, Duplicate to…, ↑ ↓, delete) keep their words whole on
+   windows up to 1240 px too (the Portuguese ones are longer): they take a second line, as on wider windows. */
+@media (min-width: 761px) and (max-width: 1240px) { #view-presets .libacts2 { flex-wrap: wrap; } #view-presets .libacts2 .btn:not(.narrow) { min-width: max-content; } }

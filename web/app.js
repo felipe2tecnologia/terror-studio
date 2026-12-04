@@ -1029,7 +1029,7 @@ function libDetail() {
   if (!state.store) { box.append(hx('p', 'libnone', offlineText())); return; }
   if (i == null) { box.append(hx('p', 'libnone', 'Select a preset to see its chain.')); return; }
   const head = hx('div', 'libdhead');
-  head.append(keepName(hx('h2', 'libdname', p ? p.name || '(no name)' : 'Empty slot'), !!p?.name));
+  head.append(keepName(hx('h2', 'libdname', p ? p.name || '(no name)' : 'Empty preset slot'), !!p?.name));   // Terror: not "Empty slot", which the Editor uses for a chain block
   if (p) { const pen = hx('button', 'libicon'); pen.type = 'button'; pen.innerHTML = SVG.pencil; pen.title = 'Rename'; pen.setAttribute('aria-label', `Rename preset ${pad2(i + 1)}`); pen.disabled = !!state.op; pen.onclick = () => renameAt(i); head.append(pen); }
   box.append(head, hx('div', 'libdsub', `Slot ${i + 1} on GP-5${p ? (i === state.current ? ' · playing now' : '') : ' · empty'}`));
   const acts = hx('div', 'libacts');
