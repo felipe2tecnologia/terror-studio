@@ -32,7 +32,7 @@ class NewEffectsTests(unittest.TestCase):
             for t in g:
                 seen.append(t)
                 if t!=255:self.assertEqual(d['effects'][str(t)]['category'],cat)
-        self.assertEqual(sorted(seen),list(range(68))+[255])
+        self.assertEqual(sorted(seen),list(range(69))+[255])   # Terror: 68 EPITCH
     def test_hpf_lpf_cutoff_response_and_slope(self):
         for t in (HP,LP):
             p={0:1000,1:.707,2:0}
