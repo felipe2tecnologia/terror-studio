@@ -80,7 +80,7 @@
               <span class="presetdot" id="preset-dirty" hidden aria-hidden="true" title="Unsaved changes"></span><span class="presetnum" id="preset-nav-num" hidden></span><span id="preset-nav-name" aria-live="polite">No preset</span><span class="presetcaret" aria-hidden="true">▾</span>
             </button>
             <button class="btn small ghost" id="preset-next" type="button" aria-label="Load the next preset" title="Next preset">▶</button>
-            <button class="btn small ghost presetshare" id="preset-share" type="button" title="Share this preset (as saved on the pedal) with the community">Share</button>
+            <button class="btn small ghost presetshare" id="preset-share" type="button" aria-label="Share this preset (as saved on the pedal) with the community" title="Share this preset (as saved on the pedal) with the community"><svg class="shareico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="14.5" cy="4.5" r="2.2"/><circle cx="5.5" cy="10" r="2.2"/><circle cx="14.5" cy="15.5" r="2.2"/><path d="M7.5 8.8l5-3.1M7.5 11.2l5 3.1"/></svg></button>
             <div class="presetpick" id="preset-pick" hidden>
               <input id="preset-pick-search" type="search" placeholder="⌕  Search presets…" aria-label="Search presets" autocomplete="off">
               <ul id="preset-pick-list" class="presetpicklist" role="listbox" aria-label="Presets on the pedal"></ul>
@@ -93,7 +93,6 @@
             <span id="demo-badge" class="demobadge" hidden title="Nothing is sent to a pedal or stored: presets live in this page until you reload it.">Demo · simulated pedal</span>
           </div>
         </div>
-        <button class="btn small ghost" id="spectrum-toggle" type="button" aria-pressed="false" title="See the guitar's frequencies live, after the effects, while you turn the knobs">Spectrum</button>
         <span class="draghint"><span class="draggrip" aria-hidden="true"></span>Drag &amp; drop pedals to reorder</span>
       </div>
 
@@ -120,6 +119,7 @@
               <span class="micro" id="chain-mode-note"></span>
             </div>
             <span class="dspload" id="dsp-load" hidden title="Estimated DSP load of this chain, added up as the pedal does: at 100% the pedal refuses one more effect (DSP LIMIT)"><span class="dspbar" aria-hidden="true"><i></i></span><span class="dsptext"></span></span>
+            <button class="btn small ghost" id="spectrum-toggle" type="button" aria-pressed="false" title="See the guitar's frequencies live, after the effects, while you turn the knobs">Spectrum</button>
             <div class="edittools" id="edit-tools" role="group" aria-label="Edit tools">
               <button id="undo-edit" class="btn small ghost iconbtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><span class="glyph">↶</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h8a5 5 0 010 10H8"/></svg></button>
               <button id="redo-edit" class="btn small ghost iconbtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><span class="glyph">↷</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l4 4-4 4"/><path d="M17 8H9a5 5 0 000 10h3"/></svg></button>

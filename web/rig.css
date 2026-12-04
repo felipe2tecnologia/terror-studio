@@ -681,7 +681,8 @@ dialog.welcome::backdrop { background: #000b; backdrop-filter: blur(3px); }
 .welcomeactions { display: flex; justify-content: flex-end; gap: 10px; }
 @media (max-width: 760px) { .welcomegrid { grid-template-columns: 1fr; } .welcomehead { flex-direction: column; align-items: flex-start; } }
 /* Share: beside the preset name in the Editor, and "straight from the GP-5" in the publish form */
-.editor-heading .presetnav > .btn.presetshare { width: auto; padding: 0 14px; }
+#view-live .editor-heading .presetnav > .btn.presetshare, .presetnav > .btn.presetshare { display: inline-flex; align-items: center; justify-content: center; padding: 0; }   /* an icon, as wide as the arrows beside it */
+.presetshare .shareico { width: 16px; height: 16px; display: block; flex: none; }
 .cmfrom { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 4px; }
 .cmfrom[hidden] { display: none; }
 .cmfrom select { min-width: 260px; max-width: 100%; }
@@ -1240,3 +1241,33 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 /* Frost / Vintage / Noir: no "Change amp" (or Replace / Add effect) button over the amp strip; the model menu under
    each block changes the model. */
 #view-live .rig .inspectorhead .browse-effects { display: none; }
+
+/* Terror: the editor title line fits on one line from ~1024 px (the Portuguese labels are longer than the English
+   ones): the Spectrum switch sits at the right of the rig bar, beside the DSP meter, and the "Live editor" eyebrow
+   leaves the line until 1400 px. */
+.rigbar #spectrum-toggle { margin-left: auto; height: 24px; flex: none; }
+@media (max-width: 1400px) { #view-live .editor-heading .eyebrow { display: none; } }
+/* When the line is still short (a 1440 px window with the eyebrow back), the preset name gives up width, never the Save buttons. */
+#view-live .editor-heading .presetnav { min-width: 0; }
+#view-live .editor-heading .presetnavname { min-width: 112px; }
+
+/* Terror: the sidebar holds ten links (Looper and Community are ours) and never scrolls: on shorter windows its
+   spacing tightens step by step (measured: 928 px of content at 888 px, ~650 px on a 1366x768 screen). */
+@media (max-height: 940px) {
+  .sidebar .nav a { padding-top: 9px; padding-bottom: 9px; }
+  .sidebar .utilitynav + .sidebarfoot { margin-top: 10px; padding-top: 10px; }
+  .sidebarfoot .btn.donate { padding: 6px 10px; line-height: 1.25; }
+}
+@media (max-height: 820px) {
+  .sidebar { padding-top: 16px; padding-bottom: 12px; }
+  .sidebar .brand { margin-bottom: 16px; }
+  .sidebar .navlabel { display: none; }
+  .sidebar .nav { gap: 3px; }
+  .sidebar .nav a { padding-top: 6px; padding-bottom: 6px; }
+  .sidebar .utilitynav { padding-top: 10px; }
+  .sidebarfoot > div { display: none; }   /* "Built on Frost": the page footer says it too */
+}
+@media (max-height: 700px) {
+  .sidebar .nav a { padding-top: 4px; padding-bottom: 4px; }
+  .sidebarfoot .version { display: none; }
+}

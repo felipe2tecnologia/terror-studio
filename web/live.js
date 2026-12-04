@@ -186,7 +186,10 @@ export class LiveView extends EventTarget {
     const ends = [...row.children].filter(e => e !== strip).reduce((t, e) => t + (e.offsetWidth || 0), 0);
     const shape = b => gearShape(b.dataset.kind, b.dataset.size), n = blocks.length;
     const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0), tallest = Math.max(...blocks.map(b => shape(b)[1]));
-    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
+    // Terror: on a computer the nine blocks always fit the board (no sideways scroll); pedals get smaller instead.
+    // Phones (900 px and less) keep Frost's minimum and scroll.
+    const narrow = typeof innerWidth === 'number' && innerWidth <= 900;
+    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = narrow ? 196 : 80;
     let U = minU, gapPx = 18;
     for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
       gapPx = Math.max(14, Math.min(26, Math.round(0.07 * U))) + (isColor() ? Math.round(0.035 * U) : 0);   // room for the jacks on the sides
