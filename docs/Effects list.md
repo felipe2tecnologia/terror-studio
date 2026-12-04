@@ -139,7 +139,7 @@ DSP LIMIT.
 | NAM | Nam Fcm Capture | MODEL, GAIN, LEVEL, BASS, MIDDLE, TREBLE, QUALITY | — |
 | US-DLX | US Deluxe Clean | GAIN, BASS, MID, TREBLE, BRIGHT, MASTER, LEVEL | Fender '65 Deluxe Reverb |
 | US-DBL | US Double Clean | GAIN, BASS, MID, TREBLE, BRIGHT, MASTER, LEVEL | Fender Twin Reverb |
-| CHIME | Brit Chime 30 | GAIN, BASS, MID, TREBLE, CUT, MASTER, LEVEL | Vox AC30 Top Boost |
+| CHIME | Brit Chime 30: CUT progressively darkens the upper range | GAIN, BASS, MID, TREBLE, CUT, MASTER, LEVEL | Vox AC30 Top Boost |
 | JAZZ | Jazz Clean 120 | GAIN, BASS, MID, TREBLE, BRIGHT, MASTER, LEVEL | Roland JC-120 |
 | UK-800 | Brit 800 Crunch | GAIN, BASS, MID, TREBLE, PRESENCE, MASTER, LEVEL | Marshall JCM800 |
 | CALI | Cali High Gain | GAIN, BASS, MID, TREBLE, PRESENCE, MASTER, LEVEL | Mesa/Boogie Dual Rectifier |
@@ -150,6 +150,11 @@ The amp heads are amps only: add an IR block after them for the cabinet. NAM
 plays a converted capture (FCM) chosen by MODEL; captures are added on the
 website. With single-coil pickups, see [Single coils and humbuckers](User%20Guide.md#single-coils-and-humbuckers).
 
+UK-800, CALI and BROWN use additional downsampling rejection to reduce digital
+fold-back at high gain. Their upper treble is slightly softer; the clean
+heads retain their existing downsampling filter. Amp models remain compact
+approximations, and high-gain aliasing is reduced rather than eliminated.
+
 ## Pitch
 
 | Label | Sound / function | Controls | Inspired by |
@@ -159,6 +164,11 @@ website. With single-coil pickups, see [Single coils and humbuckers](User%20Guid
 | BASS | Bass Simulator: a bass line from the guitar, one octave down, as analog octave dividers do it; SUB is the octave below, DRY the guitar, TONE rounds it. Single notes only | SUB, DRY, TONE, LEVEL | Boss OC-2 style octave divider |
 
 ## Common controls
+
+BLUESY, HORSE, BREAK, MOUSE and PLUS use block processing to reduce repeated
+control calculations while retaining their filters and antialiased clipping.
+Their controls and preset format are unchanged. Drive model changes clear
+cached coefficients before processing the new model.
 
 | Control | How to use it |
 |---|---|

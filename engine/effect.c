@@ -526,6 +526,22 @@ void frost_instance_reset_history(FrostInstance *s)
 }
 FROST_HOT static float effect_smooth(float current,float target)
 { return current+0.004525f*(target-current); }
+/* A float glide can stop just below an IR cutoff boundary (for example
+ * 19999.785 Hz when HIGH CUT targets its 20000 Hz off value). At that fixed
+ * point use the requested cutoff, so off/on endpoints remain reachable.
+ * Keep the glide and the stored smoothing state unchanged. */
+static inline __attribute__((always_inline)) float ir_cut_value(const FrostInstance *s,unsigned p)
+{
+    const float current=s->current[p],target=s->target[p];
+    return effect_smooth(current,target)==current?target:current;
+}
+/* Keep this control resolution out of the resident fallback mixer. Its
+ * placement affects following DSP-flash code and physical chain timing. */
+const float *frost_ir_cut_current(FrostInstance *s,const float *in,float *out);
+FROST_XCODE FROST_NOINLINE const float *frost_ir_cut_current(FrostInstance *s,const float *in,float *out)
+{
+    return frost_ir_cut_block(s->state.ir_cut.cut,ir_cut_value(s,1),ir_cut_value(s,2),in,out);
+}
 /* 27a: one out-of-line copy (was inlined at four sites) bounds DSP flash;
  * arithmetic is entirely inside this function, so results are unchanged. */
 FROST_HOT FROST_CORE FROST_NOINLINE static float instance_step(FrostInstance *s,const FrostEffect *d,float input)
@@ -658,10 +674,16 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_ir_f
 #endif
 {
     float y[FROST_IR_FFT_BLOCK];unsigned n;FrostIR *ir=s->state.ir;
+#if defined(FROST_IR_LINK) && defined(__arm__) && defined(GP5_FIRMWARE)
+    /* The shared cutoff resolver removes 20 bytes of argument setup here.
+     * Keep this cold fallback mixer at 328 bytes on the pinned compiler:
+     * following resident code has measured layout-sensitive reverb timing. */
+    __asm__ volatile(".rept 10\n\tnop\n\t.endr");
+#endif
     if(instance_settled(s,d)){
         const float wet=s->wet,level=s->current[0];
         frost_ir_fft_block(ir,x,y);
-        (void)frost_ir_cut_block(s->state.ir_cut.cut,s->current[1],s->current[2],y,y);   /* 32c LOW/HIGH CUT */
+        (void)frost_ir_cut_current(s,y,y);   /* LOW/HIGH CUT */
         s->current[FROST_PARAMETERS]=s->wet_target;s->suspended=0;
         for(n=0;n<FROST_IR_FFT_BLOCK;++n){
             float in=x[n];
@@ -671,7 +693,7 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_ir_f
         return FROST_IR_FFT_BLOCK;
     }
     frost_ir_fft_block(ir,x,y);
-    (void)frost_ir_cut_block(s->state.ir_cut.cut,s->current[1],s->current[2],y,y);
+    (void)frost_ir_cut_current(s,y,y);
     frost_ir_fft_replay=y;
     for(n=0;n<FROST_IR_FFT_BLOCK;++n){
         x[n]=instance_step(s,d,x[n]);
@@ -704,7 +726,7 @@ FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM unsigned frost_instance_ir_remote(Frost
         for(n=0;n<FROST_IR_FFT_BLOCK;++n){x[n]=instance_step(s,d,x[n]);if(!frost_signal_valid(x[n]))return n;}
         return FROST_IR_FFT_BLOCK;
     }
-    y=frost_ir_cut_block(s->state.ir_cut.cut,s->current[1],s->current[2],y,cut);   /* 32c LOW/HIGH CUT */
+    y=frost_ir_cut_current(s,y,cut);   /* LOW/HIGH CUT */
     if(instance_settled(s,d)){
         const float wet=s->wet,level=s->current[0];
         s->current[FROST_PARAMETERS]=s->wet_target;s->suspended=0;

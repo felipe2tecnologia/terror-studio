@@ -73,9 +73,24 @@ class IrLinkTests(unittest.TestCase):
         ref=conv(x[64*1420-512:64*1500],self.h[:128])[512:];tail=y[-64*20:];want=[lvl*v for v in ref[-64*20:]]   # fallback: first 128 taps
         peak=max(abs(v) for v in want);self.assertLess(max(abs(a-b) for a,b in zip(tail,want))/peak,1e-4)  # local, undelayed
     def test_slave_byte_lag_is_found(self):
-        for lag in (1,3,5,8):
+        for lag in (1,2,3,5,8,9,15,31,32):
             c=self.setup();c.ln_set(lag,1,0);x=tone(64*600);self.run_blocks(x)
             self.assertEqual(c.ln_remote(),1,lag);self.assertEqual(c.ln_stat(9),0,lag)
+    def test_sequential_payload_words_at_every_slave_offset(self):
+        c=self.c
+        for lag in range(33):
+            words=(ct.c_uint32*64)()
+            self.assertEqual(c.ln_payload_words(lag,words),1,lag)
+            self.assertEqual(list(words),[0x80000000^((i*0x9e3779b9)&0xffffffff) for i in range(64)],lag)
+    def test_high_cut_off_after_a_live_edit_is_unfiltered(self):
+        c=self.setup([1.0]);c.ln_parameter.argtypes=[ct.c_uint,ct.c_uint,ct.c_float]
+        self.assertEqual(c.ln_parameter(0,2,4000.0),1)
+        self.run_blocks([],blocks=700)
+        self.assertEqual(c.ln_parameter(0,2,20000.0),1)
+        x=[0.25*math.sin(2*math.pi*19000*i/44100) for i in range(64*800)]
+        y=self.run_blocks(x);tail=y[-64*200:];ref=x[-64*200-128:-128];level=c.ln_level(0)
+        gain=10*math.log10(sum(v*v for v in tail)/sum((v*level)**2 for v in ref))
+        self.assertAlmostEqual(gain,0.0,delta=0.03)
     def test_a_late_controller_frame_is_refused_not_played(self):
         c=self.setup();x=tone(64*900);self.run_blocks(x[:64*700]);bad=c.ln_stat(1)
         c.ln_set(0,1,1);y=self.run_blocks(x[64*700:64*706])           # one exchange without the controller's work

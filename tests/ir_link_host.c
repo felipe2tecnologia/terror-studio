@@ -83,6 +83,29 @@ API int ln_load(unsigned slot,const float *h,unsigned taps)
     return frost_ir_load(frost_chain.slots[slot].state.ir,h,taps);
 }
 API float ln_level(unsigned slot){return frost_chain.slots[slot].target[0];}
+API unsigned ln_parameter(unsigned slot,unsigned p,float value){return frost_chain_set(&frost_chain,slot,p,value);}
+/* Last complete payload, immediately before TAG: exercise every permitted
+ * slave offset, including the end of the allocated RX frame. */
+API unsigned ln_payload_words(unsigned lag,uint32_t *out)
+{
+    unsigned i,b,offset=lag+4u*(1u+FROST_IRL_W_TAG-FROST_IRL_BLOCK);
+    uint8_t *bytes=(uint8_t *)frost_irl_host_rx;const uint8_t *p=bytes+offset;
+    if(lag>FROST_IRL_PAD)return 0;
+    memset(bytes,0xa5,sizeof frost_irl_host_rx);
+    for(i=0;i<FROST_IRL_BLOCK;++i){
+        uint32_t value=0x80000000u^(i*0x9e3779b9u);
+        for(b=0;b<4u;++b)bytes[offset+4u*i+b]=(uint8_t)(value>>(8u*b));
+    }
+    if(!((uintptr_t)p&3u)){
+        const uint32_t *words=(const uint32_t *)(const void *)p;
+        for(i=0;i<FROST_IRL_BLOCK;++i)out[i]=words[i];
+    }else{
+        FrostIrlReader reader=frost_irl_reader(p);
+        for(i=0;i<FROST_IRL_BLOCK;++i)out[i]=frost_irl_next(&reader);
+        if((const uint8_t *)reader.word>bytes+sizeof frost_irl_host_rx)return 0;
+    }
+    return 1;
+}
 static void ln_wire(void)
 {
 #ifdef FROST_USB_AUDIO

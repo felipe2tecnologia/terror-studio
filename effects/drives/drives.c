@@ -1,10 +1,23 @@
 #include "drives.h"
+#include <stddef.h>
 #include "../common/frost_dsp.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 /* Component values quoted in comments follow public circuit analyses listed
  * in README.md. Values are normalized: 1.0 ~ a hot pickup peak. */
-void frost_drive_reset(FrostDrive *s){unsigned i;for(i=0;i<FROST_DRIVE_STATE;++i)s->z[i]=0.0f;}
+/* Clear history and the cache tag together; leave keys/coefficients lazy.
+ * Separate stores enlarged eight reset wrappers and shifted later DSP-flash
+ * code during an IR/reverb timing regression. The pinned ARM compiler emits
+ * an 8-byte zero-fill wrapper; 8 bytes of padding retain the previous total
+ * reset-code size and following hot-code addresses. Reset is outside steady
+ * processing. Audit the linked boot prefix and IR/reverb addresses on changes. */
+void frost_drive_reset(FrostDrive *s)
+{
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    __asm__ volatile("nop\n\tnop\n\tnop\n\tnop");
+#endif
+    __builtin_memset(s,0,offsetof(FrostDrive,kc)+offsetof(FrostKnobCache,tag)+sizeof s->kc.tag);
+}
 static float drive_out(float y){return frost_rail(y,8.0f);}
 
 /* TS808/TS9: non-inverting clipping amp. Only content above the 720 Hz
@@ -53,57 +66,89 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ts) float frost_ts_sample(FrostDrive *s,float
  * low-frequency content retained (no TS mid hump), asymmetric first-stage
  * clipping, harder second stage, ~72 Hz bass lift and ~5 kHz roll-off, then
  * a treble shelf TONE that cuts or boosts above ~1.5 kHz. */
-FROST_HOT FROST_NOINLINE FROST_OVL(bd2) float frost_bd2_sample(FrostDrive *s,float x,const float *p)
+static inline __attribute__((always_inline)) void bd2_knobs(FrostDrive *s,const float *p)
 {
-    float v,low,hi;
     if(frost_knobs_changed(&s->kc,p,3u)){   /* 9-slot work: knob-derived values */
         float t=p[0]*0.01f,tone=p[1]*0.01f;
         s->c[0]=1.5f+30.0f*t*t;s->c[1]=frost_soft_clip(0.15f);s->c[2]=1.2f+14.0f*t;
         s->c[3]=(2.0f*tone-1.0f)*0.9f;s->c[4]=frost_level(p[2]);
     }
-    v=frost_hp(&s->z[0],x,frost_onepole(60.0f))*s->c[0];
-    v=frost_soft_clip_aa(&s->z[6],v+0.15f)-s->c[1];   /* 32d: ADAA1 */
-    v=frost_lp(&s->z[1],v,frost_onepole(6000.0f))*s->c[2];
+}
+static inline __attribute__((always_inline)) float bd2_step(FrostDrive *s,float x,const float *c)
+{
+    float v,low,hi;
+
+    v=frost_hp(&s->z[0],x,frost_onepole(60.0f))*c[0];
+    v=frost_soft_clip_aa(&s->z[6],v+0.15f)-c[1];   /* 32d: ADAA1 */
+    v=frost_lp(&s->z[1],v,frost_onepole(6000.0f))*c[2];
     v=0.8f*frost_hard_clip_aa(&s->z[8],v*(1.0f/0.8f));
     low=frost_lp(&s->z[2],v,frost_onepole(72.0f));v+=0.6f*low;
     v=frost_lp(&s->z[3],v,frost_onepole(5000.0f));
     hi=v-frost_lp(&s->z[5],v,frost_onepole(1500.0f));
-    v+=s->c[3]*hi;
+    v+=c[3]*hi;
     v=frost_hp(&s->z[4],v,frost_onepole(25.0f));
-    return drive_out(0.75f*v*s->c[4]);
+    return drive_out(0.75f*v*c[4]);
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(bd2) void frost_bd2_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive *s=(FrostDrive *)state;float c[5];unsigned i;(void)p_start;bd2_knobs(s,p);
+    c[0]=s->c[0];c[1]=s->c[1];c[2]=s->c[2];c[3]=s->c[3];c[4]=s->c[4];
+    for(i=0;i<n;++i)y[i]=bd2_step(s,x[i],c);
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(bd2) float frost_bd2_sample(FrostDrive *s,float x,const float *p)
+{bd2_knobs(s,p);return bd2_step(s,x,s->c);}
 /* Klon-style: clean path summed with a gained, mid-emphasized path that is
  * hard clipped by germanium diodes to ground; the dual-gang GAIN raises the
  * dirty path while reducing clean blend. 18 V rails: generous headroom.
  * TREBLE is an active high shelf (cut..boost). */
-FROST_HOT FROST_NOINLINE FROST_OVL(klon) float frost_klon_sample(FrostDrive *s,float x,const float *p)
+typedef struct {float drive,clean,dirty,tone,level;} FrostKlonCoef;
+static inline __attribute__((always_inline)) void klon_coef(FrostKlonCoef *c,const float *p)
 {
-    float t=p[0]*0.01f,d,sum,hi,tr=p[1]*0.01f;
-    d=(x+1.5f*frost_hp(&s->z[0],x,frost_onepole(400.0f)))*(1.0f+60.0f*t*t);
-    d=6.0f*frost_soft_clip_aa(&s->z[6],d*(1.0f/6.0f));      /* 32d: ADAA1 */
+    float t=p[0]*0.01f,tr=p[1]*0.01f;
+    c->drive=1.0f+60.0f*t*t;c->clean=1.0f-0.8f*t;c->dirty=0.2f+0.8f*t;
+    c->tone=(2.2f*tr-1.0f)*0.8f;c->level=frost_level(p[2]);
+}
+static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float x,const FrostKlonCoef *c)
+{
+    float d,sum,hi;
+    d=(x+1.5f*frost_hp(&s->z[0],x,frost_onepole(400.0f)))*c->drive;
+    d=6.0f*frost_soft_clip_aa(&s->z[6],d*(1.0f/6.0f));
     d=0.35f*frost_germanium_clip_aa(&s->z[8],d*(1.0f/0.35f))*2.2f;
     d=frost_lp(&s->z[1],d,frost_onepole(4500.0f));
-    sum=x*(1.0f-0.8f*t)+d*(0.2f+0.8f*t);
-    hi=sum-frost_lp(&s->z[2],sum,frost_onepole(1200.0f));
-    sum+=(2.2f*tr-1.0f)*0.8f*hi;
+    sum=x*c->clean+d*c->dirty;
+    hi=sum-frost_lp(&s->z[2],sum,frost_onepole(1200.0f));sum+=c->tone*hi;
     sum=frost_hp(&s->z[3],sum,frost_onepole(20.0f));
-    return drive_out(sum*frost_level(p[2]));
+    return drive_out(sum*c->level);
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(klon) void frost_klon_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive *s=(FrostDrive *)state;FrostKlonCoef c;unsigned i;(void)p_start;klon_coef(&c,p);
+    for(i=0;i<n;++i)y[i]=klon_step(s,x[i],&c);
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(klon) float frost_klon_sample(FrostDrive *s,float x,const float *p)
+{FrostKlonCoef c;klon_coef(&c,p);return klon_step(s,x,&c);}
 /* Bluesbreaker-style: op-amp stage with two series diodes per direction in the
  * feedback loop (higher, softer threshold than TS), flat low end (no 720 Hz
  * pre-filter), then a passive tilt TONE and recovery stage. */
-FROST_HOT FROST_NOINLINE FROST_OVL(bb) float frost_bluesbreaker_sample(FrostDrive *s,float x,const float *p)
+typedef struct {float drive,tone,level;} FrostBbCoef;
+static inline __attribute__((always_inline)) float bb_step(FrostDrive *s,float x,const FrostBbCoef *c)
 {
-    float t=p[0]*0.01f,hp,v,y,lp,tone=p[1]*0.01f;
+    float hp,v,y,lp;
     hp=frost_hp(&s->z[0],x,frost_onepole(50.0f));
-    v=frost_lp(&s->z[1],hp*(2.0f+60.0f*t*t),frost_onepole(8000.0f));
-    y=hp+0.9f*frost_soft_clip_aa(&s->z[6],v*(1.0f/0.9f));   /* 32d: ADAA1 */
-    lp=frost_lp(&s->z[2],y,frost_onepole(1000.0f));
-    y=lp+(0.25f+1.5f*tone)*(y-lp);
-    y=frost_lp(&s->z[3],y,frost_onepole(7000.0f));
-    y=frost_hp(&s->z[4],y,frost_onepole(20.0f));
-    return drive_out(0.6f*y*frost_level(p[2]));
+    v=frost_lp(&s->z[1],hp*c->drive,frost_onepole(8000.0f));
+    y=hp+0.9f*frost_soft_clip_aa(&s->z[6],v*(1.0f/0.9f));
+    lp=frost_lp(&s->z[2],y,frost_onepole(1000.0f));y=lp+c->tone*(y-lp);
+    y=frost_lp(&s->z[3],y,frost_onepole(7000.0f));y=frost_hp(&s->z[4],y,frost_onepole(20.0f));
+    return drive_out(0.6f*y*c->level);
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(bb) void frost_bluesbreaker_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive *s=(FrostDrive *)state;FrostBbCoef c;float t=p[0]*0.01f,tone=p[1]*0.01f;unsigned i;(void)p_start;
+    c.drive=2.0f+60.0f*t*t;c.tone=0.25f+1.5f*tone;c.level=frost_level(p[2]);
+    for(i=0;i<n;++i)y[i]=bb_step(s,x[i],&c);
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(bb) float frost_bluesbreaker_sample(FrostDrive *s,float x,const float *p)
+{FrostBbCoef c;float t=p[0]*0.01f;c.drive=2.0f+60.0f*t*t;c.tone=0.25f+1.5f*(p[1]*0.01f);c.level=frost_level(p[2]);return bb_step(s,x,&c);}
 /* OCD-style: JFET input, overdriven op-amp (slightly asymmetric rail
  * saturation), then MOSFET clipping (higher, rounder knee than silicon
  * diodes) and a variable high-cut TONE. PEAK HP: more gain, output and a
@@ -161,9 +206,8 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_AUDIO_RAM float frost_ds1_sample(Frost
  * above 1.5 kHz) is limited by gain-bandwidth (bandwidth ~1 MHz/gain falls as
  * DIST rises), silicon diodes hard clipping to ground, passive RC FILTER
  * (1.5k+100k, 3.3 nF). Frost reverses FILTER so higher = brighter. */
-FROST_HOT FROST_NOINLINE FROST_OVL(rat) float frost_rat_sample(FrostDrive *s,float x,const float *p)
+static inline __attribute__((always_inline)) void rat_knobs(FrostDrive *s,const float *p)
 {
-    float v;
     if(frost_knobs_changed(&s->kc,p,3u)){   /* 9-slot work: knob-derived values */
         float t=p[0]*0.01f,rd=100e3f*t*t,g,fc,r;
         s->c[0]=rd*(1.0f/560.0f);s->c[1]=rd*(1.0f/47.0f);
@@ -171,31 +215,56 @@ FROST_HOT FROST_NOINLINE FROST_OVL(rat) float frost_rat_sample(FrostDrive *s,flo
         r=1.5e3f+100e3f*(1.0f-p[1]*0.01f);fc=frost_clampf(1.0f/(2.0f*FROST_PI*r*3.3e-9f),400.0f,16000.0f);s->c[3]=frost_onepole(fc);
         s->c[4]=frost_level(p[2]);
     }
-    v=x+s->c[0]*frost_hp(&s->z[0],x,frost_onepole(60.0f))+s->c[1]*frost_hp(&s->z[1],x,frost_onepole(1540.0f));
-    v=frost_lp(&s->z[2],v,s->c[2]);
+}
+static inline __attribute__((always_inline)) float rat_step(FrostDrive *s,float x,const float *c)
+{
+    float v;
+
+    v=x+c[0]*frost_hp(&s->z[0],x,frost_onepole(60.0f))+c[1]*frost_hp(&s->z[1],x,frost_onepole(1540.0f));
+    v=frost_lp(&s->z[2],v,c[2]);
     v=4.0f*frost_soft_clip_aa(&s->z[6],v*0.25f);          /* 32d: ADAA1 */
     v=0.55f*frost_hard_clip_aa(&s->z[8],v*(1.0f/0.55f));
-    v=frost_lp(&s->z[3],v,s->c[3]);
+    v=frost_lp(&s->z[3],v,c[3]);
     v=frost_hp(&s->z[4],v,frost_onepole(20.0f));
-    return drive_out(1.2f*v*s->c[4]);
+    return drive_out(1.2f*v*c[4]);
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(rat) void frost_rat_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive *s=(FrostDrive *)state;float c[5];unsigned i;(void)p_start;rat_knobs(s,p);
+    c[0]=s->c[0];c[1]=s->c[1];c[2]=s->c[2];c[3]=s->c[3];c[4]=s->c[4];
+    for(i=0;i<n;++i)y[i]=rat_step(s,x[i],c);
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(rat) float frost_rat_sample(FrostDrive *s,float x,const float *p)
+{rat_knobs(s,p);return rat_step(s,x,s->c);}
 /* Distortion+-style: 741 stage whose DIST pot sets both gain (1+1M/(4.7k+R))
  * and the high-pass corner (47 nF), GBW roll-off, germanium diodes clipping to
  * ground, fixed 1 nF high-cut. No tone control by design. */
-FROST_HOT FROST_NOINLINE FROST_OVL(distplus) float frost_distplus_sample(FrostDrive *s,float x,const float *p)
+static inline __attribute__((always_inline)) void distplus_knobs(FrostDrive *s,const float *p)
 {
-    float v;
     if(frost_knobs_changed(&s->kc,p,2u)){   /* 9-slot work: knob-derived values */
         float t=p[0]*0.01f,rp=1e6f*(1.0f-t)*(1.0f-t),rt=4.7e3f+rp,g=1.0f+1e6f/rt,fc;
         fc=1.0f/(2.0f*FROST_PI*rt*47e-9f);
         s->c[0]=g-1.0f;s->c[1]=frost_onepole(fc);s->c[2]=frost_onepole(frost_clampf(1e6f/g,2000.0f,16000.0f));s->c[3]=frost_level(p[1]);
     }
-    v=x+s->c[0]*frost_hp(&s->z[0],x,s->c[1]);
-    v=frost_lp(&s->z[1],v,s->c[2]);
+}
+static inline __attribute__((always_inline)) float distplus_step(FrostDrive *s,float x,const float *c)
+{
+    float v;
+
+    v=x+c[0]*frost_hp(&s->z[0],x,c[1]);
+    v=frost_lp(&s->z[1],v,c[2]);
     v=3.5f*frost_soft_clip_aa(&s->z[6],v*(1.0f/3.5f));      /* 32d: ADAA1 */
     v=0.3f*frost_germanium_clip_aa(&s->z[8],v*(1.0f/0.3f));
     v=frost_lp(&s->z[2],v,frost_onepole(6000.0f));
     v=frost_hp(&s->z[3],v,frost_onepole(20.0f));
-    return drive_out(2.5f*v*s->c[3]);
+    return drive_out(2.5f*v*c[3]);
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(distplus) void frost_distplus_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive *s=(FrostDrive *)state;float c[4];unsigned i;(void)p_start;distplus_knobs(s,p);
+    c[0]=s->c[0];c[1]=s->c[1];c[2]=s->c[2];c[3]=s->c[3];
+    for(i=0;i<n;++i)y[i]=distplus_step(s,x[i],c);
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(distplus) float frost_distplus_sample(FrostDrive *s,float x,const float *p)
+{distplus_knobs(s,p);return distplus_step(s,x,s->c);}
 #include "../../engine/overlay_far_off.h"

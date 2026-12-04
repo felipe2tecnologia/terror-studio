@@ -8,7 +8,7 @@ typedef struct {
     float hp[3],low,mid,presence,bass,previous,aa[2],dc,envelope;
     float input_hp,inter_hp,drive,stage_drive,power_drive,bias,sag,mid_voice;
     float low_hz,high_hz,brightness,trim;
-    float zero;
+    float clip_skew;   /* 216*bias/(27+9*bias^2), fixed per voice */
     float tight;       /* second pre-clip high-pass, lead voices, base rate; was the stage count */
     uint32_t voice;
     float miller[3];   /* beta.10+: pre-clip low-pass per cascaded stage (lead voices) */

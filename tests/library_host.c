@@ -101,6 +101,9 @@ API int lib_block_matches(unsigned type,unsigned total,unsigned seed)
 static FrostBlockFn blk_entry(unsigned type)
 {
     switch(type){
+    case FROST_BD2:return frost_bd2_block;case FROST_KLON:return frost_klon_block;
+    case FROST_BLUESBREAKER:return frost_bluesbreaker_block;case FROST_RAT:return frost_rat_block;
+    case FROST_DISTPLUS:return frost_distplus_block;
     case FROST_TS:return frost_ts_block;case FROST_DD3:return frost_dd3_block;case FROST_GE7:return frost_ge7_block;
     case FROST_OCD:return frost_ocd_block;case FROST_MT2:return frost_mt2_block;case FROST_HM2:return frost_hm2_block;
     case FROST_FZ2:return frost_fz2_block;case FROST_TAPE:return frost_tape_block;case FROST_DM2:return frost_dm2_block;
@@ -132,6 +135,23 @@ API int lib_block_entry_matches(unsigned type,unsigned total,unsigned seed)
     }
     if(memcmp(&a,&b,sizeof a) && !frost_type_is_delay(type))return 2000000000;
     if(frost_type_is_delay(type) && memcmp(&blk_da,&blk_db,sizeof blk_da))return 2000000001;
+    return -1;
+}
+/* A slot's union survives model replacement. Matching knob values must not
+ * make the next drive reuse the previous drive's cached coefficients. */
+API int lib_drive_reset_reuse(unsigned from,unsigned to)
+{
+    const FrostEffect *a=frost_effect_find(from),*b=frost_effect_find(to);
+    FrostEffectState reused,fresh;float p[FROST_PARAMETERS+1]={50,50,50,0};unsigned i;
+    memset(&reused,0,sizeof reused);memset(&fresh,0,sizeof fresh);
+    a->reset(&reused);
+    for(i=0;i<1024u;++i)(void)a->sample(&reused,0.2f*(float)((int)(i%31u)-15)/15.0f,p);
+    b->reset(&reused);b->reset(&fresh);
+    for(i=0;i<4096u;++i){
+        float x=0.2f*(float)((int)(i%47u)-23)/23.0f;
+        float y=b->sample(&reused,x,p),z=b->sample(&fresh,x,p);
+        if(!(y>=-3.402823466e38f && y<=3.402823466e38f)||memcmp(&y,&z,sizeof y))return (int)i;
+    }
     return -1;
 }
 API unsigned lib_spring_samples(void){return frost_spring_samples();}

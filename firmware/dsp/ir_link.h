@@ -222,6 +222,28 @@ static inline __attribute__((always_inline)) uint32_t frost_irl_ld(const uint8_t
     if(!((uintptr_t)p&3u))return *(const uint32_t *)(const void *)p;
     return (uint32_t)v[0]|((uint32_t)v[1]<<8)|((uint32_t)v[2]<<16)|((uint32_t)v[3]<<24);
 }
+/* Sequential payload reader for a completed, unaligned RX frame. Every
+ * physical read is aligned: carry the preceding word and combine it with
+ * the next word instead of issuing four byte reads per payload word.
+ * The caller handles aligned payloads directly. Audio and USB payloads are
+ * followed by another frame word (the final TAG for USB), so the last aligned
+ * read stays inside the received frame even at the maximum slave byte lag.
+ * Use only after FINISH/BUSY and before the next exchange owns this buffer. */
+typedef struct {
+    const volatile uint32_t *word;uint32_t previous;unsigned right,left;
+} FrostIrlReader;
+static inline __attribute__((always_inline)) FrostIrlReader frost_irl_reader(const uint8_t *p)
+{
+    FrostIrlReader r;
+    r.right=(unsigned)((uintptr_t)p&3u)*8u;r.left=32u-r.right;
+    r.word=(const volatile uint32_t *)((uintptr_t)p&~(uintptr_t)3u);
+    r.previous=*r.word++;return r;
+}
+static inline __attribute__((always_inline)) uint32_t frost_irl_next(FrostIrlReader *r)
+{
+    const uint32_t next=*r->word++,value=(r->previous>>r->right)|(next<<r->left);
+    r->previous=next;return value;
+}
 /* The frame received in the last exchange: valid when its tag is the block
  * number two blocks back. Once per block (flash; LARGE is full). */
 void frost_irl_check(void);
@@ -268,7 +290,14 @@ FROST_AUDIO_RAM void frost_irl_check(void)
 #ifdef FROST_USB_AUDIO
     /* Snapshot before any new exchange can replace this RX buffer. */
     s->usb_direct_off=frost_irl_ld(r+4u*FROST_IRL_W_INFO)==1u;
-    for(o=0;o<FROST_IRL_BLOCK;++o)FROST_MEDIA_PLAY[o]=frost_irl_ld(r+4u*(FROST_IRL_W_USB+o));
+    {const uint8_t *usb=r+4u*FROST_IRL_W_USB;
+     if(!((uintptr_t)usb&3u)){
+         const uint32_t *words=(const uint32_t *)(const void *)usb;
+         for(o=0;o<FROST_IRL_BLOCK;++o)FROST_MEDIA_PLAY[o]=words[o];
+     }else{
+         FrostIrlReader reader=frost_irl_reader(usb);
+         for(o=0;o<FROST_IRL_BLOCK;++o)FROST_MEDIA_PLAY[o]=frost_irl_next(&reader);
+     }}
 #endif
 }
 /* Coefficient sideband chunk: a stream the controller has not loaded first,
@@ -350,8 +379,10 @@ FROST_AUDIO_RAM const float *frost_irl_stream(FrostIR *ir,const float *x)
         k=s->scale[j]*(1.0f/FROST_IRL_OUT_SHIFT);
         if(!((uintptr_t)r&3u)){const int32_t *rw=(const int32_t *)(const void *)r;
             for(n=0;n<FROST_IRL_BLOCK;++n){t[n]=(int32_t)(x[n]*FROST_IRL_IN_SCALE);h[n]=(float)rw[n]*k;}}
-        else for(n=0;n<FROST_IRL_BLOCK;++n){const volatile uint8_t *q=(const volatile uint8_t *)(r+4u*n);
-            t[n]=(int32_t)(x[n]*FROST_IRL_IN_SCALE);h[n]=(float)(int32_t)((uint32_t)q[0]|((uint32_t)q[1]<<8)|((uint32_t)q[2]<<16)|((uint32_t)q[3]<<24))*k;}
+        else{FrostIrlReader reader=frost_irl_reader(r);
+            for(n=0;n<FROST_IRL_BLOCK;++n){
+                t[n]=(int32_t)(x[n]*FROST_IRL_IN_SCALE);h[n]=(float)(int32_t)frost_irl_next(&reader)*k;
+            }}
         if(g==1.0f)y=h;
         else{step=(1.0f-g)*(1.0f/FROST_IRL_BLOCK);for(n=0;n<FROST_IRL_BLOCK;++n){g+=step;y[n]=h[n]*g;}g=1.0f;}
     }else{

@@ -38,7 +38,10 @@ class IRCutTests(unittest.TestCase):
         n=64
         for _ in range(blocks):a=(F*n)();ya=(F*n)();yb=(F*n)();self.c.c_block(a,ya,yb,n,0)
     def gain_db(self,hz,low,high,blocks=200):
-        self.chain(low,high);c=self.c;n=64;out=[];inp=[]
+        self.chain(low,high)
+        return self.routed_gain_db(hz,blocks)
+    def routed_gain_db(self,hz,blocks=200):
+        c=self.c;n=64;out=[];inp=[]
         for b in range(blocks):
             x=[0.25*math.sin(2*math.pi*hz*(b*n+i)/44100) for i in range(n)]
             a=(F*n)(*x);ya=(F*n)();yb=(F*n)();c.c_block(a,ya,yb,n,0)
@@ -57,6 +60,19 @@ class IRCutTests(unittest.TestCase):
         self.assertLess(self.gain_db(16000,None,4000.0),-20.0)
         self.assertGreater(self.gain_db(500,None,4000.0),-0.1)
         both=self.gain_db(1000,100.0,8000.0);self.assertGreater(both,-0.2);self.assertLess(both,0.1)
+    def test_cutoff_boundary_edits_reach_the_requested_filter_state(self):
+        self.chain(None,4000.0)
+        self.assertEqual(self.c.c_set(0,2,20000.0),1)
+        self.run_silence(400)
+        self.assertAlmostEqual(self.routed_gain_db(19000),0.0,delta=0.03)
+        self.chain(None,0.0)  # a stored legacy off value
+        self.assertEqual(self.c.c_set(0,2,1000.0),1)
+        self.run_silence(400)
+        self.assertAlmostEqual(self.routed_gain_db(1000),-3.01,delta=0.4)
+        self.chain(0.0,None)
+        self.assertEqual(self.c.c_set(0,1,20.0),1)
+        self.run_silence(400)
+        self.assertAlmostEqual(self.routed_gain_db(20,2000),-3.01,delta=0.4)
     def test_moving_cutoffs_stay_finite(self):
         c=self.c;self.chain(None,None);n=64
         for b in range(300):

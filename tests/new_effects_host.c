@@ -1,4 +1,5 @@
 #include "library_host.c"
+#include "sl100_reference.h"
 static FrostInstance ne_instance;
 static FrostDelay ne_delay;
 API void ne_reset(unsigned type)
@@ -8,6 +9,14 @@ API void ne_reset(unsigned type)
 /* beta.14: SL-100 settled block kernel in 64-sample blocks (compare with ne_render). */
 API void ne_render_sl100_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_sl100_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+API void ne_render_sl100_chunked(const float *x,float *y,unsigned n,unsigned chunk)
+{unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_sl100_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+API void ne_render_sl100_reference(const float *x,float *y,unsigned n)
+{unsigned i;for(i=0;i<n;++i)y[i]=sl100_reference_sample(&ne_instance.state.sl100,x[i],ne_instance.current);}
+API void ne_head_clip_pair(float *x,float bias)
+{frost_head_clip2b(x,x+1,bias,216.0f*bias/(27.0f+9.0f*bias*bias),frost_soft_clip(bias));}
+API void ne_render_amphead_chunked(const float *x,float *y,unsigned n,unsigned chunk)
+{unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_amphead_block(&ne_instance.state.amphead,x+i,y+i,m,ne_instance.current,0);}}
 API void ne_stereo(unsigned output,unsigned route_ok){frost_stereo_output=output;frost_side_route_ok=route_ok;}
 API void ne_render_stereo(const float *x,float *l,float *r,unsigned n)
 {
