@@ -15,7 +15,7 @@ import fcm_files as F
 from test_fcm import model,crc_of,words
 FCM,EQ,TS,RV6,PING,EMPTY=33,2,9,19,60,255
 IR,DELUXE,CHIME,SL100=3,45,47,61   # native amp heads: no STEREO, two in a row are a pair
-STEREO=6
+STEREO=7   # Frost 0.2.0: parameter 6 is NAM QUALITY
 FS=44100
 N=12000
 CUT=6000   # after the switch-on fades: compare the settled part
@@ -31,8 +31,8 @@ class PairChain(unittest.TestCase):
         c.lib_bound.restype=ct.c_float;c.lib_parameter_name.restype=ct.c_char_p
     def tearDown(self):self.c.lib_stereo(0)
     def chain(self,types,params=None):
-        c=self.c;types=list(types)+[EMPTY]*(6-len(types));c.lib_init(0);a=(ct.c_uint*6)(*types)
-        self.assertEqual(c.lib_configure(0,a,6),1,types)
+        c=self.c;types=list(types)+[EMPTY]*(9-len(types));c.lib_init(0);a=(ct.c_uint*9)(*types)
+        self.assertEqual(c.lib_configure(0,a,9),1,types)
         for slot,t in enumerate(types):
             for p,v in (params or {}).get(slot,{}).items():self.assertEqual(c.lib_set(0,slot,p,v),1,(slot,p,v))
             if t!=EMPTY:self.assertEqual(c.lib_enable(0,slot,1),1)
@@ -50,7 +50,7 @@ class PairChain(unittest.TestCase):
     A={1:-6.0};Bp={1:9.0,STEREO:1}
     def test_registry_and_catalog(self):
         c=self.c
-        self.assertEqual(c.lib_parameter_count(FCM),7);self.assertEqual(c.lib_parameter_name(FCM,STEREO),b'STEREO')
+        self.assertEqual(c.lib_parameter_count(FCM),8);self.assertEqual(c.lib_parameter_name(FCM,STEREO),b'STEREO')
         self.assertEqual([c.lib_bound(FCM,STEREO,i) for i in range(3)],[0.,1.,0.])
         p=json.loads((ROOT/'web/effects.json').read_text())['effects'][str(FCM)]['params'][STEREO]
         self.assertEqual((p['name'],p['min'],p['max'],p['initial'],p['labels']),('STEREO',0,1,0,['OFF','ON']))
@@ -58,7 +58,7 @@ class PairChain(unittest.TestCase):
         x=sine();ya=self.mono([FCM],{0:self.A},x);yb=self.mono([FCM],{0:{1:9.0}},x)
         self.assertGreater(energy([u-v for u,v in zip(ya[CUT:],yb[CUT:])]),1e-3)   # the two really differ
         self.c.lib_stereo(1);self.chain([FCM,FCM],{0:self.A,1:self.Bp});L,R=self.run_(x)
-        self.assertEqual(self.pair_state(),(1,1,1,0));self.assertEqual(self.side_state(),(6,1))
+        self.assertEqual(self.pair_state(),(1,1,1,0));self.assertEqual(self.side_state(),(9,1))
         self.close(L[CUT:],ya[CUT:],what='left = first AMP');self.close(R[CUT:],yb[CUT:],what='right = second AMP')
     def test_mono_output_blends_the_two(self):
         x=sine();ya=self.mono([FCM],{0:self.A},x);yb=self.mono([FCM],{0:{1:9.0}},x)
@@ -78,11 +78,11 @@ class PairChain(unittest.TestCase):
     def test_other_blocks_after_the_pair_fold_or_keep_it(self):
         self.c.lib_stereo(1)
         self.chain([FCM,FCM,TS],{0:self.A,1:self.Bp});L,R=self.run_(sine())
-        self.assertEqual(self.side_state(),(6,0));self.assertEqual(L,R)                     # a drive after it: mono
+        self.assertEqual(self.side_state(),(9,0));self.assertEqual(L,R)                     # a drive after it: mono
         self.chain([FCM,FCM,RV6],{0:self.A,1:self.Bp});L,R=self.run_(sine())
-        self.assertEqual(self.side_state(),(6,1));self.assertGreater(energy([u-v for u,v in zip(L,R)]),1e-3)
+        self.assertEqual(self.side_state(),(9,1));self.assertGreater(energy([u-v for u,v in zip(L,R)]),1e-3)
         self.chain([FCM,FCM,EQ],{0:self.A,1:self.Bp});L,R=self.run_(sine())             # an EQ after it: mono (no room to filter the side)
-        self.assertEqual(self.side_state(),(6,0));self.assertEqual(L,R)
+        self.assertEqual(self.side_state(),(9,0));self.assertEqual(L,R)
     def test_a_switched_off_amp_hands_its_side_to_the_other(self):
         x=sine();self.c.lib_stereo(1);self.chain([FCM,FCM],{0:self.A,1:self.Bp});self.run_(x)
         self.assertEqual(self.c.lib_enable(0,1,0),1);L,R=self.run_(x)
@@ -93,7 +93,7 @@ class PairChain(unittest.TestCase):
         x=sine();ya=self.mono([DELUXE],{},x);yb=self.mono([CHIME],{},x)
         self.assertGreater(energy([u-v for u,v in zip(ya[CUT:],yb[CUT:])]),1e-3)              # the two heads really differ
         self.c.lib_stereo(1);self.chain([DELUXE,CHIME]);L,R=self.run_(x)
-        self.assertEqual(self.pair_state(),(1,1,1,0));self.assertEqual(self.side_state(),(6,1))
+        self.assertEqual(self.pair_state(),(1,1,1,0));self.assertEqual(self.side_state(),(9,1))
         self.close(L[CUT:],ya[CUT:],what='left = first head');self.close(R[CUT:],yb[CUT:],what='right = second head')
     def test_two_native_heads_blend_in_mono(self):
         x=sine();ya=self.mono([DELUXE],{},x);yb=self.mono([SL100],{},x)
@@ -112,14 +112,14 @@ class PairChain(unittest.TestCase):
         self.assertEqual(self.pair_state(),(1,1,1,0));self.assertGreater(energy([u-v for u,v in zip(L,R)]),1e-3)
     def test_a_cabinet_after_the_heads_folds_to_mono(self):
         self.c.lib_stereo(1);self.chain([DELUXE,CHIME,IR]);L,R=self.run_(sine())             # one IR for both: mono
-        self.assertEqual(self.side_state(),(6,0));self.assertEqual(L,R)
+        self.assertEqual(self.side_state(),(9,0));self.assertEqual(L,R)
         self.chain([DELUXE,CHIME,RV6]);L,R=self.run_(sine())
-        self.assertEqual(self.side_state(),(6,1));self.assertGreater(energy([u-v for u,v in zip(L,R)]),1e-3)
+        self.assertEqual(self.side_state(),(9,1));self.assertGreater(energy([u-v for u,v in zip(L,R)]),1e-3)
     def test_ping_plays_mono_beside_a_pair(self):
         x=sine();self.c.lib_stereo(1)
         self.chain([FCM,FCM],{0:self.A,1:self.Bp});L,R=self.run_(x);side=[u-v for u,v in zip(L,R)]
         self.chain([FCM,FCM,PING],{0:self.A,1:self.Bp,2:{0:100,1:40,2:60}});L,R=self.run_(x)
-        self.assertEqual(self.side_state(),(6,1))
+        self.assertEqual(self.side_state(),(9,1))
         self.close([u-v for u,v in zip(L,R)],side,1e-5,'the side is the pair\'s, PING adds none')
 class Records(unittest.TestCase):
     @classmethod
