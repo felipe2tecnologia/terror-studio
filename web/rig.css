@@ -847,8 +847,10 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 #view-presets .libcardtext b { font-size: 13.5px; font-weight: 700; }
 #view-presets .libcardtext small { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
 #view-presets .libcard.disabled, #view-presets:has(#backup:disabled) #backup-card { opacity: .45; pointer-events: none; }
-#view-presets .libimportslot { display: grid; gap: 4px; }
-#view-presets .libimportslot select { height: 36px; }
+#view-presets .libimportslot { display: grid; gap: 4px; min-width: 0; }
+/* one line, cut with "…" when the preset name is long ("01 · Acoustic (replace)" used to wrap out of the box) */
+#view-presets .libimportslot select { height: 36px; width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#view-presets .libimportslot select option { white-space: nowrap; }
 #view-presets .libnote { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin: 4px 0 0; }
 #view-presets .libside .why:empty { display: none; }
 #view-presets .libmain { display: flex; flex-direction: column; overflow: hidden; }

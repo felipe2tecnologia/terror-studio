@@ -290,3 +290,52 @@
 [data-gear="color"][data-palette="dark"] .rig .block.active .block-state-text, [data-gear="color"][data-palette="dark"] .rig .block.active .gear-name { color: #E2E6ED; }
 [data-gear="color"][data-palette="dark"] .toast { box-shadow: 0 0 0 1px #3E4452, 0 10px 30px #00000080; }
 [data-gear="color"][data-palette="dark"] .studiobrand img { background: transparent; box-shadow: none; }
+
+/* DSP LIMIT popup — Dark Mode Pedalboard warning card */
+[data-gear="color"][data-palette="dark"] .limitpopup {
+  background: #22252C;
+  border: 1px solid #3E4452;
+  border-top: 4px solid #E0703A;
+  border-radius: 14px;
+  box-shadow: 0 18px 48px #00000080;
+}
+[data-gear="color"][data-palette="dark"] .limitpopup .limittitle {
+  font-family: var(--head);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #E0703A;
+}
+[data-gear="color"][data-palette="dark"] .limitpopup p {
+  color: #C3CAD6;
+  font-size: 14px;
+  line-height: 1.5;
+}
+[data-gear="color"][data-palette="dark"] .limitpopup .limithint {
+  color: #E2E6ED;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+[data-gear="color"][data-palette="dark"] .limitpopup #limit-close {
+  background: #E2E6ED;
+  color: #181A1F;
+  border: none;
+  border-radius: 10px;
+  min-width: 96px;
+  height: 34px;
+  padding: 0 16px;
+  font-size: 13px;
+  box-shadow: none;
+}
+[data-gear="color"][data-palette="dark"] .limitpopup #limit-close:hover:not(:disabled) {
+  background: #FFFFFF;
+  color: #181A1F;
+  border: none;
+  filter: none;
+}
+[data-gear="color"][data-palette="dark"] .limitpopup #limit-close:focus-visible {
+  outline: 2px solid #E0703A;
+  outline-offset: 2px;
+  box-shadow: none;
+}

@@ -782,9 +782,9 @@
 .rig .sliderfield:is(:hover, :focus-within, .sliding) .eqlabel { opacity: 0; }
 
 /* skin and language menus: the chevron inside the pill, and a menu wide enough for one line per choice */
-[data-skin="color"] .topright > .lang select:not([multiple]):not([size]) { gap: 8px; padding: 0 8px 0 4px; max-width: none; }
+[data-skin="color"] .topright > .lang select:not([multiple]):not([size]) { gap: 8px; padding: 0 8px 0 4px; max-width: none; min-width: 128px; }   /* wide enough for its menu ("Português" with its check) */
 @supports (appearance: base-select) {
-  [data-skin="color"] .topright select::picker(select) { min-width: max(160px, anchor-size(width)); }
+  [data-skin="color"] .topright select::picker(select) { min-width: anchor-size(width); width: anchor-size(width); box-sizing: border-box; }   /* as wide as its button */
   [data-skin="color"] .topright select option { white-space: nowrap; overflow-wrap: normal; }
 }
 

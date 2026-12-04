@@ -379,3 +379,52 @@
 [data-gear="color"] .topbar { position: relative; }
 [data-gear="color"] .studiobrand { position: absolute; }
 [data-gear="color"] .nav a:focus-visible { outline: 2px solid #3B5A70; outline-offset: -2px; box-shadow: 0 0 0 2px #F4F5F4 inset; }
+
+/* DSP LIMIT popup — Nordic Studio warning card */
+[data-gear="color"] .limitpopup {
+  background: #FFFFFF;
+  border: 1px solid #C5CBC8;
+  border-top: 4px solid #9C4F4A;
+  border-radius: 14px;
+  box-shadow: 0 18px 48px #1e222433;
+}
+[data-gear="color"] .limitpopup .limittitle {
+  font-family: var(--head);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #9C4F4A;
+}
+[data-gear="color"] .limitpopup p {
+  color: #3A4040;
+  font-size: 14px;
+  line-height: 1.5;
+}
+[data-gear="color"] .limitpopup .limithint {
+  color: #1E2224;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+[data-gear="color"] .limitpopup #limit-close {
+  background: #1E2224;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 10px;
+  min-width: 96px;
+  height: 34px;
+  padding: 0 16px;
+  font-size: 13px;
+  box-shadow: none;
+}
+[data-gear="color"] .limitpopup #limit-close:hover:not(:disabled) {
+  background: #3A4040;
+  color: #FFFFFF;
+  border: none;
+  filter: none;
+}
+[data-gear="color"] .limitpopup #limit-close:focus-visible {
+  outline: 2px solid #9C4F4A;
+  outline-offset: 2px;
+  box-shadow: none;
+}
