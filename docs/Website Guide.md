@@ -486,9 +486,22 @@ The new chord is selected, so the neck shows its shapes and **After** shows
 what can follow it, and so on. Each new chord takes the shape the hand reaches
 with least movement from the bar before; choose another and the bars after it
 follow. While My sequence is selected, a click on a chord of the key also puts
-it after the selected bar. The buttons on the right undo, remove the selected
-bar and clear the sequence. It holds up to 16 bars, is kept in this browser,
-one for major and one for minor, and moves with the key.
+it after the selected bar. The buttons on the right save it, undo, remove the
+selected bar and clear the sequence. It holds up to 16 bars, is kept in this
+browser, one for major and one for minor, and moves with the key.
+
+My sequence is a working copy: starting a new one from a chord of the key or a
+ready progression replaces it. To keep one, press **Save** and give it a name
+(empty, it takes the chords' names). **Saved**, beside My sequence, lists the
+saved ones, newest first, each with its key and chords; the one My sequence is
+now is outlined. Click one to open it in My sequence, in its key and with its
+chords as triads or tetrads (↶ brings back the sequence it replaced). Saving
+with a name that exists asks to **Replace** it, so after opening a saved
+sequence and changing it, Save updates it. ✕ asks **Delete?** and a second
+click deletes it. Up to 100 are kept, in this browser only, apart from My
+sequence: clearing or replacing My sequence leaves them as they are. Between
+901 and 1180 pixels wide, the Saved button shows only the number (its name is
+in the tooltip).
 
 **Loop it** puts the progression on the Looper. It starts the audio if it is
 off and sets the loop length to the progression's bars (4 or 12, or the

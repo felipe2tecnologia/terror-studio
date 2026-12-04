@@ -196,4 +196,28 @@ for (const field of ['major', 'minor']) for (let t = 0; t < 12; t++) for (const 
   }
 }
 
-console.log('Harmony: 12 keys × 2 fields, chord names and labels, progressions, chord scales, the neck, chord shapes, next chords, embellishments and inversions checked.');
+// Saved sequences: what is read back from the browser, and saving with a name that exists replaces it.
+{
+  const { cleanSaved, putSaved } = await import('../../web/harmony_view.js');
+  const fm = { name: ' Minha em Fm ', field: 'minor', tonic: 5, tetrad: true, at: 1, seq: [{ shape: 2, v: '/1', d: 0 }, { d: 4, q: '7', shape: -1 }, { d: 5, v: '0.2.4.1' }, { d: 0, v: '0.1.4', shape: 3 }] };
+  const clean = cleanSaved([fm, null, { ...fm, name: '  ' }, { ...fm, field: 'dorian' }, { ...fm, tonic: 12 }, { ...fm, seq: [] }, { ...fm, seq: [{ d: 7 }] }, { ...fm, seq: [{ d: 1, v: 3 }] }, 'x']);
+  assert.equal(clean.length, 1, 'only the good entry is kept');
+  assert.deepEqual(clean[0], { name: 'Minha em Fm', field: 'minor', tonic: 5, tetrad: true, at: 1,
+    seq: [{ d: 0, v: '/1', shape: 2 }, { d: 4, q: '7', shape: -1 }, { d: 5, v: '0.2.4.1', shape: -1 }, { d: 0, v: '0.1.4', shape: 3 }] });
+  assert.deepEqual(cleanSaved({}), []);
+  assert.equal(cleanSaved([{ ...fm, tetrad: undefined }])[0].tetrad, true, 'tetrads unless it says triads');
+  assert.equal(cleanSaved([{ ...fm, name: 'x'.repeat(60) }])[0].name.length, 40);
+  assert.equal(cleanSaved([{ ...fm, seq: Array.from({ length: 20 }, () => ({ d: 1 })) }])[0].seq.length, 16);
+  // The bars read back name the same chords: Fm7/Ab, C7/G... come back as they were saved.
+  const names = e => e.seq.map(x => vary(chordOf(e.tonic, e.field, x, e.tetrad), x.v).name);
+  assert.deepEqual(names(clean[0]), ['Fm7/Ab', 'C7', 'Db(add9)', 'Fsus2']);
+  const a = { ...clean[0], name: 'A' }, b = { ...clean[0], name: 'B' };
+  let list = putSaved(putSaved([], a), b);
+  assert.deepEqual(list.map(e => e.name), ['B', 'A'], 'newest first');
+  list = putSaved(list, { ...a, name: 'a', tonic: 0 });
+  assert.deepEqual(list.map(e => [e.name, e.tonic]), [['a', 0], ['B', 5]], 'the same name (case aside) is replaced');
+  for (let i = 0; i < 120; i++) list = putSaved(list, { ...a, name: `n${i}` });
+  assert.equal(list.length, 100, 'at most 100');
+}
+
+console.log('Harmony: 12 keys × 2 fields, chord names and labels, progressions, chord scales, the neck, chord shapes, next chords, embellishments, inversions and saved sequences checked.');

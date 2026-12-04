@@ -6,6 +6,7 @@
 // bar's chord lights up here and on the neck, bar by bar, so you can play over it. Beside the chords that come next,
 // "Embellish" lists what the chord's scale allows (C7M(9), C6(9), Csus4…, with the notes to avoid) and "Inversions" the
 // chord with its 3rd, 5th or 7th in the bass; picking one changes the chord shown or the bar of My sequence.
+// My sequence can be saved with a name and opened again later, in its key ("Saved", kept apart from My sequence).
 // The theory is in harmony.js.
 import { FIELDS, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, shapes, nearestShape, nextChords, vary, variations, tensions } from './harmony.js?v=1.14.0';
 
@@ -18,6 +19,24 @@ const spec = x => ({ d: x.d, ...(x.q ? { q: x.q } : {}), ...(x.from ? { from: x.
 const specId = x => `${x.d}${x.q || ''}${x.from ? `/${x.from}` : ''}${x.v ? `~${x.v}` : ''}`;
 const TABS = [['next', 'Next chords'], ['color', 'Embellish'], ['inv', 'Inversions']];
 const IN_BASS = ['', '3rd in the bass', '5th in the bass', '7th in the bass'];
+// Saved sequences: a list of its own in this browser, newest first, each with its name, key, chord size and bars.
+const SAVED_KEY = 'frost.harmony.saved', MAX_SAVED = 100, NAME_MAX = 40, PER_PAGE = 6;
+const savedItem = x => ({ d: x.d, ...(x.q ? { q: x.q } : {}), ...(x.from ? { from: x.from } : {}), ...(x.v ? { v: x.v } : {}), shape: Number.isInteger(x.shape) ? x.shape : -1 });
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** The saved sequences that can be read back; anything broken is left out. */
+export function cleanSaved(raw) {
+  if (!Array.isArray(raw)) return [];
+  const bar = x => x && Number.isInteger(x.d) && x.d >= 0 && x.d < 7 && ['q', 'from', 'v'].every(k => x[k] === undefined || typeof x[k] === 'string');
+  return raw.filter(e => e && typeof e.name === 'string' && e.name.trim() && (e.field === 'major' || e.field === 'minor')
+    && Number.isInteger(e.tonic) && e.tonic >= 0 && e.tonic < 12 && Array.isArray(e.seq) && e.seq.length && e.seq.every(bar))
+    .map(e => ({ name: e.name.trim().slice(0, NAME_MAX), field: e.field, tonic: e.tonic, tetrad: e.tetrad !== false, seq: e.seq.slice(0, MAX_SEQ).map(savedItem), at: Number(e.at) || 0 }));
+}
+/** The list with `entry` first; one with the same name (case aside) is replaced. */
+export function putSaved(list, entry) {
+  return [entry, ...list.filter(e => !sameName(e.name, entry.name))].slice(0, MAX_SAVED);
+}
+const readSaved = () => { try { return cleanSaved(JSON.parse(localStorage.getItem(SAVED_KEY) || '[]')); } catch { return []; } };
+const writeSaved = list => { try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); return true; } catch { return false; } };
 const shapeCache = new Map();
 const shapesOf = c => { const k = `${c.name}:${c.tones.map(t => t.pc)}`; if (!shapeCache.has(k)) shapeCache.set(k, shapes(c, FRETS)); return shapeCache.get(k); };
 /** Lowest and highest pressed fret of a shape (0, 0 when every string is open). */
@@ -31,6 +50,9 @@ export class HarmonyView {
     this.o = { tonic: 0, field: 'major', tetrad: true, show: 'iv', view: 'shapes', lefty: false, tab: 'next', prog: { major: 'pop', minor: 'andalusian' }, ...saved };
     const seq = this.o.seq || {};
     this.o.seq = { major: Array.isArray(seq.major) ? seq.major : [], minor: Array.isArray(seq.minor) ? seq.minor : [] };
+    const named = this.o.named || {};               // the saved sequence My sequence came from: its name is offered again
+    this.o.named = { major: typeof named.major === 'string' ? named.major : '', minor: typeof named.minor === 'string' ? named.minor : '' };
+    this.saved = { open: false, page: 0, ask: '', msg: '' };   // the Saved panel: page, the name asked to delete, a message
     this.pick = { from: 'bar', i: 0 };
     this.fieldShape = -1;            // the shape of a chord of the key shown on its own (-1: the nearest to the last one shown)
     this.fieldVar = '';              // and its embellishment or inversion ('' the chord itself)
@@ -57,6 +79,16 @@ export class HarmonyView {
         <div class="hmprogs" role="group" aria-label="Progressions" data-role="progs"></div>
         <div class="hmstrip" data-role="strip"></div>
         <button class="btn primary small hmloop" type="button" data-role="loop" title="Drums and a loop as long as the progression, on the Looper. While it plays, the bar's chord lights up here and on the neck.">Loop it</button>
+        <div class="hmsaved" data-role="saved" role="dialog" aria-label="Saved sequences" hidden>
+          <form class="hmsaveform" data-role="saveform">
+            <input type="text" data-role="savename" maxlength="${NAME_MAX}" placeholder="Name of My sequence" aria-label="Name of My sequence" autocomplete="off" spellcheck="false">
+            <button type="submit" class="btn primary small" data-role="savebtn">Save</button>
+            <button type="button" class="hmtool" data-role="saveclose" title="Close" aria-label="Close">✕</button>
+          </form>
+          <div class="hmsavedmsg" data-role="savedmsg" aria-live="polite"></div>
+          <div class="hmsavedlist" data-role="savedlist"></div>
+          <div class="hmsavedfoot"><span>Kept in this browser.</span><span class="hmsavedpages" data-role="savedpages"></span></div>
+        </div>
       </div>
       <div class="hmnext" data-role="next"></div>
       <div class="hmneck" data-role="neck" data-i18n-skip></div>
@@ -68,6 +100,13 @@ export class HarmonyView {
     this.q('lefty').onchange = e => { this.o.lefty = e.target.checked; this.changed(); };
     this.q('loop').onclick = () => { if (this.bars().length) this.hooks.loop?.(this.chart()); };
     this.q('neck').onclick = e => this.neckClick(e);
+    const name = this.q('savename');
+    this.q('saveform').onsubmit = e => { e.preventDefault(); this.saveSeq(name.value); };
+    name.oninput = () => { this.saved.msg = ''; this.renderSaved(); };
+    this.q('saveclose').onclick = () => this.closeSaved();
+    document.addEventListener('pointerdown', e => { if (this.saved.open && !e.target.closest?.('[data-role="saved"], [data-saved]')) this.closeSaved(); });
+    document.addEventListener('keydown', e => { if (this.saved.open && e.key === 'Escape') this.closeSaved(); });
+    globalThis.addEventListener?.('resize', () => this.placeSaved());
   }
   changed() { this.save(); this.render(); }
   mine() { return this.o.prog[this.o.field] === MINE; }
@@ -121,7 +160,7 @@ export class HarmonyView {
       this.pick = { from: 'bar', i: at };
     } else {
       const head = { ...spec(cur.spec), ...(cur.v ? { v: cur.v } : {}), shape: cur.k }, tail = { ...spec(s), shape: -1 };
-      this.editSeq(() => [head, tail]);
+      this.editSeq(() => [head, tail]); this.unname();
       this.pick = { from: 'bar', i: 1 };
     }
     this.changed();
@@ -141,9 +180,10 @@ export class HarmonyView {
   }
   tool(act) {
     const f = this.o.field, seq = this.seq();
+    if (act === 'save') return this.openSaved(true);
     if (act === 'undo') { const was = this.undo[f].pop(); if (!was) return; this.o.seq = { ...this.o.seq, [f]: was }; }
     else if (act === 'remove') { if (this.pick.from !== 'bar' || !seq.length) return; const i = this.pick.i; this.editSeq(l => { l.splice(i, 1); return l; }); }
-    else if (act === 'clear') { if (!seq.length) return; this.editSeq(() => []); }
+    else if (act === 'clear') { if (!seq.length) return; this.editSeq(() => []); this.unname(); }
     const n = this.seq().length;
     this.pick = n ? { from: 'bar', i: Math.min(this.pick.from === 'bar' ? this.pick.i : 0, n - 1) } : { from: 'field', i: 0 };
     this.changed();
@@ -158,8 +198,91 @@ export class HarmonyView {
     const i = this.pick.i, k = nearestShape(shapesOf(vary(cur.base, v)), this.shownFrets);
     const put = x => { const y = { ...x, shape: k }; if (v) y.v = v; else delete y.v; return y; };
     if (this.mine()) this.editSeq(l => { l[i] = put(l[i]); return l; });
-    else { const p = this.prog(), was = this.chain(this.bars()); this.editSeq(() => p.bars.map((b, j) => (j === i ? put(spec(b)) : { ...spec(b), shape: was[j].k }))); }
+    else { const p = this.prog(), was = this.chain(this.bars()); this.editSeq(() => p.bars.map((b, j) => (j === i ? put(spec(b)) : { ...spec(b), shape: was[j].k }))); this.unname(); }
     this.changed();
+  }
+  // ---- Saved sequences: My sequence saved with a name, opened again later (with its key), or deleted
+  /** A new My sequence no longer comes from a saved one, so saving it does not offer to replace that one. */
+  unname() { this.o.named = { ...this.o.named, [this.o.field]: '' }; }
+  defaultName() { return this.bars().map(b => b.chord.name).join(' ').slice(0, NAME_MAX); }
+  openSaved(naming) {
+    const s = this.saved, name = this.q('savename'), was = s.open;
+    if (!was) Object.assign(s, { open: true, page: 0, ask: '', msg: '' });
+    if (!was || naming) name.value = this.o.named[this.o.field] || '';
+    this.render();
+    if (naming && !name.disabled) { name.focus(); name.select(); }
+  }
+  closeSaved() { if (!this.saved.open) return; Object.assign(this.saved, { open: false, ask: '', msg: '' }); this.render(); }
+  saveSeq(text) {
+    const o = this.o, f = o.field, seq = this.seq(), s = this.saved;
+    if (!this.mine() || !seq.length) return;
+    const name = text.trim().slice(0, NAME_MAX) || this.defaultName();
+    const ok = writeSaved(putSaved(readSaved(), { name, field: f, tonic: o.tonic, tetrad: o.tetrad, seq: seq.map(savedItem), at: Date.now() }));
+    s.msg = ok ? 'My sequence was saved.' : 'It could not be saved in this browser.';
+    if (ok) { o.named = { ...o.named, [f]: name }; this.q('savename').value = name; Object.assign(s, { page: 0, ask: '' }); this.save(); }
+    this.render();
+  }
+  /** Opens a saved sequence in My sequence, in its key and chord size; the sequence it replaces can be undone. */
+  loadSaved(e) {
+    const o = this.o;
+    Object.assign(o, { field: e.field, tonic: e.tonic, tetrad: e.tetrad });
+    this.editSeq(() => e.seq.map(x => ({ ...x })));
+    o.named = { ...o.named, [e.field]: e.name };
+    this.pick = { from: 'bar', i: 0 }; this.fieldShape = -1; this.fieldVar = '';
+    Object.assign(this.saved, { open: false, ask: '', msg: '' });
+    this.changed();
+  }
+  /** The first click asks, the second deletes. */
+  deleteSaved(e) {
+    const s = this.saved;
+    if (!sameName(s.ask, e.name)) { s.ask = e.name; this.renderSaved(); return; }
+    writeSaved(readSaved().filter(x => !sameName(x.name, e.name)));
+    Object.assign(s, { ask: '', msg: '' });
+    this.render();
+  }
+  /** The Saved panel, under the progressions beside its button: the name to save My sequence with, then the list. */
+  renderSaved() {
+    const s = this.saved, panel = this.q('saved');
+    panel.hidden = !s.open;
+    if (!s.open) return;
+    const o = this.o, mine = this.mine(), n = this.seq().length, can = mine && n > 0, list = readSaved();
+    const name = this.q('savename'), btn = this.q('savebtn'), typed = name.value.trim() || (can ? this.defaultName() : '');
+    name.disabled = !can; btn.disabled = !can;
+    const label = can && list.some(e => sameName(e.name, typed)) ? 'Replace' : 'Save';
+    if (btn.dataset.label !== label) { btn.dataset.label = label; btn.textContent = label; }
+    const msg = !mine ? 'Open My sequence to save it.' : !n ? 'My sequence is empty.' : s.msg;
+    const box = this.q('savedmsg'), html = msg ? `<span>${esc(msg)}</span>` : '';
+    if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }
+    // The list, a page at a time; the one My sequence is now is marked.
+    const pages = Math.max(1, Math.ceil(list.length / PER_PAGE)); s.page = Math.max(0, Math.min(s.page, pages - 1));
+    const sig = (field, tonic, tetrad, seq) => JSON.stringify([field, tonic, !!tetrad, seq.map(savedItem)]);
+    const now = mine && n ? sig(o.field, o.tonic, o.tetrad, this.seq()) : '';
+    const rows = list.slice(s.page * PER_PAGE, (s.page + 1) * PER_PAGE).map((e, j) => {
+      const i = s.page * PER_PAGE + j, key = FIELDS[e.field].names[e.tonic] + (e.field === 'minor' ? 'm' : ''), asking = sameName(s.ask, e.name);
+      let chords = ''; try { chords = e.seq.map(x => vary(chordOf(e.tonic, e.field, x, e.tetrad), x.v).name).join('  '); } catch { /* left out */ }
+      return `<div class="hmsaveditem${now && sig(e.field, e.tonic, e.tetrad, e.seq) === now ? ' cur' : ''}">
+        <button type="button" class="hmsavedopen" data-k="${i}" title="Open it in My sequence, in its key"><b data-i18n-skip>${esc(e.name)}</b><small data-i18n-skip>${esc(key)} · ${esc(chords)}</small></button>
+        <button type="button" class="hmtool hmsaveddel${asking ? ' ask' : ''}" data-del="${i}" title="Delete" aria-label="Delete">${asking ? 'Delete?' : '✕'}</button></div>`;
+    }).join('') || '<div class="hmsavedempty">Nothing saved yet.</div>';
+    const pager = pages > 1 ? `<button type="button" class="hmtool" data-page="-1" aria-label="Previous page"${s.page ? '' : ' disabled'}>‹</button><b data-i18n-skip>${s.page + 1}/${pages}</b><button type="button" class="hmtool" data-page="1" aria-label="Next page"${s.page < pages - 1 ? '' : ' disabled'}>›</button>` : '';
+    const listBox = this.q('savedlist'), pageBox = this.q('savedpages');
+    if (listBox.dataset.html !== rows) {
+      listBox.dataset.html = rows; listBox.innerHTML = rows;
+      listBox.querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { const e = list[Number(b.dataset.k)]; if (e) this.loadSaved(e); }; });
+      listBox.querySelectorAll('[data-del]').forEach(b => { b.onclick = () => { const e = list[Number(b.dataset.del)]; if (e) this.deleteSaved(e); }; });
+    }
+    if (pageBox.dataset.html !== pager) {
+      pageBox.dataset.html = pager; pageBox.innerHTML = pager;
+      pageBox.querySelectorAll('[data-page]').forEach(b => { b.onclick = () => { s.page += Number(b.dataset.page); s.ask = ''; this.renderSaved(); }; });
+    }
+    this.placeSaved(); requestAnimationFrame(() => this.placeSaved());   // again once the words are translated
+  }
+  /** The panel under the Saved button, inside the page's width. */
+  placeSaved() {
+    const panel = this.q('saved'), chip = this.root.querySelector('.hmsavedbtn'), host = panel.parentElement;
+    if (panel.hidden || !chip) return;
+    panel.style.top = `${chip.offsetTop + chip.offsetHeight + 6}px`;
+    panel.style.left = `${Math.max(0, Math.min(chip.offsetLeft, host.clientWidth - panel.offsetWidth))}px`;
   }
   setShape(k) {
     const cur = this.current; if (!cur) return;
@@ -214,11 +337,14 @@ export class HarmonyView {
 
     // My sequence and the progressions of the field; the chosen one bar by bar.
     const p = this.prog();
+    const nSaved = readSaved().length;
     this.q('progs').innerHTML = `<button type="button" class="hmprogbtn hmmine" data-id="${MINE}" aria-pressed="${mine}">My sequence</button>`
+      + `<button type="button" class="hmprogbtn hmsavedbtn" data-saved aria-expanded="${this.saved.open}" title="Saved sequences"><span>Saved</span>${nSaved ? ` <b data-i18n-skip>${nSaved}</b>` : ''} <i aria-hidden="true">▾</i></button>`
       + PROGRESSIONS[f].map(x => `<button type="button" class="hmprogbtn" data-id="${x.id}" aria-pressed="${!mine && x.id === p.id}">${esc(x.name)}</button>`).join('');
-    this.q('progs').querySelectorAll('button').forEach(b => {
+    this.q('progs').querySelectorAll('button[data-id]').forEach(b => {
       b.onclick = () => { o.prog = { ...o.prog, [f]: b.dataset.id }; this.pick = this.bars().length ? { from: 'bar', i: 0 } : { from: 'field', i: 0 }; this.changed(); };
     });
+    this.q('progs').querySelector('[data-saved]').onclick = () => (this.saved.open ? this.closeSaved() : this.openSaved(false));
     const strip = this.q('strip');
     strip.style.setProperty('--n', Math.max(1, bars.length > 12 ? Math.ceil(bars.length / 2) : bars.length));
     strip.innerHTML = bars.length ? bars.map(({ chord: c }, i) => {
@@ -249,6 +375,7 @@ export class HarmonyView {
     const guide = this.q('guide');
     guide.innerHTML = facts + live;
     guide.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => this.setShape(cur.k + (b.dataset.act === 'next' ? 1 : -1)); });
+    this.renderSaved();
   }
   /** Under the progression, by tab: the chords that usually follow the one shown, with the reason; its embellishments,
    *  with the notes to avoid; or its inversions. In My sequence, the tools to undo, remove and clear. */
@@ -278,6 +405,7 @@ export class HarmonyView {
       }
     }
     const tools = mine ? `<span class="hmtools">
+      <button type="button" class="hmtool hmclear hmsave" data-act="save" data-saved title="Save My sequence with a name"${n ? '' : ' disabled'}>Save</button>
       <button type="button" class="hmtool" data-act="undo" title="Undo"${this.undo[o.field].length ? '' : ' disabled'}>↶</button>
       <button type="button" class="hmtool" data-act="remove" title="Remove the selected bar"${n && this.pick.from === 'bar' ? '' : ' disabled'}>✕</button>
       <button type="button" class="hmtool hmclear" data-act="clear" title="Clear My sequence"${n ? '' : ' disabled'}>Clear</button></span>` : '';

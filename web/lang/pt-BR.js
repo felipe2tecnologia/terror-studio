@@ -1372,6 +1372,18 @@ export default {
     'a half step above the root': 'meio tom acima da fundamental: choca com ela',
     'a half step above the 3rd': 'meio tom acima da 3ª: choca com ela',
     'a half step above the 5th': 'meio tom acima da 5ª: choca com ela',
+    'Saved sequences': 'Sequências salvas',
+    'Saved': 'Salvas',
+    'Save My sequence with a name': 'Salvar a Minha sequência com um nome',
+    'Name of My sequence': 'Nome da Minha sequência',
+    'Open My sequence to save it.': 'Abra a Minha sequência para salvá-la.',
+    'My sequence is empty.': 'A Minha sequência está vazia.',
+    'My sequence was saved.': 'Sequência salva.',
+    'It could not be saved in this browser.': 'Não deu para salvar neste navegador.',
+    'Nothing saved yet.': 'Nada salvo ainda.',
+    'Open it in My sequence, in its key': 'Abrir na Minha sequência, no tom dela',
+    'Delete?': 'Apagar?',
+    'Kept in this browser.': 'Ficam guardadas neste navegador.',
   },
 
   patterns: {

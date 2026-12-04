@@ -1313,6 +1313,35 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .hmloop { height: 40px; padding: 0 18px; font-size: 13px; }
 .hmprogbtn.hmmine { border-style: dashed; }
 .hmprogbtn.hmmine[aria-pressed="true"] { border-style: solid; }
+/* Saved sequences: the button beside My sequence and its panel over the page */
+.hmprog { position: relative; }
+.hmsavedbtn b { color: var(--txt); font-weight: 900; }
+.hmsavedbtn i { font-style: normal; font-size: 10px; opacity: .7; }
+.hmsavedbtn[aria-expanded="true"] { color: #fff; border-color: var(--blue); background: var(--surface3); }
+.hmsave { color: #fff; border-color: var(--blue); }
+.hmsaved { position: absolute; z-index: 40; width: min(440px, 100%); box-sizing: border-box; display: grid; gap: 8px; padding: 10px; border-radius: 12px;
+  background: var(--surface2); border: 1px solid var(--stroke2); box-shadow: 0 14px 40px #000a; }
+.hmsaved[hidden] { display: none; }
+.hmsaveform { display: flex; gap: 6px; align-items: center; margin: 0; }
+.hmsaveform input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; font: 700 13px var(--head); }
+.hmsaveform .btn { height: 32px; white-space: nowrap; }
+.hmsavedmsg:empty { display: none; }
+.hmsavedmsg { font: 700 12px var(--head); color: var(--muted); }
+.hmsavedlist { display: grid; gap: 4px; }
+.hmsaveditem { display: flex; gap: 6px; align-items: stretch; }
+.hmsavedopen { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; min-width: 0; display: grid; gap: 1px; padding: 5px 10px; border-radius: 9px; border: 1px solid var(--stroke2); background: #0005; }
+.hmsavedopen:hover { background: var(--surface3); }
+.hmsavedopen:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hmsavedopen b { font: 800 14px/1.2 var(--head); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmsavedopen small { font: 600 11px/1.2 var(--head); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hmsaveditem.cur .hmsavedopen { border-color: var(--blue); background: var(--surface3); }
+.hmsaveddel { height: auto; align-self: stretch; }
+.hmsaveddel.ask { color: #ff8a8a; border-color: #ff8a8a; font-size: 12px; }
+.hmsavedempty { font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 2px; }
+.hmsavedfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
+.hmsavedpages { display: inline-flex; align-items: center; gap: 6px; }
+.hmsavedpages .hmtool { min-width: 26px; height: 26px; padding: 0; }
+.hmsavedpages b { color: var(--txt); }
 .hmempty { grid-column: 1 / -1; align-self: center; font-size: 12px; font-weight: 600; color: var(--muted); padding: 9px 4px; }
 /* The chords that come next, with the reason, and the tools of My sequence */
 .hmnext { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
@@ -1389,7 +1418,8 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   #view-harmony .hmneck { display: grid; place-items: center; overflow: hidden; }
   #view-harmony .hmneck svg { width: 100%; height: 100%; max-height: 100%; }
 }
-@media (min-width: 901px) and (max-width: 1180px) { .hmseg button { padding: 6px 8px; } .hmbar { gap: 8px 10px; } .hmhint, .hmnextlabel { display: none; } .hmnextbtn { padding-inline: 8px; } }
+@media (min-width: 901px) and (max-width: 1180px) { .hmseg button { padding: 6px 8px; } .hmbar { gap: 8px 10px; } .hmhint, .hmnextlabel { display: none; } .hmnextbtn { padding-inline: 8px; }
+  .hmprogbtn { padding-inline: 8px; } .hmsavedbtn > span { display: none; } }
 @media (max-width: 760px) { .hmfield { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hmprog { grid-template-columns: 1fr; } }
 /* The Looper: the chord of the bar, while a progression from the Harmony page plays. */
 .lpchord { display: inline-flex; align-items: baseline; gap: 8px; padding: 3px 10px; border-radius: 9px; background: var(--c, #fff); color: #0b1320; font: 900 20px/1.1 var(--head); white-space: nowrap; }
