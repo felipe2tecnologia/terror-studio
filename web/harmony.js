@@ -200,16 +200,18 @@ export function progressionChords(tonic, field, prog, tetrad = true) { return pr
 /** "I–V–VIm–IV": the progression's degrees with no repeats in a row (a 12-bar blues reads I7–IV7–I7–…). */
 export function progressionLabel(chords) { return chords.filter((c, i) => i === 0 || c.label !== chords[i - 1].label).map(c => c.label).join('–'); }
 
-/** Standard tuning, low E to high E, as pitch classes. */
+/** Standard tuning, low E to high E, as pitch classes; the bass's four strings, E A D G. */
 export const TUNING = [4, 9, 2, 7, 11, 4];
+export const BASS_TUNING = [4, 9, 2, 7];
 /**
- * Where the chord falls on the neck, frets 0..frets on six strings: every note of its scale, with role 'root',
- * 'chord' (the arpeggio) or 'scale', its name in the key and its interval from the chord's root.
+ * Where the chord falls on the neck, frets 0..frets on the strings of `tuning` (a guitar's six by default): every
+ * note of its scale, with role 'root', 'chord' (the arpeggio) or 'scale', its name in the key and its interval from
+ * the chord's root.
  */
-export function neck(chord, frets = 15) {
+export function neck(chord, frets = 15, tuning = TUNING) {
   const out = [], arp = new Set(chord.tones.map(n => n.pc));
-  for (let s = 0; s < 6; s++) for (let f = 0; f <= frets; f++) {
-    const pc = mod(TUNING[s] + f, 12), n = chord.scale.notes.find(x => x.pc === pc) || chord.tones.find(x => x.pc === pc);
+  for (let s = 0; s < tuning.length; s++) for (let f = 0; f <= frets; f++) {
+    const pc = mod(tuning[s] + f, 12), n = chord.scale.notes.find(x => x.pc === pc) || chord.tones.find(x => x.pc === pc);
     if (!n) continue;
     const t = chord.tones.find(x => x.pc === pc), m = t || n;   // a 6th chord's 13 is its 6
     out.push({ string: s, fret: f, pc, name: m.name, iv: m.iv, role: pc === chord.root.pc ? 'root' : arp.has(pc) ? (TENSION_IV.has(m.iv) ? 'tension' : 'chord') : 'scale' });

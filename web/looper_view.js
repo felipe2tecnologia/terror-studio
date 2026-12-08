@@ -13,7 +13,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
 const LED_STATE = { count: 5, arm: 5, rec: 2, dub: 3, play: 4 };
 const TEMPO_KEY = 'frost.looper.tempo';
-const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false, fixedBars: 0, recGain: 12 };   // recGain in dB
+const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false, fixedBars: 0, recGain: 12, chords: true, chordGain: 0.6 };   // recGain in dB
 const GP5 = /GP-5|Open FW|OpenGP5/i;
 const OFFSET_KEY = 'frost.looper.offset';
 // The audio, once started on this page, starts again by itself on the next visit ('on'); Stop audio turns that off.
@@ -150,6 +150,8 @@ export class LooperView {
           </div>
           <div class="lptwo"><label><span class="ctllabel">Drum volume</span><input type="range" min="0" max="1" step="0.05" data-role="drumVol"></label>
           <label><span class="ctllabel">Swing</span><input type="range" min="0.5" max="0.75" step="0.01" value="0.5" data-role="drumSwing" title="Straight on the left; the triplet shuffle of a blues at two thirds"></label></div>
+          <div class="lptwo lpchordset"><label class="lpcheck" title="A progression sent from the Harmony page plays its chords (piano and bass) with the drums"><input type="checkbox" data-role="chords"> Chords of the progression</label>
+          <label><span class="ctllabel">Chord volume</span><input type="range" min="0" max="1" step="0.05" data-role="chordGain"></label></div>
           <div class="lpgrid" data-role="grid"></div>
           <p class="ctlnote lpgridpages" data-role="gridPages" hidden></p>
           <p class="ctlnote" data-role="drumLong" hidden></p>
@@ -264,7 +266,8 @@ export class LooperView {
     const tempoField = (role, read) => { const f = this.q(role); f.onchange = () => { this.tempo[role] = read(f); this.saveTempo(); }; };
     tempoField('bpm', f => Math.max(40, Math.min(240, Math.round(Number(f.value) || 100))));
     tempoField('beats', f => Number(f.value)); tempoField('countBars', f => Number(f.value));
-    for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) tempoField(role, f => f.checked);
+    for (const role of ['quantize', 'metro', 'qstart', 'fadeStop', 'chords']) tempoField(role, f => f.checked);
+    tempoField('chordGain', f => Number(f.value)); this.q('chordGain').oninput = this.q('chordGain').onchange;
     tempoField('clickGain', f => Number(f.value)); tempoField('decay', f => Number(f.value));
     this.q('clickGain').oninput = this.q('clickGain').onchange; this.q('decay').oninput = this.q('decay').onchange;
     tempoField('fixedBars', f => Number(f.value));
@@ -285,7 +288,8 @@ export class LooperView {
   showTempo() {
     const t = this.tempo;
     this.q('bpm').value = t.bpm; this.q('beats').value = String(t.beats); this.q('countBars').value = String(t.countBars);
-    for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) this.q(role).checked = !!t[role];
+    for (const role of ['quantize', 'metro', 'qstart', 'fadeStop', 'chords']) this.q(role).checked = !!t[role];
+    this.q('chordGain').value = t.chordGain;
     this.q('clickGain').value = t.clickGain; this.q('decay').value = t.decay;
     const fixed = this.q('fixedBars'), bars = String(t.fixedBars || 0);   // a sequence from the Harmony page can have any length
     if (![...fixed.options].some(x => x.value === bars)) fixed.add(new Option(`${bars} bars`, bars));
@@ -501,6 +505,8 @@ export class LooperView {
     const b = BEATS[c.beat] || BEATS.Pop, rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
     // On an empty section: the drums' loop takes the progression's bars first, then the beat fills all of them.
     this.send({ cmd: 'clearAll' }); this.send({ cmd: 'drumStart' }); this.send({ cmd: 'drumPreset', rows, swing });
+    // The chords of each bar (piano and bass), when the progression brings them: they play with the drums.
+    if (c.bars.some(b => Array.isArray(b.notes))) this.send({ cmd: 'chords', bars: c.bars.map(b => ({ notes: b.notes || [], bass: b.bass ?? null })) });
     this.chart = { id: c.id, bars: c.bars, section: target, fresh: true, live: false };
     this.hooks.toast?.(`${c.bars.length} bars with drums on section ${SECTION_NAMES[target]}. In Loop mode, press A to record over them.`, 'ok');
     this.render();

@@ -14,6 +14,9 @@
 // loop rounded to whole bars, new tracks starting on the next bar, a metronome. The drum machine plays a pattern of
 // drums (16 steps a bar) with the loop: a recorded acoustic kit (web/drums), synthesized drums until it loads; in drum mode the footswitches play and record it. Clicks and drums
 // go to the outputs only: the GP-5 does not send the computer's playback back, so they are never recorded.
+// Chords (a progression sent from the Harmony page): a soft electric piano and a bass play the chord of each bar with
+// the section's loop (web/keys.js), on beats 1 and 3; like the drums they go to the outputs only.
+import { Voice } from './keys.js?v=1.14.0';
 export const TRACKS = 4, SECTIONS = 3, MULTS = [1, 2, 4, 8];
 export const PIECES = ['Kick', 'Snare', 'Hi-hat', 'Open hat', 'Clap', 'Crash', 'Low tom', 'High tom', 'Rim'];
 export const DRUM_PAGES = [[0, 1, 2], [3, 4, 5], [6, 7, 8]];
@@ -32,7 +35,14 @@ function emptyTrack() {
 }
 // swing: where the "and" of each beat falls, from 0.5 (straight eighths) to 0.75; 0.66 is the triplet shuffle of a blues.
 function emptyDrum() { return { bars: 1, pat: new Uint8Array(PIECES.length * MAX_STEPS), play: false, vol: 0.8, swing: 0.5, lastStep: -1, skip: [] }; }
-function emptySection(tracks) { return { len: 0, anchor: 0, first: null, tracks: Array.from({ length: tracks }, emptyTrack), drum: emptyDrum() }; }
+function emptySection(tracks) { return { len: 0, anchor: 0, first: null, tracks: Array.from({ length: tracks }, emptyTrack), drum: emptyDrum(), chords: null }; }
+/** The chords of a section: one per bar, { notes: MIDI numbers, bass: MIDI number }; null with nothing usable. */
+function cleanChords(bars) {
+  if (!Array.isArray(bars)) return null;
+  const ok = m => Number.isFinite(m) && m >= 24 && m <= 96;
+  const out = bars.slice(0, 32).map(b => ({ notes: (Array.isArray(b?.notes) ? b.notes : []).filter(ok).slice(0, 7), bass: ok(b?.bass) ? b.bass : null }));
+  return out.length && out.some(b => b.notes.length || b.bass !== null) ? out : null;
+}
 const tlen = (S, k) => S.len * k.mult;
 
 export class LoopEngine {
@@ -44,6 +54,7 @@ export class LoopEngine {
     this.recGain = 1;                                  // the recording level, linear (the page sets it in dB)
     this.diag = null;                                  // the black box, when the page turns it on
     this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222; this.limGain = 1; this.kit = null;
+    this.chordsOn = true; this.chordGain = 0.6; this.keyVoices = []; this.chordBeat = -1;
   }
   // The current section's state, as plain properties (the page and the tests read these).
   get sec() { return this.sections[this.cur]; }
@@ -53,7 +64,9 @@ export class LoopEngine {
   get tracks() { return this.sec.tracks; } set tracks(v) { this.sec.tracks = v; }
   get drum() { return this.sec.drum; }
 
-  setTempo({ bpm, beats, countBars, quantize, metro, clickGain, qstart, decay, fadeStop, fixedBars, recGain } = {}) {
+  setTempo({ bpm, beats, countBars, quantize, metro, clickGain, qstart, decay, fadeStop, fixedBars, recGain, chords, chordGain } = {}) {
+    if (chords !== undefined) this.chordsOn = !!chords;
+    if (chordGain !== undefined) this.chordGain = Math.max(0, Math.min(1, Number(chordGain)));
     if (bpm !== undefined) this.bpm = bpm ? Math.max(40, Math.min(240, Number(bpm))) : 0;
     if (beats !== undefined) this.beats = Math.max(1, Math.min(12, beats | 0));
     if (countBars !== undefined) this.countBars = Math.max(0, Math.min(4, countBars | 0));
@@ -103,6 +116,7 @@ export class LoopEngine {
       sections: this.sections.map(s => ({ len: s.len / this.rate, used: !!(s.len || s.first) })),
       tracks: S.tracks.map((k, i) => ({ state: this.trackState(i), layers: k.layers.length, redo: k.redo.length, muted: k.muted, reversed: k.reversed,
         half: k.half, cut: k.cut, mult: k.mult, peak: k.peak, pos: S.len ? mod(this.t - S.anchor, tlen(S, k)) / tlen(S, k) : 0 })),
+      chords: S.chords ? S.chords.length : 0,
       drum: { play: d.play, bars: d.bars, vol: d.vol, swing: d.swing, kit: !!this.kit, steps, loopSteps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / loopSteps)) % steps : -1,
         pat: Array.from({ length: PIECES.length }, (_, p) => Array.from(d.pat.subarray(p * MAX_STEPS, p * MAX_STEPS + steps)).join('')).join('|') },
     };
@@ -349,7 +363,7 @@ export class LoopEngine {
   /** Everything needed to rebuild the session (each track flattened to one layer). */
   serialize() {
     return { rate: this.rate, bpm: this.bpm, beats: this.beats, cur: this.cur, sections: this.sections.map((S, si) => ({
-      len: S.len, drum: { bars: S.drum.bars, vol: S.drum.vol, swing: S.drum.swing, pat: Array.from(S.drum.pat) },
+      len: S.len, drum: { bars: S.drum.bars, vol: S.drum.vol, swing: S.drum.swing, pat: Array.from(S.drum.pat) }, ...(S.chords ? { chords: S.chords } : {}),
       tracks: S.tracks.map((k, i) => (k.layers.length ? { mix: (k.mix || (this.remix(i, S), k.mix)).map(c => c.slice()), mult: k.mult, muted: k.muted, reversed: k.reversed, half: k.half, cut: k.cut } : null)),
     })) };
   }
@@ -359,6 +373,7 @@ export class LoopEngine {
     this.sections = o.sections.map(s => {
       const S = emptySection(this.tracks.length); S.len = s.len; S.drum.bars = s.drum?.bars || 1; S.drum.vol = s.drum?.vol ?? 0.8; S.drum.swing = s.drum?.swing ?? 0.5;
       if (s.drum?.pat) S.drum.pat.set(s.drum.pat.slice(0, S.drum.pat.length));
+      S.chords = cleanChords(s.chords);
       s.tracks.forEach((t, i) => {
         if (!t || i >= S.tracks.length) return;
         const k = S.tracks[i], layer = t.mix.map(c => Float32Array.from(c)); layer.g = 1;
@@ -398,6 +413,7 @@ export class LoopEngine {
     }
     this.play_(output, from, n);
     this.drumOut(output, n);
+    this.chordOut(output, n);
     this.limit(output, n);
     const D = this.diag;
     if (D) for (let s = 0; s < n; s++) { const j = (this.t + s) % D.size; D.in[j] = input.length ? inC(0)[s] : 0; D.out[j] = output[0]?.[s] ?? 0; }
@@ -496,6 +512,35 @@ export class LoopEngine {
         if (x === null) this.voices.splice(j, 1); else v += x;
       }
       v *= vol * 0.3;   // 0.6 before: at the default volume the drums alone peaked at −1 to +2.8 dBFS and buried the guitar
+      for (const o of output) o[s] += v;
+    }
+  }
+  // ---- chords of a progression: the bar's chord on beat 1 (and softer on beat 3), the bass on both
+  /** The section's chords, one a bar (from the Harmony page); null or [] takes them away. */
+  setChords(bars) { this.sec.chords = cleanChords(bars); this.chordBeat = -1; }
+  chordOut(output, n) {
+    const S = this.sec, C = S.chords, bf = this.beatFrames();
+    const on = !!(C && this.chordsOn && S.len && bf && (S.drum.play || S.tracks.some(k => k.playing && k.layers.length)));
+    if (!on) { if (this.keyVoices.length) for (const v of this.keyVoices) v.release(0.08); this.chordBeat = -1; }
+    if (!on && !this.keyVoices.length) return;
+    const bars = on ? Math.max(1, this.drumLoopBars(S)) : 1, barF = on ? S.len / bars : 1, beatF = barF / this.beats;
+    for (let s = 0; s < n; s++) {
+      if (on) {
+        const pos = mod(this.t + s + this.outLat - S.anchor, S.len), bar = Math.floor(pos / barF), beat = Math.min(this.beats - 1, Math.floor((pos - bar * barF) / beatF)), k = bar * this.beats + beat;
+        if (k !== this.chordBeat) {
+          const first = this.chordBeat < 0; this.chordBeat = k;
+          const strike = beat === 0 || (this.beats === 4 && beat === 2) || first;
+          if (strike) {
+            const c = C[bar % C.length], soft = beat === 0 ? 1 : 0.55;
+            for (const v of this.keyVoices) v.release(0.05);
+            for (const m of c.notes) this.keyVoices.push(new Voice(m, this.rate, { kind: 'keys', gain: soft }));
+            if (c.bass !== null) this.keyVoices.push(new Voice(c.bass, this.rate, { kind: 'bass', gain: beat === 0 ? 1 : 0.8 }));
+          }
+        }
+      }
+      let v = 0;
+      for (let j = this.keyVoices.length - 1; j >= 0; j--) { const x = this.keyVoices[j].next(); if (x === null) this.keyVoices.splice(j, 1); else v += x; }
+      v *= this.chordGain;
       for (const o of output) o[s] += v;
     }
   }

@@ -18,6 +18,8 @@ import { StockView } from './stock_view.js?v=1.14.0';
 import { ControllerView } from './controller_view.js?v=1.14.0';
 import { LooperView } from './looper_view.js?v=1.14.0';
 import { HarmonyView } from './harmony_view.js?v=1.14.0';
+import { StudyView } from './study_view.js?v=1.14.0';
+import { Sound } from './sound.js?v=1.14.0';
 import { detectFrost } from './onboarding.js?v=1.14.0';
 import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.0';
 import { CommunityView } from './community_view.js?v=1.14.0';
@@ -111,10 +113,11 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', harmony: 'HARMONY', community: 'COMMUNITY', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', harmony: 'HARMONY', study: 'STUDY', community: 'COMMUNITY', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let libraryKind = 'amps';
 let community = null;   // the Community page reads its list the first time it is shown
 let hideSpectrum = null;   // leaving the Editor closes the spectrum's audio
+let study = null;          // the Study page: what it plays or hears stops when it is left
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
   if (!TITLES[view]) view = 'live';
@@ -136,6 +139,7 @@ function show(view, focus = false) {
   $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view];
   if (view === 'community') community?.shown();
   if (view !== 'live') hideSpectrum?.();
+  study?.shown(view === 'study');
   if (focus) $('content').focus({ preventScroll: true });
 }
 const go = view => { if (location.hash !== '#' + view) location.hash = view; else show(view); };
@@ -238,7 +242,14 @@ const looper = new LooperView($('looper'), {
   share: (blob, meta) => { go('community'); community.startPublish(blob, meta); },
   chart: now => harmony.follow(now),   // the bar of a progression from the Harmony page
 });
-const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart) });
+// The site's own instrument (chords, notes, clicks): on the Looper's audio when it is on, so it reaches the GP-5.
+const sound = new Sound({ looper: () => (looper.ctx ? { ctx: looper.ctx, stream: looper.stream } : null) });
+const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart), sound, tempo: () => looper.tempo?.bpm });
+study = new StudyView($('study'), {
+  sound, toast: (text, kind) => toast(text, kind), tempo: () => looper.tempo?.bpm, loop: chart => looper.loopChart(chart),
+  openHarmony: (tonic, field) => { harmony.setKey(tonic, field); go('harmony'); },
+});
+study.shown(location.hash.slice(1) === 'study');
 controller = new ControllerView($('controller'), {
   loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,

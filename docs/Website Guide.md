@@ -402,6 +402,11 @@ pages both show it, and plugging it back in reconnects it.
   synthesized drums play instead. The page's output has a limiter, so the drums
   and loops never clip. In **drum mode** the footswitches play the pieces and
   record the pattern.
+- **Chords of the progression**: a progression sent from the Harmony page or
+  the circle of fifths plays its chords with the drums, on a piano and a bass
+  made by the page (the chord on beats 1 and 3, the root in the bass), so you
+  can practise over a band. Turn it off, or set **Chord volume**, in the drums
+  panel. The chords are saved with the section.
 - Export the mix or the tracks as WAV, and save or open the session in this
   browser.
 
@@ -470,6 +475,22 @@ views:
 nut on the right. The line under the neck spells the chord and its arpeggio,
 and its shape or its scale.
 
+**Instrument** draws the chord on another instrument:
+
+- **Guitar**: the neck above.
+- **Bass**: a four-string bass (E A D G) to fret 15. Shapes shows the chord's
+  arpeggio; Scale adds the rest of its scale.
+- **Keys**: a piano keyboard of four octaves. Shapes shows the chord as the
+  Looper plays it, the bass note for the left hand and the chord in close
+  position for the right, each chord moving as little as it can from the one
+  before; Scale lights the chord's scale in every octave. Click a key to hear it.
+
+**♪ Sound** plays each chord you click, on a piano with a bass under it.
+**Listen**, beside Loop it, plays the progression once at the Looper's tempo,
+lighting each bar as it sounds; press it again to stop. The sound goes out
+through the GP-5 when the Looper's audio is on, otherwise through the output
+chosen on the Looper page (or the computer's own).
+
 ### What comes next, and My sequence
 
 Under the progression are three tabs: **Next chords**, **Embellish** and
@@ -507,7 +528,8 @@ in the tooltip).
 off and sets the loop length to the progression's bars (4 or 12, or the
 length of My sequence). The drums play a beat that suits it, such as a shuffle
 for the blues or a bossa for the II–V–I; My sequence takes Pop in major and
-Rock in minor. Where the progression goes:
+Rock in minor, and the chords play with them (see Chords of the progression,
+under Looper). Where the progression goes:
 
 - the section shown, if nothing is recorded there;
 - if something is, the first empty section, which starts at the end of the
@@ -552,6 +574,96 @@ inversion:
 
 On the neck, the added notes are white dots with a ring in the degree's colour,
 in **Shapes** and in the arpeggio of **Scale**.
+
+## Study
+
+**Study** is for practice. It has three tabs; the page remembers the one you
+were on.
+
+### Timing
+
+Play with a click and see, hit by hit, how many milliseconds early or late you
+are.
+
+- **What you play**: **Drums (MIDI)** reads an electronic drum kit plugged in
+  by USB. Choose **Connect the drums** once and let the site use MIDI; the kit
+  is found by its name (such as DDRUM or TDX), or choose it under **Drum kit**.
+  Each pad is told apart: kick, snare, hi-hat, toms, cymbals and other pads,
+  and the last pad hit is named, so you know the kit is heard. **Guitar
+  (GP-5)** listens to the guitar through the GP-5's USB input (the Looper's
+  audio, or the input chosen on the Looper page) and finds the start of each
+  note. Use a clean or palm-muted sound: distortion hides the attack. Raise
+  **Sensitivity** if notes are missed.
+- **BPM**, **Subdivision** (quarters, eighths, triplets or sixteenths) and
+  **Bars** (4 to 32) set the exercise. Each hit counts against the nearest
+  note of the subdivision.
+- **Click**: **Always**, or **2 on, 2 off**: two bars with the click and two
+  without, to keep the time yourself. The hits without the click count too.
+- **Calibrate** once for each source: 8 bars of quarters at 90 bpm, playing
+  exactly with the click. The page takes the middle of your errors as the
+  delay of the computer and of the kit or the audio, and takes it off every
+  hit from then on.
+
+**Start** plays one bar of count-in and then the exercise. The big number is
+the last hit, in milliseconds, with **On time** (within 10 ms), **Early** or
+**Late**. Below it each piece has a lane from −60 to +60 ms, with a dot per hit
+and a bar at its average. **Results** shows, per piece and in total:
+
+- **Hits**;
+- **Tendency**: the average error. Minus is early (rushing), plus is late
+  (dragging);
+- **Spread**: how much the hits vary around it. Under 10 ms is very good;
+- **±10 ms**: the share of hits within 10 ms;
+- **Score**: from 0 to 100.
+
+**History** keeps the score and tempo of the last 100 runs, in this browser.
+
+### Ear
+
+Four exercises, each with three levels:
+
+- **Intervals**: two notes, going **Up**, **Down**, **Together** or **Mixed**.
+  Level 1 has the major third, the fifth and the octave; level 3 has all
+  twelve. The answer names a song that starts with the interval.
+- **Chords**: major and minor; then diminished and augmented; then the
+  tetrads 7M, 7, m7 and m7(b5).
+- **Degrees**: a I–IV–V–I cadence sets the key, then one chord of the key:
+  which degree is it?
+- **Play it back**: the cadence, then one to three notes of the key; play them
+  back on the guitar through the GP-5 (any octave counts). The page shows the
+  notes it hears.
+
+**Key** fixes the key of the cadences, or **Any** changes it each time.
+**Play** (or Space) plays the question again, **Next question** (or Enter)
+moves on and **Show the answer** gives up. After an answer, click the other
+choices to hear them, and the keyboard shows the notes. The score counts the
+right answers, the streak and the best streak; the table shows each day's
+answers for 60 days.
+
+### Circle of fifths
+
+The twelve major keys around a clock, the relative minors inside and the key
+signature at the edge. Click a key, major or minor, to choose it. **Look at**
+chooses what the circle shows:
+
+- **Chords of the key**: the lit slice, the six chords of the key (and the
+  diminished, five steps clockwise);
+- **Dominants**: arrows from each secondary dominant to the chord it resolves
+  to (V/V, V/IIm…);
+- **Neighbours**: the keys one step each way, and the one note that changes;
+- **Signature**: the sharps clockwise, the flats counterclockwise, in order.
+
+Three tabs explain it:
+
+- **This key**: its signature, notes and relative key, its seven chords (click
+  to hear one), and three progressions to hear (▶) or loop on the Looper (↻)
+  with drums, piano and bass: I–IV–V–I, VIm–IIm–V–I and a walk around the
+  circle (in minor: Im–IVm–V–Im, IIm7(b5)–V7–Im and the minor walk). **Open in
+  Harmony** opens the key on the Harmony page.
+- **Theory**: why the circle works, in six short points.
+- **Use it**: nine uses, such as finding a song's chords, transposing,
+  secondary dominants, changing key and the pentatonic of the relative minor.
+  Each has **Show on the circle**, and some a progression to hear or loop.
 
 ## Firmware
 

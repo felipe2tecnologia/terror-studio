@@ -43,6 +43,7 @@ class LooperProcessor extends AudioWorkletProcessor {
         case 'drumToggle': e.drumToggle(m.p, m.s); break;
         case 'drumClear': e.drumClear(); break;
         case 'drumPreset': e.drumPreset(m.rows, m.swing); break;
+        case 'chords': e.setChords(m.bars); break;
         case 'drumSwing': e.setSwing(m.v); break;
         case 'drumVol': e.drum.vol = Math.max(0, Math.min(1, Number(m.v))); break;
         case 'drumBars': if (!e.len) e.drum.bars = [1, 2, 4].includes(m.v) ? m.v : 1; break;
