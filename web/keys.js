@@ -13,6 +13,8 @@ export const midiName = m => `${NAMES[mod(m, 12)]}${Math.floor(m / 12) - 1}`;
 const KINDS = {
   keys: { partials: [[1, 1, 1], [2, 0.32, 0.5], [3, 0.1, 0.28], [4, 0.05, 0.16], [7, 0.025, 0.05]], attack: 0.004, decay: 1.9, gain: 0.2 },
   bass: { partials: [[1, 1, 1], [2, 0.5, 0.55], [3, 0.16, 0.3]], attack: 0.006, decay: 1.2, gain: 0.42 },
+  // the melody over the chords (Harmony's phrases): brighter and longer, so it stands out from the piano
+  lead: { partials: [[1, 1, 1], [2, 0.5, 0.9], [3, 0.32, 0.8], [4, 0.14, 0.6], [5, 0.08, 0.5]], attack: 0.01, decay: 3.2, gain: 0.26 },
 };
 export const VOICE_KINDS = Object.keys(KINDS);
 

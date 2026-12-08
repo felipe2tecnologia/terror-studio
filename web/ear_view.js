@@ -3,7 +3,7 @@
 // the notes you play come in from the GP-5 by USB and are read like the tuner reads them. The notes heard show on a
 // keyboard after each answer. Right answers, the streak and each day's tally are kept in this browser.
 // Space plays the question again and Enter goes to the next one. The questions come from ear.js.
-import { EXERCISES, INTERVALS, LEVELS, question, alternative, check, checkEcho, answerName, NoteFollower } from './ear.js?v=1.14.0';
+import { EXERCISES, INTERVALS, LEVELS, question, alternative, check, checkEcho, answerName, overFeel, NoteFollower } from './ear.js?v=1.14.0';
 import { FIELDS } from './harmony.js?v=1.14.0';
 import { pianoSvg } from './piano.js?v=1.14.0';
 import { midiName } from './keys.js?v=1.14.0';
@@ -11,12 +11,13 @@ import { detectPitch, noteOf } from './tuner.js?v=1.14.0';
 
 const KEY = 'frost.study.ear', LOG = 'frost.study.ear.log';
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const NAMES = { intervals: 'Intervals', chords: 'Chords', degrees: 'Degrees', echo: 'Play it back' };
-const PROMPT = { intervals: 'Which interval?', chords: 'Which chord?', degrees: 'The cadence sets the key. Which degree is the last chord?', echo: 'The cadence sets the key. Play the notes back on the guitar.' };
+const NAMES = { intervals: 'Intervals', chords: 'Chords', degrees: 'Degrees', over: 'Note over a chord', echo: 'Play it back' };
+const PROMPT = { intervals: 'Which interval?', chords: 'Which chord?', degrees: 'The cadence sets the key. Which degree is the last chord?', over: 'A chord, then a note over it. Which note of the chord\'s scale is it?', echo: 'The cadence sets the key. Play the notes back on the guitar.' };
 const TIPS = {
   intervals: 'Sing the two notes. Each interval has a melody that starts with it: the second note of the song tells you.',
   chords: 'Major sounds open and bright, minor darker, diminished tense and small, augmented floating. A 7 wants to move on; a 7M rests.',
   degrees: 'Feel the distance from home: the I rests, the V pulls home, the IV moves away, the minors (IIm, IIIm, VIm) are softer colours of the same key.',
+  over: 'Hear how much the note wants to move: the 1 rests, the 5 is open, the 3 is sweet, the 7 leans on, the 9, 11 and 13 colour the chord.',
   echo: 'Sing the note first, then find it on the neck starting from the key\'s root. Any octave counts.',
 };
 const DIRS = [['up', 'Up'], ['down', 'Down'], ['together', 'Together'], ['mixed', 'Mixed']];
@@ -28,8 +29,8 @@ export class EarView {
   constructor(root, hooks) {
     this.root = root; this.hooks = hooks; this.q0 = null; this.picked = null; this.heard = []; this.mic = null; this.session = { right: 0, total: 0, streak: 0 };
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* private mode */ }
-    this.o = { ex: 'intervals', level: { intervals: 1, chords: 1, degrees: 1, echo: 1 }, dir: 'up', key: -1, best: 0, ...saved };
-    this.o.level = { intervals: 1, chords: 1, degrees: 1, echo: 1, ...(this.o.level || {}) };
+    this.o = { ex: 'intervals', level: { intervals: 1, chords: 1, degrees: 1, over: 1, echo: 1 }, dir: 'up', key: -1, best: 0, ...saved };
+    this.o.level = { intervals: 1, chords: 1, degrees: 1, over: 1, echo: 1, ...(this.o.level || {}) };
     if (!EXERCISES.includes(this.o.ex)) this.o.ex = 'intervals';
     this.build(); this.render();
     document.addEventListener('keydown', e => {
@@ -141,20 +142,20 @@ export class EarView {
     this.q('next').hidden = !q; this.q('reveal').hidden = !(q && ex === 'echo' && !answered);
     // The choices: before the answer, what can be answered; after it, right one green, a wrong pick red, each one playable.
     const choices = ex === 'echo' ? [] : (q ? q.choices : LEVELS[ex][lv - 1]);
-    const name = c => (ex === 'intervals' ? INTERVALS[c - 1].name : ex === 'chords' ? answerName({ kind: 'chords' }, c) : q ? q.labels[c] : ['I', 'IIm', 'IIIm', 'IV', 'V', 'VIm', 'VII°'][c]);
+    const name = c => (ex === 'intervals' ? INTERVALS[c - 1].name : ex === 'chords' ? answerName({ kind: 'chords' }, c) : ex === 'over' ? (q && answered ? answerName(q, c) : c) : q ? q.labels[c] : ['I', 'IIm', 'IIIm', 'IV', 'V', 'VIm', 'VII°'][c]);
     const box = this.q('choices');
     box.innerHTML = choices.map(c => {
       const cls = ['erchoice', answered && c === q.answer ? 'right' : '', answered && c === this.picked && c !== q.answer ? 'wrong' : ''].filter(Boolean).join(' ');
-      return `<button type="button" class="${cls}" data-c="${esc(c)}"${q ? '' : ' disabled'}${ex === 'degrees' ? ' data-i18n-skip' : ''}>${esc(name(c))}</button>`;
+      return `<button type="button" class="${cls}" data-c="${esc(c)}"${q ? '' : ' disabled'}${ex === 'degrees' || ex === 'over' ? ' data-i18n-skip' : ''}>${esc(name(c))}</button>`;
     }).join('') + (ex === 'echo' && q ? `<div class="erheard"><span>Heard</span> ${q.answer.map((_, i) => { const m = this.heard[i]; const ok = m !== undefined && ((m % 12) + 12) % 12 === q.answer[i]; return `<b class="${m === undefined ? '' : ok ? 'right' : 'wrong'}" data-i18n-skip>${m === undefined ? '·' : esc(midiName(m).replace(/-?\d+$/, ''))}</b>`; }).join('')}${this.mic ? '' : ' <small>Waiting for the guitar…</small>'}</div>` : '');
-    box.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => this.choose(ex === 'chords' ? b.dataset.c : Number(b.dataset.c)); });
+    box.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => this.choose(ex === 'chords' || ex === 'over' ? b.dataset.c : Number(b.dataset.c)); });
     // Feedback and the notes on the keyboard.
     const feed = this.q('feed');
     if (q && answered) {
       const ok = ex === 'echo' ? this.picked === 'ok' : check(q, this.picked);
       const right = ex === 'echo' ? q.names.join(' ') : name(q.answer), song = ex === 'intervals' ? INTERVALS[q.answer - 1].song : '';
       feed.className = `erfeed ${ok ? 'ok' : 'bad'}`;
-      feed.innerHTML = `<b>${ok ? 'Right!' : 'Not this time.'}</b> <span>It was</span> <b${ex !== 'intervals' && ex !== 'chords' ? ' data-i18n-skip' : ''}>${esc(right)}</b>${song ? ` <small><span>like the start of</span> <i>${esc(song)}</i></small>` : ''}${ex !== 'echo' ? ' <small>Click another choice to hear it.</small>' : ''}`;
+      feed.innerHTML = `<b>${ok ? 'Right!' : 'Not this time.'}</b> <span>It was</span> <b${ex !== 'intervals' && ex !== 'chords' ? ' data-i18n-skip' : ''}>${esc(right)}</b>${song ? ` <small><span>like the start of</span> <i>${esc(song)}</i></small>` : ''}${ex === 'over' ? ` <small>${esc(overFeel(q))}</small>` : ''}${ex !== 'echo' ? ' <small>Click another choice to hear it.</small>' : ''}`;
     } else { feed.className = 'erfeed'; feed.textContent = ''; }
     const marks = new Map();
     if (q && answered) q.notes.forEach((m, i) => marks.set(m, { role: i === 0 ? 'root' : 'chord', label: midiName(m).replace(/-?\d+$/, '') }));
@@ -163,6 +164,6 @@ export class EarView {
     this.q('tip').textContent = TIPS[ex];
     const log = readLog(), days = Object.keys(log).sort().slice(-5).reverse();
     this.q('log').innerHTML = `<table class="tmstats erdays"><thead><tr><th>Day</th>${EXERCISES.map(x => `<th>${NAMES[x]}</th>`).join('')}</tr></thead><tbody>`
-      + (days.length ? days.map(d => `<tr><th data-i18n-skip>${d.slice(8, 10)}/${d.slice(5, 7)}</th>${EXERCISES.map(x => { const t = log[d][x]; return `<td data-i18n-skip>${t ? `${t[0]}/${t[1]}` : '–'}</td>`; }).join('')}</tr>`).join('') : '<tr><td colspan="5" class="tmnone">Your answers of each day show here.</td></tr>') + '</tbody></table>';
+      + (days.length ? days.map(d => `<tr><th data-i18n-skip>${d.slice(8, 10)}/${d.slice(5, 7)}</th>${EXERCISES.map(x => { const t = log[d][x]; return `<td data-i18n-skip>${t ? `${t[0]}/${t[1]}` : '–'}</td>`; }).join('')}</tr>`).join('') : `<tr><td colspan="${EXERCISES.length + 1}" class="tmnone">Your answers of each day show here.</td></tr>`) + '</tbody></table>';
   }
 }

@@ -170,6 +170,11 @@ for (let i = 1; i < vo.length; i++) assert.ok(Math.abs(centre(vo[i]) - centre(vo
       assert.ok(q.answer.every(pc => scale.includes(pc)), 'notes of the key');
       if (level === 1) assert.ok([0, 2, 4].includes(q.degrees[0]), 'level 1: root, 3rd or 5th');
     }
+    if (kind === 'over') {
+      assert.ok(q.choices.includes(q.answer)); assert.ok(q.note > Math.max(...q.notes.slice(1)), 'the note above the chord');
+      const name = ear.answerName(q, q.answer), st = { 1: 0, 9: 2, 3: 4, 11: 5, 5: 7, 13: 9, 7: 11 }[q.answer] + (name[0] === 'b' ? -1 : name[0] === '#' ? 1 : 0);
+      assert.equal(((q.note - q.root) % 12 + 12) % 12, st, `${name} over ${q.type}`); assert.ok(ear.overFeel(q));
+    }
     if (kind !== 'echo') { assert.ok(ear.check(q, q.answer)); const other = q.choices.find(c => c !== q.answer); if (other !== undefined) { assert.ok(!ear.check(q, other)); assert.ok(ear.alternative(q, other).events.length); } }
   }
   const up = ear.question('intervals', 3, { dir: 'down' }, rnd); assert.ok(up.notes[0] > up.notes[1], 'down: the high note first');

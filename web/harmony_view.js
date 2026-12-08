@@ -10,9 +10,17 @@
 // The chords can be heard (a click on one plays it; "Listen" plays the progression once, piano and bass) and shown on
 // a bass's four strings or on a piano keyboard instead of the guitar; "Loop it" sends their notes too, so the Looper
 // plays the chords with the drums. The theory is in harmony.js, the instrument in keys.js, the keyboard in piano.js.
+// Every chord shows its scale as a mode. "Melody" shows what each note of that scale feels like over the chord (on the
+// neck, one colour per feeling), where its 3rd and 7th go in the next chord, the arpeggio from its 3rd, a phrase over
+// the progression (a chord note on each beat 1, an approach into the next one; played over the chords) and a practice:
+// the progression goes round and you play the root, the 3rd or the 7th of each chord, heard from the GP-5 like the
+// tuner hears it. The melody's theory is in melody.js.
 import { FIELDS, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, shapes, nearestShape, nextChords, vary, variations, tensions, TUNING, BASS_TUNING } from './harmony.js?v=1.14.0';
 import { voicing, voicings, chordEvents, midiName } from './keys.js?v=1.14.0';
 import { pianoSvg } from './piano.js?v=1.14.0';
+import { feelings, guideLines, upperArpeggio, phrase, fingering, phraseEvents, MODE_INFO, degreeName } from './melody.js?v=1.14.0';
+import { NoteFollower } from './ear.js?v=1.14.0';
+import { detectPitch, noteOf } from './tuner.js?v=1.14.0';
 
 const KEY = 'frost.harmony', MINE = 'mine', MAX_SEQ = 16, UNDO = 40;
 const FRETS = 15, MARKS = [3, 5, 7, 9, 15];
@@ -21,7 +29,19 @@ const SEQ_BEAT = { major: 'Pop', minor: 'Rock' };      // the Looper's beat for 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const spec = x => ({ d: x.d, ...(x.q ? { q: x.q } : {}), ...(x.from ? { from: x.from } : {}) });
 const specId = x => `${x.d}${x.q || ''}${x.from ? `/${x.from}` : ''}${x.v ? `~${x.v}` : ''}`;
-const TABS = [['next', 'Next chords'], ['color', 'Embellish'], ['inv', 'Inversions']];
+const TABS = [['next', 'Next chords'], ['color', 'Embellish'], ['inv', 'Inversions'], ['melody', 'Melody']];
+const mod = (n, m) => ((n % m) + m) % m;
+// Melody: what the neck shows, the note to practise over each chord, and the feelings' names in the legend.
+const MVIEWS = [['feel', 'Feel', 'Every note of the scale, one colour per feeling over the chord'], ['phrase', 'Phrase', 'The phrase of this bar, in order, and the way into the next bar']];
+const AIMS = [['1', 'Root'], ['3', '3rd'], ['7', '7th']];
+const FEEL_NAMES = [['rest', 'rests'], ['chord', 'chord'], ['guide', 'leans on'], ['color', 'colour'], ['pull', 'pulls'], ['avoid', 'clashes']];
+/** The note to practise over a chord: its root, its 3rd (the root of a sus chord) or its 7th (the scale's, on a triad). */
+export function aimOf(chord, aim) {
+  if (aim === '3') return chord.tones.find(t => /^[b#]?3$/.test(t.iv)) || chord.root;
+  if (aim === '7') return chord.tones.find(t => /^[b#]?7$/.test(t.iv)) || chord.scale.notes[6];
+  return chord.root;
+}
+const step = st => (st === 0 ? '=' : `${st < 0 ? '↓' : '↑'}${{ 1: '½', 2: '1', 3: '1½', 4: '2', 5: '2½', 6: '3' }[Math.abs(st)]}`);
 const IN_BASS = ['', '3rd in the bass', '5th in the bass', '7th in the bass'];
 const INSTS = ['guitar', 'bass', 'keys'];
 // Saved sequences: a list of its own in this browser, newest first, each with its name, key, chord size and bars.
@@ -52,7 +72,11 @@ export class HarmonyView {
   constructor(root, hooks) {
     this.root = root; this.hooks = hooks; this.now = null;
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* private mode */ }
-    this.o = { tonic: 0, field: 'major', tetrad: true, show: 'iv', view: 'shapes', lefty: false, tab: 'next', prog: { major: 'pop', minor: 'andalusian' }, inst: 'guitar', hear: true, ...saved };
+    this.o = { tonic: 0, field: 'major', tetrad: true, show: 'iv', view: 'shapes', lefty: false, tab: 'next', prog: { major: 'pop', minor: 'andalusian' }, inst: 'guitar', hear: true, mview: 'feel', aim: '3', ...saved };
+    if (!MVIEWS.some(v => v[0] === this.o.mview)) this.o.mview = 'feel';
+    if (!AIMS.some(v => v[0] === this.o.aim)) this.o.aim = '3';
+    this.mseed = 1; this.mcache = null;   // the phrase shown: "New phrase" draws another one
+    this.practice = null; this.lastPractice = null;
     if (!INSTS.includes(this.o.inst)) this.o.inst = 'guitar';
     this.playback = null;            // "Listen": the progression playing once (piano and bass), bar by bar
     const seq = this.o.seq || {};
@@ -120,7 +144,7 @@ export class HarmonyView {
     document.addEventListener('keydown', e => { if (this.saved.open && e.key === 'Escape') this.closeSaved(); });
     globalThis.addEventListener?.('resize', () => this.placeSaved());
   }
-  changed() { this.stopListen(true); this.save(); this.render(); }
+  changed() { this.stopListen(true); this.stopPractice(true); this.save(); this.render(); }
   /** A key chosen elsewhere (the Study page's circle of fifths): shown here with its chords. */
   setKey(tonic, field) {
     this.o.tonic = ((tonic % 12) + 12) % 12; this.o.field = field === 'minor' ? 'minor' : 'major';
@@ -374,7 +398,7 @@ export class HarmonyView {
     const fieldSel = i => this.pick.from === 'field' && this.pick.i === i;
     this.q('chords').innerHTML = field.map((c, i) => `
       <button type="button" class="hmchordbtn${fieldSel(i) ? ' sel' : ''}" style="--c:${c.color}" data-i="${i}" aria-pressed="${fieldSel(i)}"${mine ? ' title="Add it after the selected bar"' : ''}>
-        <span class="hmdeg" data-i18n-skip>${esc(c.label)}</span><b data-i18n-skip>${esc(c.name)}</b><small>${FUNC[c.func[0]]}</small>
+        <span class="hmdeg" data-i18n-skip>${esc(c.label)}</span><b data-i18n-skip>${esc(c.name)}</b><small>${FUNC[c.func[0]]}</small><small class="hmmode">${esc(c.scale.mode)}</small>
       </button>`).join('');
     this.q('chords').querySelectorAll('button').forEach(b => { b.onclick = () => this.fieldClick(Number(b.dataset.i)); });
 
@@ -392,7 +416,8 @@ export class HarmonyView {
     strip.style.setProperty('--n', Math.max(1, bars.length > 12 ? Math.ceil(bars.length / 2) : bars.length));
     strip.innerHTML = bars.length ? bars.map(({ chord: c }, i) => {
       const cls = ['hmbarbtn', this.pick.from === 'bar' && this.pick.i === i ? 'sel' : '', playing?.bar === i + 1 ? 'now' : '', playing && playing.bar % bars.length === i ? 'next' : ''].filter(Boolean).join(' ');
-      return `<button type="button" class="${cls}" style="--c:${c.color}" data-i="${i}" aria-label="Bar ${i + 1}"><b data-i18n-skip>${esc(c.name)}</b><small data-i18n-skip>${esc(c.label)}</small></button>`;
+      const pr = this.barResult(i);
+      return `<button type="button" class="${cls}" style="--c:${c.color}" data-i="${i}" aria-label="Bar ${i + 1}"${pr ? ` data-pr="${pr}"` : ''}><b data-i18n-skip>${esc(c.name)}</b><small><span data-i18n-skip>${esc(c.label)}</span> · <span class="hmmode">${esc(c.scale.mode)}</span></small></button>`;
     }).join('') : '<span class="hmempty">Click a chord of the key, then the chords that come next.</span>';
     strip.querySelectorAll('button').forEach(b => { b.onclick = () => { this.stopListen(true); this.pick = { from: 'bar', i: Number(b.dataset.i) }; this.render(); this.hear(this.current?.chord); }; });
     strip.title = bars.length ? progressionLabel(bars.map(b => b.chord)) : '';
@@ -412,14 +437,17 @@ export class HarmonyView {
     const how = o.inst === 'keys' && o.view === 'shapes' ? hands : o.inst === 'bass' && o.view === 'shapes' ? '' : o.view === 'shapes'
       ? (shape ? `<span class="hmshape"><button type="button" class="hmtool" data-act="prev" aria-label="Previous shape"${cur.list.length < 2 ? ' disabled' : ''}>‹</button><span><span>Shape</span> <b data-i18n-skip>${cur.k + 1}/${cur.list.length}</b></span> <b class="hmshapename" data-i18n-skip>${esc(shape.name)}</b><button type="button" class="hmtool" data-act="next" aria-label="Next shape"${cur.list.length < 2 ? ' disabled' : ''}>›</button></span>` : '')
       : `<span class="hmfact"><span>Scale</span> <b data-i18n-skip>${esc(chord.root.name)}</b> <span>${esc(chord.scale.mode)}</span> <b class="hmnotes" data-i18n-skip>${chord.scale.notes.map(n => esc(n.name)).join(' ')}</b></span>`;
+    const melody = o.tab === 'melody', info = MODE_INFO[chord.scale.mode], colour = info && chord.scale.notes.find(n => n.iv === info.color);
+    const modeFacts = colour ? `<span class="hmfact"><span>Colour note</span> <b data-i18n-skip>${esc(colour.name)} (${esc(degreeName(colour.iv))})</b></span><span class="hmmodetext">${esc(info.text)}</span>` : '';
     const facts = `
       <span class="hmnow" style="--c:${chord.color}" data-i18n-skip>${esc(chord.name)}</span>
-      <span class="hmfact"><span>Degree</span> <b data-i18n-skip>${esc(chord.label)}</b></span>
-      <span class="hmfact"><span>Arpeggio</span> <b data-i18n-skip>${chord.tones.map(n => esc(n.name)).join(' ')}</b></span>
-      ${how}
+      ${melody ? '' : `<span class="hmfact"><span>Degree</span> <b data-i18n-skip>${esc(chord.label)}</b></span>
+      <span class="hmfact"><span>Arpeggio</span> <b data-i18n-skip>${chord.tones.map(n => esc(n.name)).join(' ')}</b></span>`}
+      ${melody ? `<span class="hmfact"><span>Scale</span> <b data-i18n-skip>${esc(chord.root.name)}</b> <span class="hmmode">${esc(chord.scale.mode)}</span></span>` + modeFacts : how + (o.view === 'scale' ? '' : `<span class="hmfact"><span>Scale</span> <b data-i18n-skip>${esc(chord.root.name)}</b> <span class="hmmode">${esc(chord.scale.mode)}</span></span>`)}
       <span class="ctlgap"></span>`;
     const live = playing ? `<span class="hmlive"><span>${esc(`Bar ${playing.bar} of ${playing.of}`)}</span> · <span>next</span> <b data-i18n-skip>${esc(bars[playing.bar % bars.length].chord.name)}</b></span>`
       : this.now ? '<span class="hmlive dim">The Looper is playing the progression you sent before.</span>'
+      : o.tab === 'melody' ? `<span class="hmlegend">${FEEL_NAMES.map(([k, t]) => `<i class="${k}"></i><span>${t}</span>`).join('')}</span>`
       : '<span class="hmhint">Loop it, then play over it: the neck follows the bar.</span>';
     const guide = this.q('guide');
     guide.innerHTML = facts + live;
@@ -440,6 +468,8 @@ export class HarmonyView {
         <button type="button" class="hmnextbtn${x.strong ? ' strong' : ''}" style="--c:${x.chord.color}" data-i="${i}"${full ? ' disabled' : ''} title="${esc(full ? 'My sequence is full (16 bars)' : where)}">
           <b data-i18n-skip>${esc(x.chord.name)}</b><small>${x.strong ? '<i aria-hidden="true">★</i> ' : ''}<span>${esc(x.why)}</span></small>
         </button>`).join('');
+    } else if (tab === 'melody') {
+      body = this.melodyBody(cur);
     } else {
       const list = variations(cur.base).filter(x => x.kind === (tab === 'color' ? 'color' : 'inversion'));
       const chip = (v, c, small, title) => `<button type="button" class="hmnextbtn hmvarbtn" style="--c:${c.color}" data-v="${esc(v)}" aria-pressed="${cur.v === v}" title="${esc(title)}"><b data-i18n-skip>${esc(c.name)}</b><small>${small}</small></button>`;
@@ -464,12 +494,157 @@ export class HarmonyView {
     box.querySelectorAll('.hmnextbtn[data-i]').forEach(b => { b.onclick = () => this.addNext(next[Number(b.dataset.i)].spec); });
     box.querySelectorAll('.hmvarbtn').forEach(b => { b.onclick = () => this.setVar(b.dataset.v); });
     box.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => this.tool(b.dataset.act); });
+    box.querySelectorAll('[data-feel]').forEach(b => { b.onclick = () => this.hearNote(Number(b.dataset.feel)); });
+    box.querySelectorAll('[data-mview]').forEach(b => { b.onclick = () => { o.mview = b.dataset.mview; this.save(); this.render(); }; });
+    box.querySelectorAll('[data-aim]').forEach(b => { b.onclick = () => { o.aim = b.dataset.aim; this.lastPractice = null; this.changed(); }; });
+    box.querySelectorAll('[data-mel]').forEach(b => { b.onclick = () => this.melodyAct(b.dataset.mel); });
+  }
+  // ---- Melody: the feelings of the scale's notes, the guide notes, the arpeggio from the 3rd, a phrase and a practice
+  /** The chord after the one shown: the next bar (the first after the last), or the strongest move from a chord of the key. */
+  nextChord(cur) {
+    const bars = this.bars();
+    if (this.pick.from === 'bar' && bars.length > 1) return bars[(this.pick.i + 1) % bars.length].chord;
+    if (this.pick.from === 'bar') return null;
+    return nextChords(this.o.tonic, this.o.field, cur.spec, this.o.tetrad).find(x => x.strong)?.chord || null;
+  }
+  melodyBody(cur) {
+    const o = this.o, base = cur.base, next = this.nextChord(cur), up = upperArpeggio(base), P = this.practice, R = P || this.lastPractice;
+    const chips = feelings(base).map(f => `<button type="button" class="hmfeel ${f.kind}${f.colour ? ' colour' : ''}" data-feel="${f.note.pc}" title="${esc(f.text)}"><b data-i18n-skip>${esc(f.note.name)}</b><small data-i18n-skip>${esc(f.deg)}</small></button>`).join('');
+    const lines = next ? `<span class="hmmelfact" title="The 3rd and the 7th of this chord and the nearest note of the next one each moves to"><span>Guide notes to</span> <b data-i18n-skip>${esc(next.name)}</b> ${guideLines(base, next).map(g => `<b class="hmgl" data-i18n-skip>${esc(g.from.name)}→${esc(g.to.name)} <small>${step(g.st)}</small></b>`).join(' ')}</span>` : '';
+    const upper = `<span class="hmmelfact" title="${esc(up.notes.map(n => n.name).join(' '))}"><span>From the 3rd</span> <b data-i18n-skip>${esc(up.name)}</b> <small data-i18n-skip>${up.notes.map(n => esc(degreeName(n.iv))).join(' ')}</small></span>`;
+    const seg = (list, key, attr) => `<div class="hmseg">${list.map(([v, t, title]) => `<button type="button" ${attr}="${v}" aria-pressed="${o[key] === v}"${title ? ` title="${esc(title)}"` : ''}>${t}</button>`).join('')}</div>`;
+    const playing = this.playback?.phrase;
+    let practice;
+    if (P) {
+      const w = P.want[P.at % P.n], c = P.chords[P.at % P.n];
+      practice = P.at < 0 ? '<span class="hmprnow">Get ready…</span>'
+        : `<span class="hmprnow">${esc(`Play ${w.name} over ${c.name}`)}</span>`;
+    } else practice = '';
+    const res = R ? `<span class="hmprres" aria-label="Results">${R.results.map((r, i) => `<i class="${r || ''}${P && i === P.at ? ' now' : ''}"${i % R.n === 0 && i ? ' style="margin-left:6px"' : ''}></i>`).join('')}</span>${!P ? ` <b data-i18n-skip>${R.results.filter(r => r === 'ok').length}/${R.results.length}</b>` : ''}` : '';
+    return `<span class="hmmel">${chips}</span>${lines}<span class="hmbreak"></span>${seg(MVIEWS, 'mview', 'data-mview')}`
+      + `<button type="button" class="hmtool hmmelbtn" data-mel="new" title="Another phrase over the same chords">New phrase</button>`
+      + `<button type="button" class="hmtool hmmelbtn" data-mel="play" aria-pressed="${!!playing}" title="The phrase over the chords, once, at the Looper's tempo"${this.hooks.sound ? '' : ' disabled'}>${playing ? 'Stop' : '▶ Phrase'}</button>`
+      + upper + `<span class="ctlgap"></span><span class="hmnextlabel"><span>Practise</span></span>${seg(AIMS, 'aim', 'data-aim')}`
+      + `<button type="button" class="hmtool hmmelbtn hmprgo" data-mel="practise" aria-pressed="${!!P}" title="The progression goes round a few times: play the note chosen over each chord, on the guitar (GP-5 by USB, one note at a time)"${this.hooks.sound ? '' : ' disabled'}>${P ? 'Stop' : 'Practise'}</button>`
+      + practice + res;
+  }
+  melodyAct(act) {
+    if (act === 'new') { this.mseed++; this.mcache = null; this.render(); }
+    else if (act === 'play') this.playPhrase();
+    else if (act === 'practise') (this.practice ? this.stopPractice() : this.practise());
+  }
+  /** The phrase over the bars shown (or over the chord of the key shown, on its own), placed on the neck. */
+  phraseNow(cur) {
+    const bars = this.bars(), chords = this.pick.from === 'bar' && bars.length ? bars.map(b => b.chord) : [cur.chord];
+    const key = `${this.chartId()}|${this.pick.from === 'field' ? `f${this.pick.i}~${this.fieldVar}` : 'bars'}|${this.mseed}`;
+    if (this.mcache?.key !== key) {
+      let seed = (this.mseed * 7919) % 2147483646 + 1; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+      this.mcache = { key, chords, notes: fingering(phrase(chords, { rnd })) };
+    }
+    return this.mcache;
+  }
+  /** A note of the chord's scale heard over the chord: the chord, then the note above it. */
+  hearNote(pc) {
+    const sound = this.hooks.sound, cur = this.current; if (!sound || !cur) return;
+    const v = voicing(cur.chord.tones.map(t => t.pc), (cur.chord.bass || cur.chord.root).pc), top = Math.max(...v.notes), m = top + 1 + mod(pc - top - 1, 12);
+    this.stopListen(true); sound.stopAll();
+    sound.play([...chordEvents(v, 0, 2.6, 0.6), { at: 0.6, midi: m, dur: 2, kind: 'lead' }]).catch(() => {});
+  }
+  playPhrase() {
+    const sound = this.hooks.sound; if (!sound) return;
+    if (this.playback) { this.stopListen(); return; }
+    const cur = this.current, { chords, notes } = this.phraseNow(cur), bpm = this.hooks.tempo?.() || 100, beatS = 60 / bpm;
+    const melody = chords.map((_, i) => phraseEvents(notes.filter(x => x.bar === i).map(x => ({ ...x, bar: 0 })), beatS));
+    this.stopPractice(true); sound.stopAll();
+    const follow = this.pick.from === 'bar';
+    const run = sound.progression(voicings(chords), { bpm, melody,
+      onBar: i => { if (this.playback === run && follow) { this.pick = { from: 'bar', i }; this.render(); } },
+      onEnd: () => { if (this.playback === run) { this.playback = null; this.render(); } } });
+    run.phrase = true; this.playback = run; this.render();
+  }
+  // The practice: the progression goes round (four times, twice when it is long) and the guitar is heard note by note;
+  // a bar is right once the note to practise is heard in it, wrong if only other notes were, missed if none.
+  async practise() {
+    const sound = this.hooks.sound, bars = this.bars(); if (!sound || this.practice) return;
+    if (!bars.length) { this.hooks.toast?.('Choose a progression or build My sequence first.', 'bad'); return; }
+    let inp; try { inp = await sound.input(); } catch (e) { this.hooks.toast?.(`The guitar could not be heard: ${e.message || e}`, 'bad'); return; }
+    this.stopListen(true); sound.stopAll();
+    const chords = bars.map(b => b.chord), n = chords.length, laps = n > 8 ? 2 : 4;
+    const an = inp.ctx.createAnalyser(), sink = inp.ctx.createGain(); an.fftSize = 2048; sink.gain.value = 0;
+    inp.source.connect(an); an.connect(sink); sink.connect(inp.ctx.destination);
+    const P = this.practice = { n, laps, at: -1, chords, want: chords.map(c => aimOf(c, this.o.aim)), results: new Array(n * laps).fill(null), inp, an, sink };
+    const buf = new Float32Array(an.fftSize), follow = new NoteFollower(3);
+    P.timer = setInterval(() => {
+      an.getFloatTimeDomainData(buf);
+      const hz = detectPitch(buf, inp.ctx.sampleRate), x = hz ? noteOf(hz) : null, m = follow.push(x && x.midi >= 38 && x.midi <= 90 ? x.midi : null);
+      if (m === null || P.at < 0 || this.practice !== P) return;
+      const r = P.results[P.at]; if (r === 'ok') return;
+      P.results[P.at] = mod(m, 12) === P.want[P.at % n].pc ? 'ok' : 'wrong';
+      if (P.results[P.at] !== r) this.render();
+    }, 40);
+    const vo = voicings(chords), all = Array.from({ length: laps }, () => vo).flat();
+    P.run = sound.progression(all, { bpm: this.hooks.tempo?.() || 100,
+      onBar: i => {
+        if (this.practice !== P) return;
+        if (!this.root.isConnected || this.root.offsetParent === null) { this.stopPractice(); return; }   // the page was left
+        if (P.at >= 0 && !P.results[P.at]) P.results[P.at] = 'miss';
+        P.at = i; this.pick = { from: 'bar', i: i % n }; this.render();
+      },
+      onEnd: () => { if (this.practice === P) this.stopPractice(false, true); } });
+    this.render();
+  }
+  /** Ends the practice (done: it went to the end, so the score is told). */
+  stopPractice(quiet = false, done = false) {
+    const P = this.practice; if (!P) return;
+    this.practice = null; P.run?.stop(); clearInterval(P.timer);
+    try { P.inp.source.disconnect(P.an); P.an.disconnect(); P.sink.disconnect(); } catch { /* gone */ }
+    P.inp.close();
+    if (done) {
+      if (P.at >= 0 && !P.results[P.at]) P.results[P.at] = 'miss';
+      const hit = P.results.filter(r => r === 'ok').length;
+      this.lastPractice = { n: P.n, results: P.results, chords: P.chords };
+      this.hooks.toast?.(`Notes hit: ${hit} of ${P.results.length}.`, hit === P.results.length ? 'ok' : undefined);
+    } else if (P.results.some(Boolean)) this.lastPractice = { n: P.n, results: P.results.map(r => r || 'miss'), chords: P.chords };
+    if (!quiet) this.render();
+  }
+  /** The latest practice result of a bar of the progression shown: 'ok', 'wrong', 'miss' or null. */
+  barResult(i) {
+    const R = this.practice || this.lastPractice; if (!R || this.o.tab !== 'melody') return null;
+    let last = null; for (let k = i; k < R.results.length; k += R.n) if (R.results[k]) last = R.results[k];
+    return last;
+  }
+  /** Melody on the neck. Feel: every note of the scale coloured by what it feels like over the chord (the note being
+   *  practised ringed). Phrase: this bar's four notes in order, joined, and the next bar's target as a ring. */
+  melodyDots(parts, chord, cur, g) {
+    const lab = (name, iv) => (this.o.show === 'name' || !iv ? name : degreeName(iv)), P = this.practice;
+    const aim = P && P.at >= 0 ? P.want[P.at % P.n].pc : null;
+    if (this.o.mview === 'phrase' && !g.bass) {
+      const { notes } = this.phraseNow(cur), nb = Math.max(...notes.map(x => x.bar)) + 1, b = this.pick.from === 'bar' ? this.pick.i % nb : 0;
+      const bar = notes.filter(x => x.bar === b && x.string !== undefined), nextT = notes.find(x => x.bar === (b + 1) % nb && x.beat === 0 && x.string !== undefined);
+      for (const p of neck(chord, FRETS, g.tuning)) if (p.role !== 'scale') parts.push(`<g class="hmdot ghost ${p.role}"><circle cx="${g.cx(p.fret)}" cy="${g.y(p.string)}" r="10"/></g>`);
+      const pts = [...bar, ...(nextT ? [nextT] : [])].map(x => `${g.cx(x.fret).toFixed(1)},${g.y(x.string)}`);
+      if (pts.length > 1) parts.push(`<polyline class="hmpath" points="${pts.join(' ')}"/>`);
+      if (nextT) parts.push(`<g class="hmdot phr next"><circle cx="${g.cx(nextT.fret)}" cy="${g.y(nextT.string)}" r="15"/><text x="${g.cx(nextT.fret)}" y="${g.y(nextT.string)}">${esc(nextT.name)}</text></g>`);
+      // One dot per place on the neck; a place played twice in the bar shows both beats ("1·4").
+      const at = new Map(); bar.forEach((x, i) => { const k = `${x.string}.${x.fret}`; if (at.has(k)) at.get(k).beats.push(i + 1); else at.set(k, { x, beats: [i + 1] }); });
+      for (const { x, beats } of at.values()) parts.push(`<g class="hmdot phr ${x.role}"><circle cx="${g.cx(x.fret)}" cy="${g.y(x.string)}" r="16"/><text x="${g.cx(x.fret)}" y="${g.y(x.string)}">${esc(lab(x.name, x.iv))}</text><text class="hmord" x="${g.cx(x.fret) + 15}" y="${g.y(x.string) - 14}">${beats.join('·')}</text></g>`);
+      return;
+    }
+    const feel = new Map(feelings(cur.base).map(f => [f.note.pc, f]));
+    for (const p of neck(chord, FRETS, g.tuning)) {
+      const f = feel.get(p.pc); if (!f) continue;
+      const r = f.kind === 'rest' ? 16 : f.kind === 'chord' || f.kind === 'guide' ? 15 : 13;
+      parts.push(`<g class="hmdot feel ${f.kind}${f.colour ? ' colour' : ''}${aim === p.pc ? ' aim' : ''}"><circle cx="${g.cx(p.fret)}" cy="${g.y(p.string)}" r="${r}"/><text x="${g.cx(p.fret)}" y="${g.y(p.string)}">${esc(lab(f.note.name, f.iv))}</text></g>`);
+    }
   }
   /** The keyboard (C2 to B5): Shapes view, the chord as the Looper plays it (left hand the bass, right hand the chord
    *  in close position); Scale view, the chord over its scale in every octave. */
   renderKeys(chord, cur) {
     const info = new Map(neck(chord, 11, [0]).map(p => [p.pc, p])), marks = new Map(), label = p => (this.o.show === 'name' ? p.name : p.iv);
-    if (this.o.view === 'shapes') for (const m of [cur.voicing.bass, ...cur.voicing.notes]) { const p = info.get(((m % 12) + 12) % 12); if (p) marks.set(m, { role: p.role, label: label(p) }); }
+    if (this.o.tab === 'melody') {
+      const feel = new Map(feelings(cur.base).map(f => [f.note.pc, f])), as = { rest: 'root', chord: 'chord', guide: 'chord', color: 'tension', pull: 'tension', avoid: 'scale' };
+      for (let m = 48; m <= 83; m++) { const f = feel.get(m % 12); if (f) marks.set(m, { role: as[f.kind], label: this.o.show === 'name' ? f.note.name : f.deg }); }
+    } else if (this.o.view === 'shapes') for (const m of [cur.voicing.bass, ...cur.voicing.notes]) { const p = info.get(((m % 12) + 12) % 12); if (p) marks.set(m, { role: p.role, label: label(p) }); }
     else for (let m = 36; m <= 83; m++) { const p = info.get(m % 12); if (p) marks.set(m, { role: p.role, label: label(p) }); }
     const { svg, W, H } = pianoSvg({ from: 36, to: 83, marks, W: 1000, H: 190 });
     const box = this.q('neck');
@@ -489,7 +664,7 @@ export class HarmonyView {
     parts.push(`<rect x="${Math.min(X(OPEN), X(W - 8))}" y="${TOP - 12}" width="${W - OPEN - 8}" height="${L * GAP + 24}" rx="6" class="hmwood"/>`);
     for (const m of MARKS) parts.push(`<circle cx="${cx(m)}" cy="${mid}" r="7" class="hminlay"/>`);
     parts.push(`<circle cx="${cx(12)}" cy="${mid - GAP / (bass ? 2 : 1)}" r="7" class="hminlay"/><circle cx="${cx(12)}" cy="${mid + GAP / (bass ? 2 : 1)}" r="7" class="hminlay"/>`);
-    const shape = this.o.view === 'shapes' && !bass ? cur.list[cur.k] : null;
+    const melody = this.o.tab === 'melody', shape = !melody && this.o.view === 'shapes' && !bass ? cur.list[cur.k] : null;
     if (shape) {                                         // the hand's area for the chosen shape
       const [lo, hi] = span(shape.frets);
       if (hi) { const a = X(OPEN + (lo - 1) * fw), b = X(OPEN + hi * fw); parts.push(`<rect x="${Math.min(a, b)}" y="${TOP - 14}" width="${Math.abs(b - a)}" height="${L * GAP + 28}" rx="10" class="hmspan"/>`); }
@@ -504,7 +679,8 @@ export class HarmonyView {
       for (const n of faint.values()) parts.push(`<g class="hmdot ghost ${n.role}"><circle cx="${cx(n.fret)}" cy="${y(n.string)}" r="12"/><text x="${cx(n.fret)}" y="${y(n.string)}">${esc(label(n))}</text></g>`);
       shape.frets.forEach((fr, s) => { if (fr < 0) parts.push(`<text x="${cx(0)}" y="${y(s)}" class="hmmute">×</text>`); });
       for (const n of shape.notes) parts.push(`<g class="hmdot ${n.role}"><circle cx="${cx(n.fret)}" cy="${y(n.string)}" r="16"/><text x="${cx(n.fret)}" y="${y(n.string)}">${esc(label(n))}</text></g>`);
-    } else {
+    } else if (melody) this.melodyDots(parts, chord, cur, { cx, y, tuning, bass });
+    else {
       for (const p of neck(chord, FRETS, tuning)) {
         if (bass && this.o.view === 'shapes' && p.role === 'scale') continue;   // the bass's Shapes view: the arpeggio
         const r = p.role === 'scale' ? 13 : 16;

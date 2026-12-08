@@ -444,9 +444,11 @@ about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 **Harmony** is a composition helper. Choose a **key** and a **field**: **Major**,
 or **Minor** (the natural minor). It shows the seven chords of the key, as
 **Triads** or **Tetrads**, in Brazilian chord notation (C7M, Dm7, Bm7(b5), B°).
-Each chord has its degree (I7M, IIm7, bVII7) and its function: tonic,
-subdominant or dominant. Each degree keeps one colour in every key, so the I is
-always gold and the V always red.
+Each chord has its degree (I7M, IIm7, bVII7), its function (tonic,
+subdominant or dominant) and its scale as a mode (Ionian, Dorian, Phrygian,
+Lydian, Mixolydian, Aeolian, Locrian; the V7 of a minor key, Phrygian dominant).
+The bars of a progression show the mode too. Each degree keeps one colour in
+every key, so the I is always gold and the V always red.
 
 Below the chords are ready progressions:
 
@@ -473,7 +475,7 @@ views:
 
 **Intervals** or **Notes** chooses what each dot says. **Left-handed** puts the
 nut on the right. The line under the neck spells the chord and its arpeggio,
-and its shape or its scale.
+its shape and its scale (the mode).
 
 **Instrument** draws the chord on another instrument:
 
@@ -493,8 +495,8 @@ chosen on the Looper page (or the computer's own).
 
 ### What comes next, and My sequence
 
-Under the progression are three tabs: **Next chords**, **Embellish** and
-**Inversions** (the last two are described below). In **Next chords**, **After**
+Under the progression are four tabs: **Next chords**, **Embellish**,
+**Inversions** and **Melody** (the last three are described below). In **Next chords**, **After**
 lists the chords that usually follow the one shown, each with the reason: the V resolves home, the IIm prepares the V, the
 VIm is the deceptive cadence, and so on. The classic moves have a star and a
 solid outline. Click one to build **My sequence**:
@@ -575,6 +577,47 @@ inversion:
 On the neck, the added notes are white dots with a ring in the degree's colour,
 in **Shapes** and in the arpeggio of **Scale**.
 
+### Melody
+
+**Melody** is the theory for playing over the chords.
+
+- **The notes of the scale and what each one feels like** over the chord shown.
+  Each note is a button, with its degree; click it to hear the chord and then that
+  note over it. The colours are the same on the neck:
+  - **rests**: the root, where a phrase ends;
+  - **chord**: the 3rd (major or minor, sweet) and the 5th (stable, open);
+  - **leans on**: the 7th, a guide note that wants to move to the next chord;
+  - **colour**: the 9th, 11th and 13th that fit, the phrase floats;
+  - **pulls**: the b9 and b13 of a dominant, dark, they fall into the next chord;
+  - **clashes**: a note a half step above a chord note; pass through it, do not
+    stop on it.
+
+  This order, from rest to tension, is the one listeners give in probe-tone
+  tests (Krumhansl and Kessler, 1982). The mode's **colour note** (the 6th of
+  Dorian, the b6 of Aeolian, the #4 of Lydian, the b7 of Mixolydian) has a white
+  ring, and the line under the neck names the mode, its colour note and what it
+  sounds like.
+- **Guide notes**: the 3rd and the 7th of the chord and the nearest note of the
+  next chord each one moves to (the same note, or a half step or a step away).
+  In a II–V–I the 7th of the IIm falls a half step onto the 3rd of the V, then the
+  7th of the V onto the 3rd of the I: played on each beat 1, they make the
+  changes heard without the chords.
+- **From the 3rd**: the arpeggio from the chord's 3rd (3 5 7 9), a ready way to
+  colour it: Em7 over C7M, F7M over Dm7, Bm7(b5) over G7.
+- **Feel** or **Phrase** on the neck. Phrase shows a line over the
+  progression, four notes a bar: a 3rd or 7th on beat 1 (the one nearest the
+  line), a chord note and a scale note on the way, and on beat 4 an approach (a
+  half step below or above, or a scale step) into the next bar's note, shown as
+  a dashed ring. The numbers say the order. **New phrase** draws another one;
+  **▶ Phrase** plays it over the chords at the Looper's tempo, the bar lit as it
+  sounds.
+- **Practise**: choose **Root**, **3rd** or **7th** and press **Practise**. The
+  progression goes round four times (twice if it is long); play that note over
+  each chord on the guitar, through the GP-5, one note at a time. The page says
+  the note to play, rings it on the neck and marks each bar: green when it heard
+  the note, red when it heard only others, grey when it heard nothing. At the end
+  it tells how many were right.
+
 ## Study
 
 **Study** is for practice. It has three tabs; the page remembers the one you
@@ -632,7 +675,7 @@ and a bar at its average. **Results** shows, per piece and in total:
 
 ### Ear
 
-Four exercises, each with three levels:
+Five exercises, each with three levels:
 
 - **Intervals**: two notes, going **Up**, **Down**, **Together** or **Mixed**.
   Level 1 has the major third, the fifth and the octave; level 3 has all
@@ -641,6 +684,10 @@ Four exercises, each with three levels:
   tetrads 7M, 7, m7 and m7(b5).
 - **Degrees**: a I–IV–V–I cadence sets the key, then one chord of the key:
   which degree is it?
+- **Note over a chord**: a chord, then one note of its scale over it: which one
+  is it? Level 1 has the 1, 3 and 5 over a major or minor triad; level 2 adds
+  the 7 and the 9 over 7M and m7; level 3 adds the 11 and the 13 and the
+  dominant 7. The answer says what the note feels like over the chord.
 - **Play it back**: the cadence, then one to three notes of the key; play them
   back on the guitar through the GP-5 (any octave counts). The page shows the
   notes it hears.

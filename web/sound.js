@@ -51,9 +51,9 @@ export class Sound {
     return item;
   }
   stopAll() { for (const p of [...this.playing]) p.stop(); }
-  /** A progression heard once: each bar's chord (keys.js voicing) on beats 1 and 3, piano and bass. onBar(i) as each bar
-   *  starts, onEnd() after the last. Returns { stop() }. */
-  progression(vo, { bpm = 100, onBar, onEnd, beats = 4 } = {}) {
+  /** A progression heard once: each bar's chord (keys.js voicing) on beats 1 and 3, piano and bass, and melody[i] (keys.js
+   *  events from the bar's start) over bar i. onBar(i) as each bar starts, onEnd() after the last. Returns { stop() }. */
+  progression(vo, { bpm = 100, onBar, onEnd, beats = 4, melody = null } = {}) {
     const run = { items: [], timers: [], stopped: false };
     run.stop = () => { if (run.stopped) return; run.stopped = true; run.timers.forEach(clearTimeout); run.items.forEach(p => p.then(x => x?.stop()).catch(() => {})); };
     const barS = 60 / bpm * beats;
@@ -63,6 +63,7 @@ export class Sound {
       vo.forEach((v, i) => {
         const at = t0 + i * barS;
         run.items.push(this.play(chordEvents(v, 0, half - 0.1), { when: at }), this.play(chordEvents(v, 0, half - 0.1, 0.55), { when: at + half }));
+        if (melody?.[i]?.length) run.items.push(this.play(melody[i], { when: at }));
         if (onBar) run.timers.push(setTimeout(() => { if (!run.stopped) onBar(i); }, ms(at)));
       });
       run.timers.push(setTimeout(() => { if (!run.stopped) { run.stopped = true; onEnd?.(); } }, ms(t0 + vo.length * barS) + 400));

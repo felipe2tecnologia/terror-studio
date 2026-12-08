@@ -1418,6 +1418,8 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   #view-harmony .hmneck { display: grid; place-items: center; overflow: hidden; }
   #view-harmony .hmneck svg { width: 100%; height: 100%; max-height: 100%; }
 }
+/* Up to 1366 px the top bar's buttons are narrower, so its controls stay on one line (Left-handed included). */
+@media (min-width: 901px) and (max-width: 1366px) { #view-harmony .hmbar .hmseg button { padding: 6px 8px; } #view-harmony .hmbar { gap: 8px 10px; } }
 @media (min-width: 901px) and (max-width: 1180px) { .hmseg button { padding: 6px 8px; } .hmbar { gap: 8px 10px; } .hmhint, .hmnextlabel { display: none; } .hmnextbtn { padding-inline: 8px; }
   .hmprogbtn { padding-inline: 8px; } .hmsavedbtn > span { display: none; } }
 @media (max-width: 760px) { .hmfield { grid-template-columns: repeat(4, minmax(0, 1fr)); } .hmprog { grid-template-columns: 1fr; } }
@@ -1630,3 +1632,60 @@ p.tmnone { margin: 0; font-size: 12px; }
 }
 @media (max-width: 900px) { .tmmain, .ermain, .st-circle:not([hidden]) { grid-template-columns: 1fr; } .cfwheel { max-width: 520px; } }
 @media (min-width: 901px) and (max-width: 1180px) { .tmbar { gap: 6px 8px; } .tmbar .hmseg button { padding: 6px 8px; } .tmbar .hmkey input[type="range"] { width: 80px; } .hmlisten { padding: 0 10px; } }
+/* Harmony, Melody: each note of the chord's scale coloured by what it feels like over the chord (melody.js). */
+.hm { --f-rest: #ffd84a; --f-chord: #3fe08a; --f-guide: #3fc7ff; --f-color: #b18cff; --f-pull: #ff9a3c; --f-avoid: #ff5a5f; }
+.hmmode { text-transform: capitalize; }
+.hmchordbtn small.hmmode { font-size: 9.5px; color: color-mix(in srgb, var(--c) 60%, #c8d2de); }
+.hmmel { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.hmfeel { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: baseline; gap: 3px; padding: 4px 7px; border-radius: 8px;
+  border: 1.5px solid var(--k); background: color-mix(in srgb, var(--k) 16%, #0b1320); }
+.hmfeel b { font: 800 14px/1.1 var(--head); color: #fff; white-space: nowrap; }
+.hmfeel small { font: 700 10px/1.1 var(--head); color: color-mix(in srgb, var(--k) 75%, #fff); }
+.hmfeel:hover { background: color-mix(in srgb, var(--k) 32%, #0b1320); }
+.hmfeel:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hmfeel.colour { box-shadow: 0 0 0 2px #0b1320, 0 0 0 3.5px #fff; }
+.hmfeel.rest { --k: var(--f-rest); } .hmfeel.chord { --k: var(--f-chord); } .hmfeel.guide { --k: var(--f-guide); }
+.hmfeel.color { --k: var(--f-color); } .hmfeel.pull { --k: var(--f-pull); } .hmfeel.avoid { --k: var(--f-avoid); border-style: dashed; }
+.hmmelfact { font: 700 11.5px var(--head); color: var(--muted); white-space: nowrap; }
+.hmmelfact b { color: #fff; font-weight: 800; font-size: 13px; }
+.hmmelfact small { font-weight: 700; color: var(--muted); }
+.hmgl small { color: var(--f-guide); }
+.hmbreak { flex-basis: 100%; height: 0; }
+.hmmelbtn { font-size: 12px; }
+.hmmelbtn[aria-pressed="true"] { background: var(--red, #e5484d); border-color: transparent; color: #fff; }
+.hmprnow { font: 800 14px var(--head); color: #fff; white-space: nowrap; }
+.hmprres { display: inline-flex; gap: 2px; align-items: center; flex-wrap: wrap; max-width: 260px; }
+.hmprres i { width: 9px; height: 9px; border-radius: 2px; background: #ffffff1f; }
+.hmprres i.ok { background: var(--f-chord); } .hmprres i.wrong { background: var(--f-avoid); } .hmprres i.miss { background: #ffffff55; }
+.hmprres i.now { outline: 2px solid #fff; outline-offset: 1px; }
+.hmbarbtn[data-pr] { position: relative; }
+.hmbarbtn[data-pr]::after { content: ''; position: absolute; top: 5px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #ffffff55; }
+.hmbarbtn[data-pr="ok"]::after { background: var(--f-chord); } .hmbarbtn[data-pr="wrong"]::after { background: var(--f-avoid); }
+.hmmodetext { font-size: 12px; font-weight: 600; color: var(--muted); }
+.hmlegend { display: inline-flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; font: 700 11.5px var(--head); color: var(--muted); }
+.hmlegend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: -6px; background: var(--k); }
+.hmlegend i.rest { --k: var(--f-rest); } .hmlegend i.chord { --k: var(--f-chord); } .hmlegend i.guide { --k: var(--f-guide); }
+.hmlegend i.color { --k: var(--f-color); } .hmlegend i.pull { --k: var(--f-pull); } .hmlegend i.avoid { --k: transparent; border: 1.5px dashed var(--f-avoid); box-sizing: border-box; }
+.hmdot.feel circle { fill: color-mix(in srgb, var(--k) 88%, #0b1320); stroke: #0b1320; stroke-width: 1.5; }
+.hmdot.feel text { fill: #0b1320; }
+.hmdot.feel.rest { --k: var(--f-rest); } .hmdot.feel.rest circle { stroke: #fff; stroke-width: 3; }
+.hmdot.feel.chord { --k: var(--f-chord); } .hmdot.feel.guide { --k: var(--f-guide); } .hmdot.feel.color { --k: var(--f-color); } .hmdot.feel.pull { --k: var(--f-pull); }
+.hmdot.feel.avoid circle { fill: #0b1320e6; stroke: var(--f-avoid); stroke-width: 2; stroke-dasharray: 4 3; }
+.hmdot.feel.avoid text { fill: #ff8a8a; font-size: 12.5px; }
+.hmdot.feel.colour circle { stroke: #fff; stroke-width: 2.5; stroke-dasharray: none; }
+.hmdot.feel.aim circle { stroke: #fff; stroke-width: 4.5; }
+.hmneck .hmpath { fill: none; stroke: #ffffffb0; stroke-width: 3; stroke-linejoin: round; stroke-dasharray: 7 5; }
+.hmdot.phr circle { stroke: #0b1320; stroke-width: 1.5; }
+.hmdot.phr text { fill: #0b1320; }
+.hmdot.phr.target circle { fill: var(--f-rest); stroke: #fff; stroke-width: 3; }
+.hmdot.phr.chord circle { fill: var(--f-chord); } .hmdot.phr.scale circle { fill: var(--f-color); } .hmdot.phr.approach circle { fill: var(--f-pull); }
+.hmdot.phr.next circle { fill: #0b1320cc; stroke: var(--f-rest); stroke-width: 2.5; stroke-dasharray: 4 3; }
+.hmdot.phr.next text { fill: var(--f-rest); font-size: 12.5px; }
+.hmdot.phr text.hmord { fill: #fff; font-size: 12px; font-weight: 900; paint-order: stroke; stroke: #0b1320; stroke-width: 3px; }
+@media (min-width: 901px) and (max-width: 1180px) {
+  .hmmelfact > span:first-child { display: none; }
+  .hmprres { display: none; }
+  .hmlegend { gap: 2px 8px; }
+  .hmfeel { padding: 3px 6px; }
+}
+@media (min-width: 901px) and (max-height: 800px) { #view-harmony .heading .eyebrow { display: none; } }
