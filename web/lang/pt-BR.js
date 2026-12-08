@@ -1447,6 +1447,7 @@ export default {
     'Hit a pad: its name shows here, so you know the kit is heard.': 'Bata num pad: o nome dele aparece aqui, assim você sabe que a bateria está sendo ouvida.',
     'Plug the kit in by USB and choose Connect the drums.': 'Ligue a bateria por USB e escolha Conectar a bateria.',
     'Use a clean or palm-muted sound: distortion hides the attack. Raise the sensitivity if notes are missed.': 'Use um som limpo ou abafado com a palma da mão: a distorção esconde o ataque. Aumente a sensibilidade se alguma nota não for contada.',
+    'The guitar note finder is new: calibrate once more before measuring.': 'O ouvido da guitarra é novo: calibre mais uma vez antes de medir.',
     'no click': 'sem clique',
     'Last run': 'Última rodada',
     'Results': 'Resultados',

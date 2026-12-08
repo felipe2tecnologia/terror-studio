@@ -137,6 +137,16 @@ for (let i = 1; i < vo.length; i++) assert.ok(Math.abs(centre(vo[i]) - centre(vo
   for (let i = 0; i < N; i += 128) found.push(...d.process(buf.subarray(i, i + 128), i));
   assert.equal(found.length, at.length, `one attack per note: ${found.map(f => (f / RATE).toFixed(3))}`);
   found.forEach((f, i) => assert.ok(Math.abs(f / RATE - at[i]) < 0.002, `attack ${i} at ${f / RATE}`));
+  // Legato eighths at 120 bpm: every note rings into the next one and swells (two close partials beat), as on the GP-5
+  // recording where the old finder missed 18 notes of 63 (here it misses 4 of 10); with the wait taken from the tempo
+  // every note is found once. In a wash this thick a mark can land up to 12 ms early (measured), hence the 15 ms.
+  const L = new Float32Array(RATE * 3.2), legato = Array.from({ length: 10 }, (_, k) => 0.3 + k * 0.25), pitch = [110, 147, 165, 196, 220];
+  for (let i = 0; i < L.length; i++) L[i] = rnd() * 0.004;
+  legato.forEach((s0, k) => { const st = Math.round(s0 * RATE), f0 = pitch[k % pitch.length]; for (let i = 0; st + i < L.length; i++) { const t = i / RATE; L[st + i] += 0.2 * Math.exp(-t / 0.4) * (Math.sin(2 * Math.PI * f0 * t) + 0.4 * Math.sin(2 * Math.PI * 3 * f0 * t) + 0.4 * Math.sin(2 * Math.PI * (3 * f0 + 7) * t)); } });
+  const ld = new timing.OnsetDetector(RATE, { holdMs: Math.max(50, Math.min(200, 0.45 * 250)) }), lf = [];
+  for (let i = 0; i < L.length; i += 128) lf.push(...ld.process(L.subarray(i, i + 128), i));
+  assert.equal(lf.length, legato.length, `legato: one attack per note: ${lf.map(f => (f / RATE).toFixed(3))}`);
+  lf.forEach((f, i) => assert.ok(Math.abs(f / RATE - legato[i]) < 0.015, `legato attack ${i} at ${f / RATE}`));
 }
 
 // ---- ear training

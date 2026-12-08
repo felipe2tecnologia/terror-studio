@@ -9,10 +9,12 @@ class OnsetProcessor extends AudioWorkletProcessor {
     super(); this.d = new OnsetDetector(sampleRate); this.rec = null; this.recN = 0; this.recFrom = -1; this.chans = 0;
     this.port.onmessage = ({ data }) => {
       if (data.floor > 0) this.d.floor = data.floor;   // the page's sensitivity
+      if (data.rise > 0) this.d.rise = data.rise;
+      if (data.holdMs > 0) this.d.holdMs = data.holdMs;   // from the tempo: a ringing note is not read as a new one
       if (data.record > 0) { const n = Math.round(Math.min(400, data.record) * sampleRate); this.rec = [new Float32Array(n), new Float32Array(n)]; this.recN = 0; this.recFrom = -1; }
       if (data.dump) {
         const r = this.rec, n = this.recN; this.rec = null;
-        this.port.postMessage({ dump: true, rec: r && n ? r[0].slice(0, n) : null, rec2: r && n ? r[1].slice(0, n) : null, from: this.recFrom, rate: sampleRate, channels: this.chans, floor: this.d.floor, ratio: this.d.ratio, holdMs: this.d.hold / sampleRate * 1000 });
+        this.port.postMessage({ dump: true, rec: r && n ? r[0].slice(0, n) : null, rec2: r && n ? r[1].slice(0, n) : null, from: this.recFrom, rate: sampleRate, channels: this.chans, floor: this.d.floor, rise: this.d.rise, holdMs: this.d.holdMs });
       }
     };
   }

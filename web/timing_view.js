@@ -14,7 +14,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const NOT_DRUMS = /GP-5|Open FW|OpenGP5|Chocolate|M-VAVE|FootCtrl/i, DRUMS = /DDRUM|TDX|drum|Tama|Mapex|Alesis|Roland|Yamaha|EFNOTE/i;
 export const PIECE_NAMES = { kick: 'Kick', snare: 'Snare', hihat: 'Hi-hat', tom: 'Toms', cymbal: 'Cymbals', other: 'Other pads', guitar: 'Guitar' };
 const PIECE_COLORS = { kick: '#ff5a5f', snare: '#3fc7ff', hihat: '#ffcf3f', tom: '#b18cff', cymbal: '#3fe08a', other: '#8fa5c0', guitar: '#ff9a3c' };
-const SENS = [0.02, 0.01, 0.005, 0.0025, 0.0012];
+// the guitar's sensitivity, from the least to the most sensitive: the floor and the rise (dB) the note finder asks for
+const SENS = [{ floor: 0.02, rise: 14 }, { floor: 0.01, rise: 12 }, { floor: 0.005, rise: 10 }, { floor: 0.0025, rise: 8 }, { floor: 0.0012, rise: 7 }];
+const EAR = 2;   // the note finder's version: a calibration made with another one is not used
 const VERDICT = { on: 'On time', early: 'Early', late: 'Late' };
 const fmt = ms => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms).toFixed(0)} ms`;
 const readHist = () => { try { const h = JSON.parse(localStorage.getItem(HIST) || '[]'); return Array.isArray(h) ? h.filter(x => x && Number.isFinite(x.score)) : []; } catch { return []; } };
@@ -40,6 +42,7 @@ export class TimingView {
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* private mode */ }
     this.o = { source: 'drums', input: '', bpm: 80, sub: '1/8', bars: 8, click: 'all', sens: 2, offset: { drums: 0, guitar: 0 }, ...saved };
     this.o.offset = { drums: 0, guitar: 0, ...(this.o.offset || {}) };
+    if ((this.o.ear || 1) !== EAR) { this.o.offset.guitar = 0; this.o.ear = EAR; this.recal = true; this.save(); }   // measured with the old note finder
     this.onMidi = e => this.midi(e);
     this.build(); this.render();
   }
@@ -136,6 +139,8 @@ export class TimingView {
     const source = this.o.source;
     if (source === 'drums' && !(await this.connect(true))) return;
     let ctx, input = null, node = null, lag = 0;
+    const bpm = calib ? 90 : this.o.bpm, sub = calib ? 1 : SUBDIVS[this.o.sub], beats = 4, beatS = 60 / bpm, bars = calib ? 8 : this.o.bars;
+    const holdMs = Math.max(50, Math.min(200, 0.45 * beatS / sub * 1000));   // a ringing note swells again 60-190 ms after its attack
     try {
       ctx = await sound.ctx();
       if (source === 'guitar') {
@@ -143,23 +148,22 @@ export class TimingView {
         if (!loaded.has(ctx)) { await ctx.audioWorklet.addModule(new URL('./onset_worklet.js?v=1.14.0', import.meta.url)); loaded.add(ctx); }
         node = new AudioWorkletNode(ctx, 'terror-onset', { numberOfInputs: 1, numberOfOutputs: 1 });
         const sink = ctx.createGain(); sink.gain.value = 0; input.source.connect(node); node.connect(sink); sink.connect(ctx.destination);
-        node.port.postMessage({ floor: SENS[this.o.sens] ?? SENS[2] });
+        node.port.postMessage({ ...(SENS[this.o.sens] ?? SENS[2]), holdMs });
         lag = input.inLatency + (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
         node.port.onmessage = ({ data }) => { if (data.onset !== undefined && this.run?.node === node) { this.run.log?.onsets.push(data.onset); this.hit(data.onset - lag, 'guitar'); } };
         node.sink = sink;
       }
     } catch (e) { input?.close(); this.hooks.toast?.(e.message || String(e), 'bad'); return; }
-    const bpm = calib ? 90 : this.o.bpm, sub = calib ? 1 : SUBDIVS[this.o.sub], beats = 4, beatS = 60 / bpm, bars = calib ? 8 : this.o.bars;
     const t0 = ctx.currentTime + 0.3 + beats * beatS;   // after a bar of count-in
     const run = this.run = { ctx, t0, beatS, period: beatS / sub, sub, beats, bars, bpm, calib, source, click: calib ? 'all' : this.o.click, hits: [], next: -beats, input, node, release: sound.hold(), end: t0 + bars * beats * beatS,
-      n: bars * beats * sub, best: new Map(), missUpTo: 0, lag };
+      n: bars * beats * sub, best: new Map(), seen: new Set(), missUpTo: 0, lag, holdMs };
     this.result = null; this.last = null; this.review = false;
     if (DIAG) {   // the black box: everything the page knows about this run, and (guitar) the sound that came in
       const track = input?.source?.mediaStream?.getAudioTracks?.()[0];
       run.log = { clicks: [], onsets: [], midi: [], started: { ct: ctx.currentTime, now: performance.now(), stamp: ctx.getOutputTimestamp?.() },
         audio: { rate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency, sinkId: ctx.sinkId ?? null, looper: ctx === this.hooks.sound?.hooks?.looper?.()?.ctx,
           inLatency: input?.inLatency ?? null, lag, inputLabel: track?.label ?? null, inputSettings: track?.getSettings?.() ?? null },
-        midiPort: source === 'drums' ? (this.port && { name: this.port.name, manufacturer: this.port.manufacturer, id: this.port.id }) : null };
+        repeats: [], midiPort: source === 'drums' ? (this.port && { name: this.port.name, manufacturer: this.port.manufacturer, id: this.port.id }) : null };
       node?.port.postMessage({ record: run.end - ctx.currentTime + 2 });
     }
     const tick = () => {
@@ -183,6 +187,11 @@ export class TimingView {
     if (at < run.t0 - run.period / 2 || at > run.end + run.period / 2) return;   // the count-in, or after the end
     const g = nearestGrid(at * 1000, run.t0 * 1000, run.period * 1000), raw = g.err, err = raw - (run.calib ? 0 : this.o.offset[run.source] || 0);
     const h = { piece, at, raw, err, idx: g.idx, bar: Math.floor(g.idx / (run.sub * run.beats)) };
+    // one hit per note and piece: a second attack on the same note (a note ringing, a double trigger) is not counted;
+    // on the drums the kick and the hi-hat on the same beat are two pieces, both count
+    const key = `${h.idx}|${piece}`;
+    if (run.seen.has(key)) { run.log?.repeats.push({ piece, at, idx: h.idx, err: Math.round(err * 10) / 10 }); return; }
+    run.seen.add(key);
     run.hits.push(h); this.last = h;
     if (h.idx >= 0 && h.idx < run.n && (!run.best.has(h.idx) || Math.abs(err) < Math.abs(run.best.get(h.idx)))) { run.best.set(h.idx, err); this.markNote(h.idx, verdict(err)); }
     this.dot(h);
@@ -240,7 +249,8 @@ export class TimingView {
       sample0: { frame: from, seconds: from / rate, note: 'context frame of the first sample; a time t (s) in the JSON is sample t*rate - frame' },
       run: { calib: d.calib, source: run.source, bpm: run.bpm, sub: run.sub, beats: run.beats, bars: run.bars, click: run.click, t0: run.t0, beatS: run.beatS, period: run.period, end: run.end, notes: run.n },
       settings: d.settings, offset: d.offset, audio: run.log.audio, midiPort: run.log.midiPort, started: run.log.started, ended: run.log.ended,
-      detector: rec ? { floor: rec.floor, ratio: rec.ratio, holdMs: rec.holdMs, channels: rec.channels } : null,
+      detector: rec ? { version: EAR, floor: rec.floor, rise: rec.rise, holdMs: rec.holdMs, channels: rec.channels } : null,
+      repeats: run.log.repeats,
       clicks: run.log.clicks, onsets: run.log.onsets, midi: run.log.midi,
       hits: run.hits.map(h => ({ piece: h.piece, at: h.at, idx: h.idx, raw: Math.round(h.raw * 10) / 10, err: Math.round(h.err * 10) / 10 })),
       result: r && { played: r.played, notes: r.n, states: r.states.map(x => ({ on: 'o', early: 'e', late: 'l', miss: '-' })[x]).join(''), statesKey: 'one letter per note: o on time, e early, l late, - missed', all: r.by.all },
@@ -269,6 +279,7 @@ export class TimingView {
     this.q('calib').textContent = off ? `Calibrated ${fmt(off)}` : 'Calibrate';
     const hint = running && this.run.calib ? 'Calibrating: play every beat, exactly with the click.'
       : drums ? (this.access ? (this.lastPad ? '' : 'Hit a pad: its name shows here, so you know the kit is heard.') : 'Plug the kit in by USB and choose Connect the drums.')
+      : this.recal && !off ? 'The guitar note finder is new: calibrate once more before measuring.'
       : 'Use a clean or palm-muted sound: distortion hides the attack. Raise the sensitivity if notes are missed.';
     if (hint) this.q('hint').textContent = hint; else this.renderIdle();
     this.renderTrack(); this.renderWhere(); this.renderLive(); this.renderStats(); this.renderHist();
