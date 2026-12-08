@@ -19,6 +19,19 @@ const VERDICT = { on: 'On time', early: 'Early', late: 'Late' };
 const fmt = ms => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${Math.abs(ms).toFixed(0)} ms`;
 const readHist = () => { try { const h = JSON.parse(localStorage.getItem(HIST) || '[]'); return Array.isArray(h) ? h.filter(x => x && Number.isFinite(x.score)) : []; } catch { return []; } };
 const loaded = new WeakSet();   // audio contexts that already have the onset worklet
+// The black box (?diag=1): the last run in one WAV in Downloads, to see why hits were missed or measured wrong.
+const DIAG = new URLSearchParams(globalThis.location?.search || '').has('diag');
+/** 16-bit WAV of any number of channels; `note` is kept in a "json" chunk after the audio (players skip it). */
+function wav(chs, rate, note = '') {
+  const n = chs[0].length, C = chs.length, extra = note ? new TextEncoder().encode(note) : null, pad = extra ? extra.length + (extra.length & 1) : 0;
+  const data = new DataView(new ArrayBuffer(44 + n * 2 * C + (extra ? 8 + pad : 0))), w = (o, s) => [...s].forEach((c, i) => data.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); data.setUint32(4, 36 + n * 2 * C + (extra ? 8 + pad : 0), true); w(8, 'WAVEfmt '); data.setUint32(16, 16, true); data.setUint16(20, 1, true); data.setUint16(22, C, true);
+  data.setUint32(24, rate, true); data.setUint32(28, rate * 2 * C, true); data.setUint16(32, 2 * C, true); data.setUint16(34, 16, true); w(36, 'data'); data.setUint32(40, n * 2 * C, true);
+  for (let i = 0; i < n; i++) for (let c = 0; c < C; c++) data.setInt16(44 + (i * C + c) * 2, Math.max(-1, Math.min(1, chs[c][i])) * 32767, true);
+  if (extra) { const o = 44 + n * 2 * C; w(o, 'json'); data.setUint32(o + 4, extra.length, true); new Uint8Array(data.buffer, o + 8, extra.length).set(extra); }
+  return new Blob([data.buffer], { type: 'audio/wav' });
+}
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 
 export class TimingView {
   /** hooks: sound (web/sound.js), toast(text, kind). */
@@ -44,6 +57,7 @@ export class TimingView {
         <label class="hmkey"><span class="ctllabel">Bars</span><select data-role="bars"><option value="4">4</option><option value="8">8</option><option value="16">16</option><option value="32">32</option></select></label>
         <div class="hmseg" role="group" aria-label="Click" data-role="click"><button type="button" data-v="all" title="The click on every beat">Always</button><button type="button" data-v="gap" title="Two bars with the click, two without: keep the time yourself">2 on, 2 off</button></div>
         <span class="ctlgap"></span>
+        <button type="button" class="btn ghost small" data-role="diag" hidden title="Saves the last run in Downloads: what came in from the GP-5, the clicks and every hit as the page measured it, to see what went wrong">Black box</button>
         <button type="button" class="btn ghost small" data-role="calib" title="8 bars of quarters at 90 bpm: play exactly with the click and the page measures the delay of the computer and of the kit">Calibrate</button>
         <button type="button" class="btn primary small tmgo" data-role="go">Start</button>
       </div>
@@ -73,6 +87,7 @@ export class TimingView {
     this.q('connect').onclick = () => this.connect();
     this.q('go').onclick = () => (this.run ? this.finish(true) : this.start(false));
     this.q('calib').onclick = () => (this.run ? null : this.start(true));
+    this.q('diag').onclick = () => this.saveDiag();
     // the track and the lanes are drawn at the size they have (1 unit = 1 pixel), again when that changes
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
       if (Math.round(this.q('track').clientWidth) !== this.trackW) this.renderTrack();
@@ -111,6 +126,7 @@ export class TimingView {
     if (this.run && this.o.source === 'drums') {
       const ctx = this.run.ctx, ts = ctx.getOutputTimestamp?.();
       const at = ts?.performanceTime ? ts.contextTime + (e.timeStamp - ts.performanceTime) / 1000 : ctx.currentTime - (performance.now() - e.timeStamp) / 1000 - (ctx.outputLatency || 0);
+      this.run.log?.midi.push({ note, vel, stamp: e.timeStamp, now: performance.now(), ct: ctx.currentTime, ts: ts && { contextTime: ts.contextTime, performanceTime: ts.performanceTime }, at });
       this.hit(at, piece);
     } else this.renderIdle();
   }
@@ -119,7 +135,7 @@ export class TimingView {
     const sound = this.hooks.sound; if (!sound || this.run) return;
     const source = this.o.source;
     if (source === 'drums' && !(await this.connect(true))) return;
-    let ctx, input = null, node = null;
+    let ctx, input = null, node = null, lag = 0;
     try {
       ctx = await sound.ctx();
       if (source === 'guitar') {
@@ -128,21 +144,30 @@ export class TimingView {
         node = new AudioWorkletNode(ctx, 'terror-onset', { numberOfInputs: 1, numberOfOutputs: 1 });
         const sink = ctx.createGain(); sink.gain.value = 0; input.source.connect(node); node.connect(sink); sink.connect(ctx.destination);
         node.port.postMessage({ floor: SENS[this.o.sens] ?? SENS[2] });
-        const lag = input.inLatency + (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
-        node.port.onmessage = ({ data }) => { if (this.run?.node === node) this.hit(data.onset - lag, 'guitar'); };
+        lag = input.inLatency + (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
+        node.port.onmessage = ({ data }) => { if (data.onset !== undefined && this.run?.node === node) { this.run.log?.onsets.push(data.onset); this.hit(data.onset - lag, 'guitar'); } };
         node.sink = sink;
       }
     } catch (e) { input?.close(); this.hooks.toast?.(e.message || String(e), 'bad'); return; }
     const bpm = calib ? 90 : this.o.bpm, sub = calib ? 1 : SUBDIVS[this.o.sub], beats = 4, beatS = 60 / bpm, bars = calib ? 8 : this.o.bars;
     const t0 = ctx.currentTime + 0.3 + beats * beatS;   // after a bar of count-in
     const run = this.run = { ctx, t0, beatS, period: beatS / sub, sub, beats, bars, bpm, calib, source, click: calib ? 'all' : this.o.click, hits: [], next: -beats, input, node, release: sound.hold(), end: t0 + bars * beats * beatS,
-      n: bars * beats * sub, best: new Map(), missUpTo: 0 };
+      n: bars * beats * sub, best: new Map(), missUpTo: 0, lag };
     this.result = null; this.last = null; this.review = false;
+    if (DIAG) {   // the black box: everything the page knows about this run, and (guitar) the sound that came in
+      const track = input?.source?.mediaStream?.getAudioTracks?.()[0];
+      run.log = { clicks: [], onsets: [], midi: [], started: { ct: ctx.currentTime, now: performance.now(), stamp: ctx.getOutputTimestamp?.() },
+        audio: { rate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency, sinkId: ctx.sinkId ?? null, looper: ctx === this.hooks.sound?.hooks?.looper?.()?.ctx,
+          inLatency: input?.inLatency ?? null, lag, inputLabel: track?.label ?? null, inputSettings: track?.getSettings?.() ?? null },
+        midiPort: source === 'drums' ? (this.port && { name: this.port.name, manufacturer: this.port.manufacturer, id: this.port.id }) : null };
+      node?.port.postMessage({ record: run.end - ctx.currentTime + 2 });
+    }
     const tick = () => {
       if (this.run !== run) return;
       while (run.t0 + run.next * beatS < ctx.currentTime + 0.15 && run.next < bars * beats) {
-        const at = run.t0 + run.next * beatS, bar = Math.floor(run.next / beats);
-        if (at > ctx.currentTime && clickOn(bar, run.click)) sound.click(ctx, at, run.next % beats === 0, 0.55);
+        const at = run.t0 + run.next * beatS, bar = Math.floor(run.next / beats), played = at > ctx.currentTime && clickOn(bar, run.click);
+        if (played) sound.click(ctx, at, run.next % beats === 0, 0.55);
+        run.log?.clicks.push({ at, bar, beat: ((run.next % beats) + beats) % beats, played, late: at <= ctx.currentTime });
         run.next++;
       }
       if (ctx.currentTime > run.end + run.period / 2) { this.finish(); return; }
@@ -157,7 +182,7 @@ export class TimingView {
     const run = this.run; if (!run) return;
     if (at < run.t0 - run.period / 2 || at > run.end + run.period / 2) return;   // the count-in, or after the end
     const g = nearestGrid(at * 1000, run.t0 * 1000, run.period * 1000), raw = g.err, err = raw - (run.calib ? 0 : this.o.offset[run.source] || 0);
-    const h = { piece, raw, err, idx: g.idx, bar: Math.floor(g.idx / (run.sub * run.beats)) };
+    const h = { piece, at, raw, err, idx: g.idx, bar: Math.floor(g.idx / (run.sub * run.beats)) };
     run.hits.push(h); this.last = h;
     if (h.idx >= 0 && h.idx < run.n && (!run.best.has(h.idx) || Math.abs(err) < Math.abs(run.best.get(h.idx)))) { run.best.set(h.idx, err); this.markNote(h.idx, verdict(err)); }
     this.dot(h);
@@ -166,8 +191,14 @@ export class TimingView {
   finish(stopped = false) {
     const run = this.run; if (!run) return;
     this.run = null; clearTimeout(run.timer); cancelAnimationFrame(run.raf);
-    if (run.node) { try { run.input.source.disconnect(); run.node.disconnect(); run.node.sink.disconnect(); } catch { /* gone */ } }
-    run.input?.close(); run.release();
+    const letGo = () => { if (run.node) { try { run.input.source.disconnect(); run.node.disconnect(); run.node.sink.disconnect(); } catch { /* gone */ } } run.input?.close(); run.release(); };
+    if (run.log) {   // the black box keeps this run; the worklet hands back its recording first, then it is let go
+      const node = run.node;
+      const rec = node ? new Promise(ok => { const t = setTimeout(() => ok(null), 2000); node.port.onmessage = ({ data }) => { if (data.dump) { clearTimeout(t); ok(data); } }; node.port.postMessage({ dump: true }); }) : Promise.resolve(null);
+      run.log.ended = { ct: run.ctx.currentTime, now: performance.now(), stopped };
+      this.lastDiag = { run, rec, calib: run.calib, offset: { ...this.o.offset }, settings: { ...this.o } };
+      rec.then(letGo);
+    } else letGo();
     if (run.calib) {
       if (run.hits.length >= 8 && !stopped) {
         this.o.offset = { ...this.o.offset, [run.source]: Math.round(median(run.hits.map(h => h.raw))) }; this.save();
@@ -186,6 +217,38 @@ export class TimingView {
     }
     this.render();
   }
+  /** The black box of the last run, as one WAV in Downloads. Channels: 1 and 2 what came in from the GP-5 (left, which
+   *  the note finder reads, and right), on the clock it arrived on; 3 the clicks and 4 a tick per hit, on the clock the
+   *  clicks were played on (the hit after the delays taken off). The JSON chunk has the settings, the delays, every
+   *  click, attack, MIDI note and hit, and the result. */
+  async saveDiag() {
+    const d = this.lastDiag; if (!d) { this.hooks.toast?.('Play a run first: the black box keeps the last one.', 'bad'); return; }
+    const run = d.run, rec = await d.rec, rate = rec?.rate || run.ctx.sampleRate;
+    const from = rec?.rec ? rec.from : Math.round((run.t0 - run.beats * run.beatS - 0.3) * rate);
+    const len = rec?.rec ? rec.rec.length : Math.max(1, Math.round((run.end + 1) * rate) - from);
+    const left = rec?.rec || new Float32Array(len), right = rec?.rec2 || new Float32Array(len), clicks = new Float32Array(len), ticks = new Float32Array(len);
+    for (const c of run.log.clicks) {
+      if (!c.played) continue;
+      const i0 = Math.round(c.at * rate) - from, hz = c.beat === 0 ? 1760 : 1175;
+      for (let i = 0; i < 0.035 * rate; i++) if (i0 + i >= 0 && i0 + i < len) clicks[i0 + i] = 0.55 * Math.exp(-i / (0.008 * rate)) * Math.sin(2 * Math.PI * hz * i / rate);
+    }
+    for (const h of run.hits) { const i0 = Math.round(h.at * rate) - from; for (let i = 0; i < 0.002 * rate; i++) if (i0 + i >= 0 && i0 + i < len) ticks[i0 + i] = 0.9; }
+    const r = this.result && !d.calib ? this.result : null;
+    const info = {
+      page: 'Study · Timing', version: '1.14.0', saved: new Date().toISOString(), ua: navigator.userAgent,
+      channels: ['1: GP-5 input, left (the note finder reads this one), on the input clock', '2: GP-5 input, right', '3: the clicks as scheduled', '4: a tick per hit, where the page placed it (after the delays and before the calibration)'],
+      sample0: { frame: from, seconds: from / rate, note: 'context frame of the first sample; a time t (s) in the JSON is sample t*rate - frame' },
+      run: { calib: d.calib, source: run.source, bpm: run.bpm, sub: run.sub, beats: run.beats, bars: run.bars, click: run.click, t0: run.t0, beatS: run.beatS, period: run.period, end: run.end, notes: run.n },
+      settings: d.settings, offset: d.offset, audio: run.log.audio, midiPort: run.log.midiPort, started: run.log.started, ended: run.log.ended,
+      detector: rec ? { floor: rec.floor, ratio: rec.ratio, holdMs: rec.holdMs, channels: rec.channels } : null,
+      clicks: run.log.clicks, onsets: run.log.onsets, midi: run.log.midi,
+      hits: run.hits.map(h => ({ piece: h.piece, at: h.at, idx: h.idx, raw: Math.round(h.raw * 10) / 10, err: Math.round(h.err * 10) / 10 })),
+      result: r && { played: r.played, notes: r.n, states: r.states.map(x => ({ on: 'o', early: 'e', late: 'l', miss: '-' })[x]).join(''), statesKey: 'one letter per note: o on time, e early, l late, - missed', all: r.by.all },
+    };
+    const stamp = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    download(wav([left, right, clicks, ticks], rate, JSON.stringify(info)), `terror-precisao-caixa-preta-${stamp}.wav`);
+    this.hooks.toast?.('Black box saved in Downloads.', 'ok');
+  }
   /** The tab is shown or hidden: the kit is listened to only while it is shown; a run stops when it is hidden. */
   setShown(on) {
     this.shown = on;
@@ -201,6 +264,7 @@ export class TimingView {
     this.q('bpm').value = o.bpm; this.q('sub').value = o.sub; this.q('bars').value = String(o.bars); this.q('sens').value = String(o.sens);
     for (const r of ['bpm', 'sub', 'bars', 'input', 'sens']) this.q(r).disabled = running;
     this.q('go').textContent = running ? 'Stop' : 'Start'; this.q('calib').disabled = running;
+    this.q('diag').hidden = !DIAG; this.q('diag').disabled = running || !this.lastDiag;
     const off = o.offset[o.source] || 0;
     this.q('calib').textContent = off ? `Calibrated ${fmt(off)}` : 'Calibrate';
     const hint = running && this.run.calib ? 'Calibrating: play every beat, exactly with the click.'

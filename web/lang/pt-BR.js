@@ -1460,6 +1460,8 @@ export default {
     'best': 'melhor',
     'Each run you finish is kept here.': 'Cada rodada que você termina fica guardada aqui.',
     'Missed': 'Faltou',
+    'Saves the last run in Downloads: what came in from the GP-5, the clicks and every hit as the page measured it, to see what went wrong': 'Salva a última rodada em Downloads: o que entrou da GP-5, os cliques e cada batida como a página mediu, para ver o que deu errado',
+    'Play a run first: the black box keeps the last one.': 'Faça uma rodada primeiro: a caixa-preta guarda a última.',
     'Exercise': 'Exercício',
     'Degrees': 'Graus',
     'Play it back': 'Toque de volta',
