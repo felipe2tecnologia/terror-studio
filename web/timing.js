@@ -45,6 +45,19 @@ export function byPiece(hits) {
 /** Is the click heard in this bar? 'all': always; 'gap': two bars on, two bars off (the count-in always plays). */
 export const clickOn = (bar, mode) => mode !== 'gap' || bar < 0 || bar % 4 < 2;
 
+/** Every note to play in a run, in order: { i, bar, beat (0..beats-1), k (0..sub-1, 0 = on the beat), at (in beats from the start) }. */
+export function runNotes(bars, sub, beats = 4) {
+  const out = [];
+  for (let i = 0, n = bars * beats * sub; i < n; i++) { const b = Math.floor(i / sub); out.push({ i, bar: Math.floor(b / beats), beat: b % beats, k: i % sub, at: i / sub }); }
+  return out;
+}
+/** Each note of a run (0..n-1) with its best hit: an array of 'on' | 'early' | 'late' | 'miss'. Hits carry idx and err (ms). */
+export function noteStates(hits, n, tol = 10) {
+  const best = new Array(n).fill(null);
+  for (const h of hits) if (h.idx >= 0 && h.idx < n && (best[h.idx] === null || Math.abs(h.err) < Math.abs(best[h.idx]))) best[h.idx] = h.err;
+  return best.map(e => (e === null ? 'miss' : verdict(e, tol)));
+}
+
 /**
  * Note attacks in a stream of samples: a fast envelope of the signal (with its low end taken off, so the attack
  * stands out) jumping well over a slow one. process(samples, firstFrame) returns the frames where a note starts. A

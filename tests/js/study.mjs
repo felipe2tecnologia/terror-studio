@@ -121,6 +121,11 @@ for (let i = 1; i < vo.length; i++) assert.ok(Math.abs(centre(vo[i]) - centre(vo
   const by = timing.byPiece([{ piece: 'kick', err: 4 }, { piece: 'kick', err: -4 }, { piece: 'snare', err: 12 }]);
   assert.deepEqual(Object.keys(by), ['all', 'kick', 'snare']); assert.equal(by.kick.mean, 0); assert.equal(by.all.n, 3);
   assert.ok(timing.clickOn(-1, 'gap') && timing.clickOn(0, 'gap') && timing.clickOn(1, 'gap') && !timing.clickOn(2, 'gap') && !timing.clickOn(3, 'gap') && timing.clickOn(4, 'gap') && timing.clickOn(3, 'all'));
+  // The track: every note of a run in order, and what happened to each one.
+  const notes8 = timing.runNotes(8, 2);   // 8 bars of eighths
+  assert.equal(notes8.length, 64); assert.deepEqual(notes8[9], { i: 9, bar: 1, beat: 0, k: 1, at: 4.5 });
+  const trip = timing.runNotes(1, 3); assert.equal(trip.length, 12); assert.equal(trip[4].beat, 1); assert.equal(trip[4].k, 1); assert.ok(Math.abs(trip[4].at - 4 / 3) < 1e-9);
+  assert.deepEqual(timing.noteStates([{ idx: 0, err: 3 }, { idx: 1, err: -25 }, { idx: 1, err: 6 }, { idx: 3, err: 18 }, { idx: 9, err: 0 }, { idx: -1, err: 0 }], 4), ['on', 'on', 'miss', 'late'], 'the best hit of a note counts; outside the run is left out');
   // Note attacks: plucked notes over a little noise are found within a millisecond, and the noise alone gives none.
   const RATE = 44100, N = RATE * 3, buf = new Float32Array(N); let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; };

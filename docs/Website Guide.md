@@ -604,6 +604,18 @@ are.
   delay of the computer and of the kit or the audio, and takes it off every
   hit from then on.
 
+Before you start, the line beside the beat lights says how many notes the
+exercise has (8 bars of eighths: 64 notes, 8 per bar). The **track** under it
+shows them on a tape that moves under a white "now" line, two bars ahead: a
+mark for each note, taller on the beat and gold on beat 1, with the beat's
+number under it; the count-in bar shows its four clicks, and in 2 on, 2 off the
+bars without the click are outlined in yellow. Play each note as its mark
+reaches the line. A hit puts a dot where it fell and colours its note green
+(on time), blue (early) or orange (late); a note let pass is outlined in red
+(missed). During the run the line says the bar and the note you are on, and
+at the end the track shows the whole run at once, with how many notes you
+played.
+
 **Start** plays one bar of count-in and then the exercise. The big number is
 the last hit, in milliseconds, with **On time** (within 10 ms), **Early** or
 **Late**. Below it each piece has a lane from −60 to +60 ms, with a dot per hit

@@ -4,7 +4,10 @@
 // is on; "2 on, 2 off" leaves every other pair of bars silent, to train the clock inside you. Each run ends with the
 // tendency (rushing or dragging), the spread and a score per drum, kept in this browser as a history. Calibrate once
 // per setup: the delay of the computer's sound and of the kit is measured and taken off every hit.
-import { SUBDIVS, PIECES, pieceOf, nearestGrid, verdict, byPiece, stats, median, clickOn } from './timing.js?v=1.14.0';
+// The track shows every note to play as a mark on a tape that moves past a fixed "now" line, bar by bar, so you see
+// how many notes there are and where each one falls; a hit colours its note (on time, early, late), a note let pass
+// is marked missed, and at the end the whole run is drawn at once.
+import { SUBDIVS, PIECES, pieceOf, nearestGrid, verdict, byPiece, stats, median, clickOn, runNotes, noteStates } from './timing.js?v=1.14.0';
 
 const KEY = 'frost.study.timing', HIST = 'frost.study.timing.history', MAX_HIST = 100;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -50,6 +53,8 @@ export class TimingView {
             <div class="tmbig" data-role="big"><b data-i18n-skip>—</b><span>Play with the click</span></div>
             <div class="tmbeat"><div class="tmlights" data-role="lights">${'<i></i>'.repeat(4)}</div><span data-role="where"></span></div>
           </div>
+          <div class="tmtrack" data-role="track"></div>
+          <div class="tmlegend"><i class="on"></i><span>On time</span><i class="early"></i><span>Early</span><i class="late"></i><span>Late</span><i class="miss"></i><span>Missed</span></div>
           <div class="tmlanes" data-role="lanes"></div>
           <p class="tmhint" data-role="hint"></p>
         </div>
@@ -59,15 +64,20 @@ export class TimingView {
           <p class="tmtips"><span>Tendency: minus is early (rushing), plus is late (dragging). Spread: how steady you are; under 10 ms is very good. Practise slow and clean first, then go up 5 bpm.</span></p>
         </div>
       </div>`;
-    const seg = (role, key) => this.q(role).querySelectorAll('button').forEach(b => { b.onclick = () => { if (this.run) return; this.o[key] = b.dataset.v; this.save(); this.render(); if (key === 'source') this.attach(); }; });
+    const seg = (role, key) => this.q(role).querySelectorAll('button').forEach(b => { b.onclick = () => { if (this.run) return; this.o[key] = b.dataset.v; this.review = false; this.save(); this.render(); if (key === 'source') this.attach(); }; });
     seg('source', 'source'); seg('click', 'click');
-    const field = (role, read) => { const f = this.q(role); f.onchange = () => { this.o[role] = read(f.value); this.save(); this.render(); }; };
+    const field = (role, read) => { const f = this.q(role); f.onchange = () => { this.o[role] = read(f.value); this.review = false; this.save(); this.render(); }; };
     field('bpm', v => Math.max(40, Math.min(220, Math.round(Number(v) || 80)))); field('sub', v => (SUBDIVS[v] ? v : '1/8')); field('bars', v => Number(v) || 8);
     field('sens', v => Math.max(0, Math.min(4, Number(v) | 0)));
     this.q('input').onchange = () => { this.o.input = this.q('input').value; this.save(); this.attach(); };
     this.q('connect').onclick = () => this.connect();
     this.q('go').onclick = () => (this.run ? this.finish(true) : this.start(false));
     this.q('calib').onclick = () => (this.run ? null : this.start(true));
+    // the track and the lanes are drawn at the size they have (1 unit = 1 pixel), again when that changes
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+      if (Math.round(this.q('track').clientWidth) !== this.trackW) this.renderTrack();
+      if (Math.min(760, Math.round(this.q('lanes').clientWidth)) !== this.lanesW) this.renderLanes();
+    }).observe(this.q('lanes').parentElement);
   }
   // ---- MIDI: the kit is listened to while this tab is shown, so a hit says at once that it is connected
   async connect(ask = true) {
@@ -125,8 +135,9 @@ export class TimingView {
     } catch (e) { input?.close(); this.hooks.toast?.(e.message || String(e), 'bad'); return; }
     const bpm = calib ? 90 : this.o.bpm, sub = calib ? 1 : SUBDIVS[this.o.sub], beats = 4, beatS = 60 / bpm, bars = calib ? 8 : this.o.bars;
     const t0 = ctx.currentTime + 0.3 + beats * beatS;   // after a bar of count-in
-    const run = this.run = { ctx, t0, beatS, period: beatS / sub, sub, beats, bars, bpm, calib, source, click: calib ? 'all' : this.o.click, hits: [], next: -beats, input, node, release: sound.hold(), end: t0 + bars * beats * beatS };
-    this.result = null; this.last = null;
+    const run = this.run = { ctx, t0, beatS, period: beatS / sub, sub, beats, bars, bpm, calib, source, click: calib ? 'all' : this.o.click, hits: [], next: -beats, input, node, release: sound.hold(), end: t0 + bars * beats * beatS,
+      n: bars * beats * sub, best: new Map(), missUpTo: 0 };
+    this.result = null; this.last = null; this.review = false;
     const tick = () => {
       if (this.run !== run) return;
       while (run.t0 + run.next * beatS < ctx.currentTime + 0.15 && run.next < bars * beats) {
@@ -146,8 +157,10 @@ export class TimingView {
     const run = this.run; if (!run) return;
     if (at < run.t0 - run.period / 2 || at > run.end + run.period / 2) return;   // the count-in, or after the end
     const g = nearestGrid(at * 1000, run.t0 * 1000, run.period * 1000), raw = g.err, err = raw - (run.calib ? 0 : this.o.offset[run.source] || 0);
-    const h = { piece, raw, err, bar: Math.floor(g.idx / (run.sub * run.beats)) };
+    const h = { piece, raw, err, idx: g.idx, bar: Math.floor(g.idx / (run.sub * run.beats)) };
     run.hits.push(h); this.last = h;
+    if (h.idx >= 0 && h.idx < run.n && (!run.best.has(h.idx) || Math.abs(err) < Math.abs(run.best.get(h.idx)))) { run.best.set(h.idx, err); this.markNote(h.idx, verdict(err)); }
+    this.dot(h);
     this.renderLive();
   }
   finish(stopped = false) {
@@ -162,7 +175,10 @@ export class TimingView {
       } else this.hooks.toast?.('Not enough hits to calibrate: play every beat of the 8 bars.', 'bad');
       this.render(); return;
     }
-    this.result = { hits: run.hits, by: byPiece(run.hits), bpm: run.bpm, sub: this.o.sub, bars: run.bars, source: run.source, click: run.click };
+    const states = noteStates(run.hits, run.n);
+    this.result = { hits: run.hits, by: byPiece(run.hits), bpm: run.bpm, sub: this.o.sub, bars: run.bars, source: run.source, click: run.click,
+      n: run.n, perBeat: run.sub, beats: run.beats, states, played: states.filter(s => s !== 'miss').length };
+    this.review = true;
     if (run.hits.length >= 4 && !stopped) {
       const all = this.result.by.all, list = readHist();
       list.unshift({ at: Date.now(), source: run.source, bpm: run.bpm, sub: this.o.sub, bars: run.bars, click: run.click, n: all.n, mean: Math.round(all.mean * 10) / 10, sd: Math.round(all.sd * 10) / 10, score: all.score });
@@ -191,7 +207,86 @@ export class TimingView {
       : drums ? (this.access ? (this.lastPad ? '' : 'Hit a pad: its name shows here, so you know the kit is heard.') : 'Plug the kit in by USB and choose Connect the drums.')
       : 'Use a clean or palm-muted sound: distortion hides the attack. Raise the sensitivity if notes are missed.';
     if (hint) this.q('hint').textContent = hint; else this.renderIdle();
-    this.renderLive(); this.renderStats(); this.renderHist();
+    this.renderTrack(); this.renderWhere(); this.renderLive(); this.renderStats(); this.renderHist();
+  }
+  /** The line beside the beat lights: before a run how many notes it has, during it where you are, after it how many you played. */
+  renderWhere() {
+    const run = this.run, r = this.review ? this.result : null, where = this.q('where');
+    let parts;
+    if (run) {
+      const t = run.ctx.currentTime - run.t0, beat = Math.floor(t / run.beatS), bar = Math.floor(beat / run.beats);
+      const note = Math.max(1, Math.min(run.n, Math.round(t / run.period) + 1)), silent = bar >= 0 && bar < run.bars && !clickOn(bar, run.click);
+      parts = bar < 0 ? ['Count-in'] : bar >= run.bars ? [] : [`Bar ${bar + 1} of ${run.bars}`, `Note ${note} of ${run.n}`, ...(silent ? ['no click'] : [])];
+    } else if (r) parts = [`Played ${r.played} of ${r.n} notes`];
+    else { const per = 4 * SUBDIVS[this.o.sub]; parts = [`${this.o.bars * per} notes to play`, `${per} per bar`]; }
+    const full = parts.join(' · ');
+    if (where.dataset.en !== full) { where.dataset.en = full; where.innerHTML = parts.map(p => `<span>${esc(p)}</span>`).join(' · '); }
+  }
+  // ---- the track: the notes of the run on a tape that moves under the "now" line
+  renderTrack() {
+    const box = this.q('track'), run = this.run, W = Math.max(320, Math.round(box.clientWidth || 0) || 800), H = 104, cy = 46;
+    this.trackW = Math.round(box.clientWidth || 0);
+    if (!run && this.review && this.result) { this.track = null; box.innerHTML = this.overviewSvg(W, H, cy); return; }
+    const m = run || { bars: this.o.bars, beats: 4, sub: SUBDIVS[this.o.sub], click: this.o.click };
+    const NOW = Math.round(Math.min(120, W * 0.14)), px = (W - NOW) / (m.beats * 2 + 0.6), parts = [];
+    parts.push(`<rect class="tmcountin" x="${(-m.beats * px).toFixed(1)}" y="20" width="${(m.beats * px - 4).toFixed(1)}" height="56" rx="6"/><text class="tmbarnum" x="${(-m.beats * px + 6).toFixed(1)}" y="12">Count-in</text>`);
+    for (let b = -m.beats; b < 0; b++) parts.push(`<circle class="tmci" cx="${(b * px).toFixed(1)}" cy="${cy}" r="5"/>`);
+    for (let bar = 0; bar < m.bars; bar++) {
+      const x0 = bar * m.beats * px, w = m.beats * px;
+      if (!clickOn(bar, m.click)) parts.push(`<rect class="tmsilent" x="${(x0 + 3).toFixed(1)}" y="20" width="${(w - 6).toFixed(1)}" height="56" rx="6"/><text class="tmbarnum tmsil" x="${(x0 + w - 6).toFixed(1)}" y="12" text-anchor="end">no click</text>`);
+      parts.push(`<line class="tmbarline" x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="2" y2="80"/><text class="tmbarnum" x="${(x0 + 6).toFixed(1)}" y="12">Bar ${bar + 1}</text>`);
+    }
+    const end = m.bars * m.beats * px;
+    parts.push(`<line class="tmbarline end" x1="${end.toFixed(1)}" x2="${end.toFixed(1)}" y1="2" y2="80"/>`);
+    for (const n of runNotes(m.bars, m.sub, m.beats)) parts.push(this.noteMark(n, n.at * px, cy, n.k === 0 ? 6 : 4));
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><g data-role="tape">${parts.join('')}</g>`
+      + `<g class="tmnow"><line x1="${NOW}" x2="${NOW}" y1="16" y2="84"/><path d="M${NOW - 6} 14h12l-6 8z"/></g></svg>`;
+    const tape = box.querySelector('[data-role="tape"]'), marks = [];
+    box.querySelectorAll('[data-n]').forEach(e => { marks[Number(e.dataset.n)] = e; });
+    this.track = { tape, marks, NOW, px, cy };
+    if (run) {   // drawn again during a run (the window was resized): the notes keep what happened to them
+      for (const [i, err] of run.best) this.markNote(i, verdict(err));
+      for (let i = 0; i < run.missUpTo; i++) if (!run.best.has(i)) this.markNote(i, 'miss');
+      for (const h of run.hits) this.dot(h);
+    }
+    this.placeTape();
+  }
+  /** One note: a bar mark, taller on the beat and tallest on beat 1, with the beat's number under it. */
+  noteMark(n, x, cy, w, cls = '') {
+    const one = n.k === 0 && n.beat === 0, h = one ? 44 : n.k === 0 ? 34 : 20;
+    return `<rect class="tmn${n.k === 0 ? ' b' : ''}${one ? ' one' : ''}${cls}" data-n="${n.i}" x="${(x - w / 2).toFixed(1)}" y="${cy - h / 2}" width="${w.toFixed(1)}" height="${h}" rx="${Math.min(2, w / 2).toFixed(1)}"/>`
+      + (n.k === 0 && w >= 3 ? `<text class="tmcnt" x="${x.toFixed(1)}" y="${cy + 46}">${n.beat + 1}</text>` : '');
+  }
+  placeTape() {
+    const tr = this.track, run = this.run; if (!tr?.tape) return;
+    const t = run ? (run.ctx.currentTime - run.t0) / run.beatS : -0.6;   // in beats; before a run, just before bar 1
+    tr.tape.setAttribute('transform', `translate(${(tr.NOW - t * tr.px).toFixed(1)} 0)`);
+  }
+  markNote(i, state) {
+    const e = this.track?.marks[i]; if (!e) return;
+    e.classList.remove('hit', 'on', 'early', 'late', 'miss');
+    if (state === 'miss') e.classList.add('miss'); else e.classList.add('hit', state);
+  }
+  /** A hit as a dot on the tape, where it fell (after the calibration), coloured by its verdict. */
+  dot(h) {
+    const tr = this.track, run = this.run; if (!tr?.tape || !run || typeof document.createElementNS !== 'function') return;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'), x = (h.idx * run.period + h.err / 1000) / run.beatS * tr.px;
+    c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', String(tr.cy)); c.setAttribute('r', '4.5'); c.setAttribute('class', `tmdot ${verdict(h.err)}`);
+    tr.tape.appendChild(c);
+  }
+  /** After a run: all of it at once, each note coloured by what happened to it. */
+  overviewSvg(W, H, cy) {
+    const r = this.result, M = 14, span = W - 2 * M, step = span / r.n, barW = span / r.bars, parts = [];
+    const every = [1, 2, 4, 8, 16].find(k => barW * k >= 70) || 32, w = Math.max(1.5, Math.min(8, step * 0.55));
+    for (let bar = 0; bar < r.bars; bar++) {
+      const x0 = M + bar * barW;
+      if (!clickOn(bar, r.click)) parts.push(`<rect class="tmsilent" x="${(x0 + 1).toFixed(1)}" y="20" width="${(barW - 2).toFixed(1)}" height="56" rx="4"/>`);
+      parts.push(`<line class="tmbarline" x1="${x0.toFixed(1)}" x2="${x0.toFixed(1)}" y1="${bar % every ? 18 : 2}" y2="80"/>`);
+      if (bar % every === 0) parts.push(`<text class="tmbarnum" x="${(x0 + 5).toFixed(1)}" y="12">Bar ${bar + 1}</text>`);
+    }
+    parts.push(`<line class="tmbarline end" x1="${(M + span).toFixed(1)}" x2="${(M + span).toFixed(1)}" y1="2" y2="80"/>`);
+    for (const n of runNotes(r.bars, r.perBeat, r.beats)) { const s = r.states[n.i]; parts.push(this.noteMark(n, M + (n.i + 0.5) * step, cy, w, s === 'miss' ? ' miss' : ` hit ${s}`)); }
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${parts.join('')}</svg>`;
   }
   renderIdle() {
     const h = this.q('hint'), p = this.lastPad; if (!h || !p || this.o.source !== 'drums' || !this.access || this.run?.calib) return;
@@ -201,9 +296,10 @@ export class TimingView {
     const run = this.run; if (!run) return;
     const t = run.ctx.currentTime - run.t0, beat = Math.floor(t / run.beatS), lights = this.q('lights').children;
     for (let i = 0; i < lights.length; i++) lights[i].className = beat >= -run.beats && ((beat % run.beats) + run.beats) % run.beats === i && t - beat * run.beatS < 0.12 ? (i === 0 ? 'on one' : 'on') : '';
-    const bar = Math.floor(beat / run.beats), text = bar < 0 ? 'Count-in' : bar >= run.bars ? '' : `Bar ${bar + 1} of ${run.bars}`;
-    const where = this.q('where'), silent = bar >= 0 && !clickOn(bar, run.click), full = text + (silent ? ' · no click' : '');
-    if (where.dataset.en !== full) { where.dataset.en = full; where.innerHTML = text ? `<span>${esc(text)}</span>${silent ? ' · <span>no click</span>' : ''}` : ''; }
+    // a note whose window has passed without a hit is missed
+    const passed = Math.min(run.n, Math.floor((t - run.period / 2) / run.period) + 1);
+    for (; run.missUpTo < passed; run.missUpTo++) if (!run.best.has(run.missUpTo)) this.markNote(run.missUpTo, 'miss');
+    this.placeTape(); this.renderWhere();
   }
   renderLive() {
     const h = this.last, big = this.q('big');
@@ -216,16 +312,17 @@ export class TimingView {
   renderLanes() {
     const hits = this.run ? this.run.hits : this.result?.hits || [], rows = PIECES.filter(p => hits.some(h => h.piece === p));
     if (!rows.length) rows.push(this.o.source === 'guitar' ? 'guitar' : 'snare');
-    const W = 640, L = 96, RW = W - L - 16, RH = 30, H = rows.length * RH + 26, x = e => L + RW / 2 + Math.max(-60, Math.min(60, e)) / 60 * (RW / 2);
+    const box = this.q('lanes'); this.lanesW = Math.min(760, Math.round(box.clientWidth || 0));
+    const W = Math.max(420, this.lanesW || 640), L = 96, RW = W - L - 24, RH = 30, H = rows.length * RH + 44, x = e => L + RW / 2 + Math.max(-60, Math.min(60, e)) / 60 * (RW / 2);
     const parts = [`<rect class="tmband" x="${x(-10)}" y="4" width="${x(10) - x(-10)}" height="${rows.length * RH}"/>`, `<line class="tmzero" x1="${x(0)}" x2="${x(0)}" y1="2" y2="${rows.length * RH + 6}"/>`];
-    for (const ms of [-60, -40, -20, 0, 20, 40, 60]) parts.push(`<text class="tmtick" x="${x(ms)}" y="${H - 6}">${ms > 0 ? '+' : ''}${ms}</text>`);
+    for (const ms of [-60, -40, -20, 0, 20, 40, 60]) parts.push(`<text class="tmtick" x="${x(ms)}" y="${rows.length * RH + 20}">${ms > 0 ? '+' : ''}${ms}</text>`);
     rows.forEach((p, r) => {
       const y = 4 + r * RH + RH / 2, mine = hits.filter(h => h.piece === p);
       parts.push(`<text class="tmrow" x="${L - 10}" y="${y}">${esc(PIECE_NAMES[p])}</text>`);
       mine.slice(-64).forEach((h, i, a) => parts.push(`<circle cx="${x(h.err).toFixed(1)}" cy="${y}" r="${h === this.last ? 7 : 4.5}" fill="${PIECE_COLORS[p]}" opacity="${(0.35 + 0.65 * (i + 1) / a.length).toFixed(2)}"${h === this.last ? ' class="tmlast"' : ''}/>`));
       if (mine.length > 1) { const m = stats(mine.map(h => h.err)).mean; parts.push(`<rect class="tmmean" x="${(x(m) - 1.5).toFixed(1)}" y="${y - 12}" width="3" height="24" fill="${PIECE_COLORS[p]}"/>`); }
     });
-    this.q('lanes').innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><text class="tmside" x="${L}" y="${H - 6}" text-anchor="start">early</text><text class="tmside" x="${W - 16}" y="${H - 6}" text-anchor="end">late</text>${parts.join('')}</svg>`;
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><text class="tmside" x="${x(-60)}" y="${H - 4}" text-anchor="start">← <tspan>early</tspan> <tspan data-i18n-skip>(ms)</tspan></text><text class="tmside" x="${x(60)}" y="${H - 4}" text-anchor="end"><tspan>late</tspan> →</text>${parts.join('')}</svg>`;
   }
   renderStats() {
     const r = this.result, by = r?.by;

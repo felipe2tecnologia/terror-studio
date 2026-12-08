@@ -1473,13 +1473,39 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .tmlights i.on { background: #3fc7ff; box-shadow: 0 0 12px #3fc7ff; }
 .tmlights i.on.one { background: #ffcf3f; box-shadow: 0 0 12px #ffcf3f; }
 .tmlanes { flex: 1; min-height: 0; display: grid; place-items: center; }
-.tmlanes svg { width: 100%; height: 100%; max-height: 100%; }
+.tmlanes svg { width: auto; height: auto; max-width: 100%; max-height: 100%; }
 .tmband { fill: #3cf0b41c; }
 .tmzero { stroke: #3cf0b4; stroke-width: 2; }
 .tmtick, .tmside { fill: var(--muted); font: 600 11px var(--head); text-anchor: middle; }
 .tmside { font-weight: 800; }
 .tmrow { fill: var(--txt); font: 700 12px var(--head); text-anchor: end; dominant-baseline: central; }
 .tmlast { stroke: #fff; stroke-width: 2; }
+/* the track: every note to play on a tape moving under the "now" line */
+.tmtrack { flex: none; height: 104px; overflow: hidden; border-radius: 10px; background: #00000038; box-shadow: inset 0 0 0 1px #ffffff12; }
+.tmtrack svg { display: block; }
+.tmbarline { stroke: #ffffff2e; stroke-width: 1; }
+.tmbarline.end { stroke: #ffffff70; stroke-width: 2; }
+.tmbarnum { fill: var(--muted); font: 700 11px var(--head); }
+.tmbarnum.tmsil { fill: #ffcf3f; }
+.tmcountin { fill: #ffffff08; }
+.tmsilent { fill: #ffcf3f0d; stroke: #ffcf3f55; stroke-dasharray: 4 3; }
+.tmci { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.tmn { fill: #ffffff38; }
+.tmn.b { fill: #ffffff9e; }
+.tmn.one { fill: #ffcf3f; }
+.tmn.hit.on { fill: #3cf0b4; }
+.tmn.hit.early { fill: #3fc7ff; }
+.tmn.hit.late { fill: #ff9a3c; }
+.tmn.miss { fill: transparent; stroke: #ff5a5f; stroke-width: 1.5; stroke-dasharray: 3 2; }
+.tmcnt { fill: var(--muted); font: 700 11px var(--head); text-anchor: middle; }
+.tmdot { stroke: #0b1320; stroke-width: 1.5; }
+.tmdot.on { fill: #3cf0b4; } .tmdot.early { fill: #3fc7ff; } .tmdot.late { fill: #ff9a3c; }
+.tmnow line { stroke: #fff; stroke-width: 2; }
+.tmnow path { fill: #fff; }
+.tmlegend { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin-top: -4px; font: 700 11px var(--head); color: var(--muted); }
+.tmlegend i { width: 10px; height: 10px; border-radius: 2px; margin-right: -6px; }
+.tmlegend i.on { background: #3cf0b4; } .tmlegend i.early { background: #3fc7ff; } .tmlegend i.late { background: #ff9a3c; }
+.tmlegend i.miss { border: 1.5px dashed #ff5a5f; box-sizing: border-box; }
 .tmhint, .tmtips, .ertip { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); line-height: 1.45; }
 .tmstats { width: 100%; border-collapse: collapse; font: 600 12px var(--head); }
 .tmstats th, .tmstats td { padding: 4px 6px; text-align: right; border-bottom: 1px solid #ffffff12; white-space: nowrap; }
