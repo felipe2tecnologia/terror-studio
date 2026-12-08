@@ -83,3 +83,9 @@ class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_app_pedal_failure_paths(self):
         subprocess.run(['node',str(ROOT/'tests/js/app_pedal_faults.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=170)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_harmony_melody_rhythm_and_study(self):
+        for name in ('harmony','melody','rhythm','study'):
+            with self.subTest(name=name):
+                subprocess.run(['node',str(ROOT/f'tests/js/{name}.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=120)

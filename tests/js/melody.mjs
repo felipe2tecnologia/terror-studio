@@ -2,6 +2,7 @@
 // into the next chord, the arpeggio from the 3rd, the mode's colour note, a phrase over a progression and its fingering.
 import assert from 'node:assert/strict';
 import { chordOf, progressionChords, PROGRESSIONS } from '../../web/harmony.js';
+import { LEVELS, slotsOf, totalBeats } from '../../web/rhythm.js';
 import { feelings, guideLines, upperArpeggio, phrase, fingering, phraseEvents, MODE_INFO, degreeName, FEEL_KINDS, GUITAR_OPEN } from '../../web/melody.js';
 
 const mod = (n, m) => ((n % m) + m) % m;
@@ -35,36 +36,59 @@ assert.deepEqual(guideLines(C, null), []);
 assert.equal(upperArpeggio(C).name, 'Em7'); assert.equal(upperArpeggio(Dm).name, 'F7M'); assert.equal(upperArpeggio(G7).name, 'Bm7(b5)');
 assert.deepEqual(upperArpeggio(C).notes.map(n => n.iv), ['3', '5', '7', '9']);
 
-// A phrase: four notes a bar, beat 1 a 3rd or 7th of the bar's chord, beat 4 at most two half steps from the next
-// bar's beat 1 (the first bar's after the last), nothing outside the range, no clashing note held on beat 3.
+// A phrase, in every rhythm and with chords of 2, 4 and 8 beats: each chord starts on a 3rd or 7th of it (on its
+// beat 1, or held over from half a beat before in syncopation), its last note leads into the next chord's target
+// (at most two half steps from it, never on it), the next target is not played before its time, no clashing note,
+// nothing outside the range, nothing overlapping, and the rhythm of each level.
 let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-for (const field of ['major', 'minor']) for (const p of PROGRESSIONS[field]) for (const tonic of [0, 4, 9]) for (const tetrad of [true, false]) {
-  const chords = progressionChords(tonic, field, p, tetrad), notes = phrase(chords, { rnd });
-  assert.equal(notes.length, chords.length * 4, `${p.id}: four notes a bar`);
-  notes.forEach(x => assert.ok(x.midi >= 55 && x.midi <= 79, `${p.id}: in range`));
+const SPOTS = { quarters: [0], eighths: [0, 6], mixed: [0, 6], sync: [0, 6], swing: [0, 4, 6, 8], space: [0, 6] };
+let ants = 0, rests = 0, trips = 0;
+for (const { id: level } of LEVELS) for (const field of ['major', 'minor']) for (const p of PROGRESSIONS[field]) for (const tonic of [0, 4, 9]) for (const tetrad of [true, false]) {
+  const chords = progressionChords(tonic, field, p, tetrad), beats = chords.map((_, i) => (tonic === 4 ? [4, 2, 8, 4][i % 4] : 4));
+  const notes = phrase(chords, { rnd, level, beats }), slots = slotsOf(beats), T = totalBeats(slots) * 12, tag = `${level} ${p.id} ${tonic}`;
+  notes.forEach((x, k) => {
+    assert.ok(x.midi >= 55 && x.midi <= 79, `${tag}: in range`);
+    assert.ok(SPOTS[level].includes(x.at % 12), `${tag}: a note at tick ${x.at}`);
+    if (k) assert.ok(notes[k - 1].start + notes[k - 1].dur <= x.start, `${tag}: no overlap`);
+    if (k && notes[k - 1].start + notes[k - 1].dur < x.start) rests++;
+    if (x.at % 12 === 4) trips++;
+  });
+  assert.ok(notes[notes.length - 1].start + notes[notes.length - 1].dur <= T);
+  if (level === 'quarters') assert.equal(notes.length, beats.reduce((a, b) => a + b, 0), `${tag}: one note a beat`);
+  if (level === 'eighths') assert.equal(notes.length, beats.reduce((a, b) => a + b, 0) * 2, `${tag}: two notes a beat`);
   chords.forEach((c, i) => {
-    const bar = notes.filter(x => x.bar === i), next = notes.find(x => x.bar === (i + 1) % chords.length && x.beat === 0);
-    const guide = c.tones.filter(t => /^[b#]?[37]$/.test(t.iv)).map(t => t.pc);
-    assert.ok((guide.length ? guide : c.tones.map(t => t.pc)).includes(bar[0].pc), `${p.id} bar ${i}: beat 1 a guide note of ${c.name}`);
-    assert.equal(bar[0].role, 'target');
-    assert.ok(Math.abs(bar[3].midi - next.midi) <= 2 && bar[3].midi !== next.midi, `${p.id} bar ${i}: beat 4 leads into the next target`);
+    const s0 = slots[i].start * 12, own = notes.filter(x => x.bar === i), held = notes.find(x => x.bar === i - 1 && x.ant);
+    const nt = notes.find(x => x.bar === (i + 1) % chords.length && x.at === 0) || notes.find(x => x.bar === i && x.ant);
+    const guide = c.tones.filter(t => /^[b#]?[37]$/.test(t.iv)).map(t => t.pc), pool = guide.length ? guide : c.tones.map(t => t.pc);
+    const first = own[0]?.at === 0 ? own[0] : held;
+    assert.ok(first && pool.includes(first.pc) && first.role === 'target', `${tag} chord ${i}: starts on a guide note of ${c.name}`);
+    if (first === held) { ants++; assert.equal(held.start, s0 - 6); assert.ok(held.start + held.dur > s0, 'held over the change'); }
+    const played = own.filter(x => !x.ant), last = played[played.length - 1];
+    if (played.length > (first === held ? 0 : 1)) {
+      assert.equal(last.role, 'approach', `${tag} chord ${i}: ends on an approach`);
+      assert.ok(Math.abs(last.midi - nt.midi) <= 2 && last.midi !== nt.midi, `${tag} chord ${i}: the approach leads into the next target`);
+    }
     const avoid = feelings(c).filter(f => f.kind === 'avoid').map(f => f.note.pc);
-    assert.ok(!avoid.includes(bar[2].pc), `${p.id} bar ${i}: no clash on beat 3`);
-    assert.ok(c.tones.some(t => t.pc === bar[1].pc), `${p.id} bar ${i}: beat 2 a chord note`);
-    assert.ok(bar[1].midi !== next.midi && bar[2].midi !== next.midi, `${p.id} bar ${i}: the next bar's note is kept for its beat 1`);
+    for (const x of own.filter(x => x.role === 'chord' || x.role === 'scale')) {
+      assert.ok(!avoid.includes(x.pc), `${tag} chord ${i}: no clash`);
+      assert.ok(x.midi !== nt.midi, `${tag} chord ${i}: the next target is kept for its own beat`);
+    }
   });
   // Every note on the neck, at the right pitch, the hand moving little.
   const placed = fingering(notes);
   placed.forEach(x => { assert.ok(x.string >= 0 && x.fret >= 0 && x.fret <= 15); assert.equal(GUITAR_OPEN[x.string] + x.fret, x.midi); });
-  for (let i = 1; i < placed.length; i++) if (placed[i].fret && placed[i - 1].fret) assert.ok(Math.abs(placed[i].fret - placed[i - 1].fret) <= 7, `${p.id}: no leap of the hand`);
+  for (let i = 1; i < placed.length; i++) if (placed[i].fret && placed[i - 1].fret) assert.ok(Math.abs(placed[i].fret - placed[i - 1].fret) <= 7, `${tag}: no leap of the hand`);
 }
+assert.ok(ants > 50 && rests > 50 && trips > 50, `anticipations ${ants}, rests ${rests}, triplets ${trips}`);
 assert.deepEqual(phrase([]), []);
 // Another seed gives another phrase; the same seed the same one.
 const ii = progressionChords(0, 'major', PROGRESSIONS.major.find(x => x.id === 'iivi'));
 const run = s => { let z = s; return phrase(ii, { rnd: () => { z = (z * 16807) % 2147483647; return z / 2147483647; } }).map(x => x.midi).join(); };
 assert.equal(run(5), run(5)); assert.notEqual(run(5), run(77));
-// The phrase as notes to play: one per beat, the lead voice.
+// The phrase as notes to play: the lead voice, at its time; with swing the "and" falls two thirds into the beat.
 const ev = phraseEvents(phrase(ii, { rnd }), 0.5);
 assert.equal(ev.length, 16); assert.equal(ev[5].at, 2.5); assert.ok(ev.every(e => e.kind === 'lead'));
+const sw = phraseEvents(phrase(ii, { rnd, level: 'eighths' }), 0.6, true);
+assert.ok(Math.abs(sw[1].at - 0.4) < 1e-9 && Math.abs(sw[2].at - 0.6) < 1e-9, 'swung eighths');
 
-console.log('Melody: feelings over every chord, modes and colour notes, guide notes, the arpeggio from the 3rd, phrases over every progression in three keys and their fingering checked.');
+console.log('Melody: feelings over every chord, modes and colour notes, guide notes, the arpeggio from the 3rd, phrases in every rhythm over every progression in three keys (chords of 2, 4 and 8 beats) and their fingering checked.');

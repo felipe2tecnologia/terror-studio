@@ -70,6 +70,23 @@ export class Sound {
     }).catch(() => { run.stopped = true; onEnd?.(); });
     return run;
   }
+  /** Music laid out in time (rhythm.js arrange): chunks [{ at (s), events }] played at their time, onMark(i) as each
+   *  mark [{ at, i }] passes, onEnd() after `length` s. Returns { stop(), ctx, t0 } (ctx and t0 once it has started:
+   *  the audio time of its start, for a cursor). */
+  sequence({ chunks, marks = [], length }, { onMark, onEnd } = {}) {
+    const run = { items: [], timers: [], stopped: false, ctx: null, t0: 0 };
+    run.stop = () => { if (run.stopped) return; run.stopped = true; run.timers.forEach(clearTimeout); run.items.forEach(p => p.then(x => x?.stop()).catch(() => {})); };
+    this.ctx().then(ctx => {
+      if (run.stopped) return;
+      const t0 = ctx.currentTime + 0.15, ms = t => Math.max(0, (t - ctx.currentTime) * 1000);
+      run.ctx = ctx; run.t0 = t0;
+      // played a little ahead of time (each chunk its own buffer), so a long progression is not one huge buffer
+      chunks.forEach(c => { if (c.events.length) run.timers.push(setTimeout(() => { if (!run.stopped) run.items.push(this.play(c.events, { when: t0 + c.at })); }, ms(t0 + c.at - 1.5))); });
+      for (const m of marks) if (onMark) run.timers.push(setTimeout(() => { if (!run.stopped) onMark(m.i); }, ms(t0 + m.at)));
+      run.timers.push(setTimeout(() => { if (!run.stopped) { run.stopped = true; onEnd?.(); } }, ms(t0 + length) + 400));
+    }).catch(() => { run.stopped = true; onEnd?.(); });
+    return run;
+  }
   /** A metronome click at context time `at` (beat 1 higher), on ctx. Returns the oscillator. */
   click(ctx, at, accent = false, gain = 0.5) {
     const o = ctx.createOscillator(), g = ctx.createGain();

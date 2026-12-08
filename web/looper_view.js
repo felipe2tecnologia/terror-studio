@@ -506,7 +506,8 @@ export class LooperView {
     // On an empty section: the drums' loop takes the progression's bars first, then the beat fills all of them.
     this.send({ cmd: 'clearAll' }); this.send({ cmd: 'drumStart' }); this.send({ cmd: 'drumPreset', rows, swing });
     // The chords of each bar (piano and bass), when the progression brings them: they play with the drums.
-    if (c.bars.some(b => Array.isArray(b.notes))) this.send({ cmd: 'chords', bars: c.bars.map(b => ({ notes: b.notes || [], bass: b.bass ?? null })) });
+    // (with the comping chosen there: when each chord is struck, and where a chord changes on beat 3)
+    if (c.bars.some(b => Array.isArray(b.notes))) this.send({ cmd: 'chords', bars: c.bars.map(b => ({ notes: b.notes || [], bass: b.bass ?? null, ...(b.mid ? { mid: b.mid } : {}), ...(b.hits ? { hits: b.hits, bassHits: b.bassHits || [] } : {}) })) });
     this.chart = { id: c.id, bars: c.bars, section: target, fresh: true, live: false };
     this.hooks.toast?.(`${c.bars.length} bars with drums on section ${SECTION_NAMES[target]}. In Loop mode, press A to record over them.`, 'ok');
     this.render();

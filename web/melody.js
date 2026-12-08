@@ -8,11 +8,13 @@
 //   guideLines    the 3rd and the 7th of a chord and the nearest note of the next chord each one moves to: the line
 //                 that makes the changes heard without the chords (in a II–V–I the 7th falls a half step onto the 3rd).
 //   upperArpeggio the arpeggio from the 3rd (3 5 7 9): Em7 over C7M, F7M over Dm7, Bm7(b5) over G7.
-//   phrase        a line over a progression: a chord note on beat 1, notes of the chord's scale on beats 2 and 3, on
-//                 beat 4 an approach (a half step below or above, or a scale step) into the next bar's chord note.
+//   phrase        a line over a progression, in a rhythm (rhythm.js): a chord note on each chord's beat 1, notes of
+//                 the chord on the beats and of its scale between them, and an approach (a half step below or above,
+//                 or a scale step) into the next chord's note; in syncopation that note may come half a beat early.
 //   fingering     where each note of a line falls on the neck, with the least hand movement.
-// Plain functions, no DOM: tests/js/harmony.mjs checks them.
+// Plain functions, no DOM: tests/js/melody.mjs checks them.
 import { tensions } from './harmony.js?v=1.14.0';
+import { TPB, slotsOf, phraseRhythm, secOf } from './rhythm.js?v=1.14.0';
 
 const mod = (n, m) => ((n % m) + m) % m;
 const SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -106,16 +108,21 @@ function named(chord, midi, role, rising) {
 }
 
 /**
- * A phrase over `chords` (one a bar), four quarter notes a bar, which comes back to its start when the progression
- * loops. Beat 1: the bar's target, its 3rd or 7th nearest to where the line is (the line moves as little as it can);
- * beat 4: an approach into the next bar's target (a half step below or above it, or the scale step next to it);
- * beats 2 and 3: a note of the chord and a note of its scale (never one that clashes) on the way, by small steps.
- * opts: { rnd (for another phrase), lo, hi (MIDI, a guitar's G3 to G5 by default), start (where the line begins) }.
- * Returns [{ bar, beat (0..3), midi, pc, name, iv (from the bar's root; '' outside its scale), role: 'target' |
- * 'chord' | 'scale' | 'approach' }].
+ * A phrase over `chords`, which comes back to its start when the progression loops. Each chord lasts beats[i] beats
+ * (4 when not given) and the rhythm comes from rhythm.js (level: quarters, eighths, mixed, sync, swing, space).
+ * The chord's first note, on its beat 1: its target, its 3rd or 7th nearest to where the line is (the line moves as
+ * little as it can). The last note: an approach into the next chord's target (a half step below or above it, or the
+ * scale step next to it). In syncopation the next target may come half a beat early, on the "and" of the last beat,
+ * and be held over (an anticipation). The notes between: on the beats, notes of the chord; between the beats, notes
+ * of its scale too (never one that clashes), by small steps; the next chord's target is kept for its own beat.
+ * opts: { rnd (for another phrase), lo, hi (MIDI, a guitar's G3 to G5 by default), start (where the line begins),
+ * level, beats }. Returns, in time order, [{ bar (the chord), at, dur (ticks from the chord's start, 12 a beat),
+ * beat, start (ticks from the phrase's start), midi, pc, name, iv (from the chord's root; '' outside its scale),
+ * role: 'target' | 'chord' | 'scale' | 'approach', ant (the next chord's target, come early) }].
  */
-export function phrase(chords, { rnd = Math.random, lo = 55, hi = 79, start = 67 } = {}) {
+export function phrase(chords, { rnd = Math.random, lo = 55, hi = 79, start = 67, level = 'quarters', beats = null } = {}) {
   const n = chords.length; if (!n) return [];
+  const len = chords.map((_, i) => (beats && beats[i] > 0 ? beats[i] : 4)), slots = slotsOf(len);
   const targets = []; let at = start;
   for (const c of chords) {
     const guide = c.tones.filter(t => /^[b#]?[37]$/.test(t.iv)), pool = guide.length ? guide : c.tones;
@@ -123,31 +130,51 @@ export function phrase(chords, { rnd = Math.random, lo = 55, hi = 79, start = 67
     for (const t of pool) { const m = nearest(t.pc, at, lo + 2, hi - 2), cost = Math.abs(m - at) + rnd() * 2.5; if (!best || cost < best.cost) best = { m, cost }; }
     targets.push(best.m); at = best.m;
   }
+  const ants = chords.map((_, i) => level === 'sync' && i < n - 1 && rnd() < 0.6);
+  const rhythms = chords.map((_, i) => phraseRhythm(level, len[i], rnd, { ant: ants[i], tieIn: i > 0 && ants[i - 1] }));
   const out = [];
   for (let i = 0; i < n; i++) {
-    const c = chords[i], t = targets[i], nt = targets[(i + 1) % n];
-    const scalePcs = new Set(c.scale.notes.map(x => x.pc)), avoid = new Set(feelings(c).filter(f => f.kind === 'avoid').map(f => f.note.pc));
-    // Beat 4: into the next target, from a half step or from the scale step next to it, never the note just played.
+    const c = chords[i], t = targets[i], nt = targets[(i + 1) % n], next = chords[(i + 1) % n], tieIn = i > 0 && ants[i - 1];
+    const scalePcs = new Set(c.scale.notes.map(x => x.pc)), chordPcs = new Set(c.tones.map(x => x.pc));
+    const avoid = new Set(feelings(c).filter(f => f.kind === 'avoid').map(f => f.note.pc));
     const below = inRange(scalePcs, nt - 2, nt - 1).pop(), above = inRange(scalePcs, nt + 1, nt + 2)[0];
-    const ways = [nt - 1, nt + 1, below, above].filter(m => m !== undefined && m >= lo && m <= hi);
-    // Beats 2 and 3: a chord note then a scale note, by the shortest path from the target to the approach; the next
-    // bar's note is kept for its beat 1 (played before, it would arrive already heard).
-    const chordNotes = inRange(new Set(c.tones.map(x => x.pc)), t - 9, t + 9).filter(m => m >= lo && m <= hi && m !== t);
-    const scaleNotes = inRange(scalePcs, t - 9, t + 9).filter(m => m >= lo && m <= hi && !avoid.has(mod(m, 12)));
-    let best = null;
-    for (const a4 of ways) for (const b2 of chordNotes) for (const b3 of scaleNotes) {
-      if (b3 === b2 || b3 === a4 || b2 === a4) continue;
-      const turns = Math.sign(b2 - t) !== Math.sign(b3 - b2) ? 1 : 0, turns2 = Math.sign(b3 - b2) !== Math.sign(a4 - b3) ? 1 : 0;
-      const cost = Math.abs(b2 - t) * 0.6 + Math.abs(b3 - b2) + Math.abs(a4 - b3) * 1.2 + (turns + turns2) * 1.5 + (a4 === t ? 2.5 : 0) + (b2 === nt || b3 === nt ? 8 : 0) + rnd() * 3;
-      if (!best || cost < best.cost) best = { b2, b3, a4, cost };
-    }
-    if (!best) best = { b2: t, b3: t, a4: nt - 1 };
-    out.push({ bar: i, beat: 0, ...named(c, t, 'target', true) },
-      { bar: i, beat: 1, ...named(c, best.b2, 'chord', best.b2 > t) },
-      { bar: i, beat: 2, ...named(c, best.b3, 'scale', best.b3 > best.b2) },
-      { bar: i, beat: 3, ...named(c, best.a4, 'approach', best.a4 < nt) });
+    const ways = [...new Set([nt - 1, nt + 1, below, above])].filter(m => m !== undefined && m >= lo && m <= hi);
+    const inner = inRange(scalePcs, t - 9, t + 9).filter(m => m >= lo && m <= hi && !avoid.has(mod(m, 12)) && m !== nt);
+    const seq = rhythms[i].filter(x => !x.tied);
+    const antK = seq.findIndex(x => x.ant), end = antK >= 0 ? antK : seq.length;
+    const appr = end - 1 >= (tieIn ? 0 : 1) ? end - 1 : -1;
+    // the cheapest line, note by note: state = (pitch, the way it last moved)
+    const cands = seq.map((x, k) => (k === 0 && !tieIn ? [t] : x.ant ? [nt] : k === appr ? ways : inner));
+    let layer = new Map([[`${t}|0`, { m: t, dir: 0, cost: 0, path: [] }]]);
+    seq.forEach((x, k) => {
+      const nextLayer = new Map();
+      for (const st of layer.values()) for (const m of cands[k]) {
+        const d = m - st.m, dir = Math.sign(d), fixed = cands[k].length === 1 && (k === 0 || x.ant);
+        let cost = st.cost;
+        if (!(k === 0 && !tieIn)) {
+          cost += Math.abs(d) * (st.path.length ? 1 : 0.6) + (d === 0 && !fixed ? 6 : 0) + Math.max(0, Math.abs(d) - 5) * 1.5 + (st.dir && dir && dir !== st.dir ? 1.2 : 0);
+          if (!fixed && x.at % TPB === 0 && !chordPcs.has(mod(m, 12))) cost += 2.5;      // on the beat: a note of the chord
+          if (k === appr) cost += Math.abs(d) * 0.2 + (m === t ? 2.5 : 0);
+          cost += rnd() * 2;
+        }
+        const key = `${m}|${dir}`, was = nextLayer.get(key);
+        if (!was || cost < was.cost) nextLayer.set(key, { m, dir, cost, path: [...st.path, m] });
+      }
+      if (nextLayer.size) layer = nextLayer;
+    });
+    let best = null; for (const st of layer.values()) if (!best || st.cost < best.cost) best = st;
+    const path = best?.path.length === seq.length ? best.path : seq.map((x, k) => (k === 0 && !tieIn ? t : x.ant ? nt : k === appr ? ways[0] ?? nt - 1 : t));
+    let prev = tieIn ? t : null;
+    seq.forEach((x, k) => {
+      const m = path[k], s = slots[i].start * TPB + x.at;
+      const role = x.ant || (k === 0 && !tieIn) ? 'target' : k === appr ? 'approach' : chordPcs.has(mod(m, 12)) ? 'chord' : 'scale';
+      const note = x.ant ? named(next, m, 'target', true) : named(c, m, role, k === appr ? m < nt : prev === null || m > prev);
+      out.push({ bar: i, at: x.at, dur: x.dur, beat: Math.floor(x.at / TPB), start: s, ...note, ...(x.ant ? { ant: true } : {}) });
+      prev = m;
+    });
+    if (tieIn) { const held = out.filter(x => x.bar === i - 1 && x.ant).pop(); if (held) held.dur += rhythms[i][0].dur; }
   }
-  return out;
+  return out.sort((a, b) => a.start - b.start);
 }
 
 /**
@@ -179,7 +206,7 @@ export function fingering(notes, { open = GUITAR_OPEN, frets = 15, near = 5 } = 
   return notes.map((x, i) => (pick[i] >= 0 ? { ...x, string: cands[i][pick[i]].s, fret: cands[i][pick[i]].f } : { ...x }));
 }
 
-/** keys.js events for a phrase: `beatS` seconds a beat, from bar `bar0` (0) on, the melody voice. */
-export function phraseEvents(notes, beatS, beats = 4) {
-  return notes.map(x => ({ at: (x.bar * beats + x.beat) * beatS, midi: x.midi, dur: beatS * 0.92, kind: 'lead', gain: 1 }));
+/** keys.js events for a phrase: `beatS` seconds a beat (the "and"s later with swing), the melody voice. */
+export function phraseEvents(notes, beatS, swing = false) {
+  return notes.map(x => ({ at: secOf(x.start, beatS, swing), midi: x.midi, dur: Math.max(0.05, (secOf(x.start + x.dur, beatS, swing) - secOf(x.start, beatS, swing)) * 0.92), kind: 'lead', gain: 1 }));
 }

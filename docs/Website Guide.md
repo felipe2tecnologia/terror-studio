@@ -404,7 +404,8 @@ pages both show it, and plugging it back in reconnects it.
   record the pattern.
 - **Chords of the progression**: a progression sent from the Harmony page or
   the circle of fifths plays its chords with the drums, on a piano and a bass
-  made by the page (the chord on beats 1 and 3, the root in the bass), so you
+  made by the page (in the comping chosen on the Harmony page, beats 1 and 3
+  when none was; the root in the bass), so you
   can practise over a band. Turn it off, or set **Chord volume**, in the drums
   panel. The chords are saved with the section.
 - Export the mix or the tracks as WAV, and save or open the session in this
@@ -458,7 +459,7 @@ Below the chords are ready progressions:
   and a minor blues.
 
 The chosen progression is shown bar by bar. Click a chord or a bar and the
-neck below shows that chord, from the open strings to fret 15, in one of two
+neck below shows that chord, from the open strings to fret 15, in one of three
 views:
 
 - **Shapes**: the ways to play the chord, each with the root (in an
@@ -472,6 +473,11 @@ views:
   the rest of its scale in faint colour. The scale is the chord's mode in the
   key: Dorian for the IIm7, Mixolydian for the V7. A blues dominant takes
   Mixolydian, and the V7 of a minor key takes the harmonic minor from the V.
+- **Rhythm**: the progression written as a rhythm chart, in 4/4: the chord
+  symbols over the bars and, in slashes on the staff, when each chord is played
+  in the comping chosen (below), with rests, ties and a repeat sign at the end.
+  Four bars a line, two lines when there is room; a longer progression turns
+  the page as it plays. Click a bar to select its chord.
 
 **Intervals** or **Notes** chooses what each dot says. **Left-handed** puts the
 nut on the right. The line under the neck spells the chord and its arpeggio,
@@ -488,10 +494,26 @@ its shape and its scale (the mode).
   before; Scale lights the chord's scale in every octave. Click a key to hear it.
 
 **♪ Sound** plays each chord you click, on a piano with a bass under it.
-**Listen**, beside Loop it, plays the progression once at the Looper's tempo,
-lighting each bar as it sounds; press it again to stop. The sound goes out
-through the GP-5 when the Looper's audio is on, otherwise through the output
-chosen on the Looper page (or the computer's own).
+**Comping**, beside Listen, chooses the rhythm the chords are played in, and
+the line under the neck in the Rhythm view says what each one is:
+
+- **Beats 1 and 3** (the default): the chord on 1 and, softer, on 3;
+- **Whole bar**: one chord held all bar;
+- **Quarters** and **Eighths**: a chord on every beat, or two a beat;
+- **3-3-2**: beat 1, the "and" of 2 and beat 4;
+- **Anticipation**: the next chord comes on the "and" of 4, half a beat early,
+  and is held over the bar line;
+- **Charleston**: beat 1 and the "and" of 2, then silence;
+- **Reggae**: short chords on 2 and 4, the bass on 1;
+- **Bossa nova**: a two-bar pattern off the beat over a bass on 1 and 3;
+- **Shuffle**: eighths played long-short.
+
+A chord change in the middle of a pattern always gets a chord on it.
+**Listen**, beside Loop it, plays the progression once at the Looper's tempo in
+that comping, lighting each bar as it sounds (in the Rhythm view a line moves
+over the chart); press it again to stop. The sound goes out through the GP-5
+when the Looper's audio is on, otherwise through the output chosen on the
+Looper page (or the computer's own).
 
 ### What comes next, and My sequence
 
@@ -509,9 +531,13 @@ The new chord is selected, so the neck shows its shapes and **After** shows
 what can follow it, and so on. Each new chord takes the shape the hand reaches
 with least movement from the bar before; choose another and the bars after it
 follow. While My sequence is selected, a click on a chord of the key also puts
-it after the selected bar. The buttons on the right save it, undo, remove the
-selected bar and clear the sequence. It holds up to 16 bars, is kept in this
-browser, one for major and one for minor, and moves with the key.
+it after the selected bar. **½ 1 2** sets how long the selected chord lasts:
+half a bar (2 beats), one bar or two bars. Two half-bar chords share a bar;
+the bar is drawn narrower or wider and marked ½ or ×2. When the chords do not
+fill whole bars, the last one lasts to the bar line (marked 1½ or 2½). The buttons on the right
+save it, undo, remove the selected bar and clear the sequence. It holds up to
+16 chords, is kept in this browser, one for major and one for minor, and moves
+with the key.
 
 My sequence is a working copy: starting a new one from a chord of the key or a
 ready progression replaces it. To keep one, press **Save** and give it a name
@@ -530,8 +556,9 @@ in the tooltip).
 off and sets the loop length to the progression's bars (4 or 12, or the
 length of My sequence). The drums play a beat that suits it, such as a shuffle
 for the blues or a bossa for the II–V–I; My sequence takes Pop in major and
-Rock in minor, and the chords play with them (see Chords of the progression,
-under Looper). Where the progression goes:
+Rock in minor, and the chords play with them in the comping chosen (see Chords
+of the progression, under Looper); a bar with two chords shows both, as
+"Am · F". Where the progression goes:
 
 - the section shown, if nothing is recorded there;
 - if something is, the first empty section, which starts at the end of the
@@ -604,19 +631,41 @@ in **Shapes** and in the arpeggio of **Scale**.
   changes heard without the chords.
 - **From the 3rd**: the arpeggio from the chord's 3rd (3 5 7 9), a ready way to
   colour it: Em7 over C7M, F7M over Dm7, Bm7(b5) over G7.
-- **Feel** or **Phrase** on the neck. Phrase shows a line over the
-  progression, four notes a bar: a 3rd or 7th on beat 1 (the one nearest the
-  line), a chord note and a scale note on the way, and on beat 4 an approach (a
-  half step below or above, or a scale step) into the next bar's note, shown as
-  a dashed ring. The numbers say the order. **New phrase** draws another one;
-  **▶ Phrase** plays it over the chords at the Looper's tempo, the bar lit as it
-  sounds.
+- **Feel**, **Phrase** or **Sheet music** on the neck. Phrase shows a line over
+  the progression: a 3rd or 7th on beat 1 (the one nearest the line), chord and
+  scale notes on the way, and at the end of the chord an approach (a half step
+  below or above, or a scale step) into the next chord's note, shown as a dashed
+  ring. The numbers say the order. **New phrase** draws another one; **▶ Phrase**
+  plays it over the chords, in the comping chosen, at the Looper's tempo, the
+  bar lit as it sounds.
+- **Rhythm** chooses how the phrase moves, from easy to hard:
+  - **Quarters**: one note a beat;
+  - **Eighths**: two notes a beat, chord notes on the beats and passing notes
+    on the "and"s;
+  - **Quarters and eighths**: the two mixed;
+  - **Syncopation**: notes on the "and", held over the beat; the next chord's
+    note often comes half a beat early (an anticipation), tied over the bar line;
+  - **Swing**: eighths played long-short and a triplet now and then (written as
+    straight eighths);
+  - **Rests and long notes**: fewer notes, rests to breathe.
+
+  The note on beat 1 is always a chord note, and the approach always comes just
+  before the change.
+- **Sheet music** writes the phrase out: a treble staff in the key (written an
+  octave above the sound, as guitar music is), the time signature, the chord
+  symbols, notes with their figures, rests, ties, beams and triplets, and the
+  tablature under it with the fret on each string. Four bars a line; it turns
+  the page with the music, and a line follows the beat while it plays. Click a
+  bar to select its chord.
 - **Practise**: choose **Root**, **3rd** or **7th** and press **Practise**. The
   progression goes round four times (twice if it is long); play that note over
-  each chord on the guitar, through the GP-5, one note at a time. The page says
-  the note to play, rings it on the neck and marks each bar: green when it heard
-  the note, red when it heard only others, grey when it heard nothing. At the end
-  it tells how many were right.
+  each chord, on its beat 1, on the guitar through the GP-5, one note at a time.
+  The page hears both the note and when it starts, with the timing calibration
+  of the Study page. It says the note to play, rings it on the neck and marks
+  each chord: green for the right note within 70 ms of the beat, blue when it
+  came early and orange when late (point at it for the milliseconds), red when it heard only
+  other notes, grey when it heard nothing. At the end it tells how many notes
+  were right, how many on time, and how early or late they came on average.
 
 ## Study
 

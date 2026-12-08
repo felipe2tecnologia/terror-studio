@@ -36,11 +36,21 @@ function emptyTrack() {
 // swing: where the "and" of each beat falls, from 0.5 (straight eighths) to 0.75; 0.66 is the triplet shuffle of a blues.
 function emptyDrum() { return { bars: 1, pat: new Uint8Array(PIECES.length * MAX_STEPS), play: false, vol: 0.8, swing: 0.5, lastStep: -1, skip: [] }; }
 function emptySection(tracks) { return { len: 0, anchor: 0, first: null, tracks: Array.from({ length: tracks }, emptyTrack), drum: emptyDrum(), chords: null }; }
-/** The chords of a section: one per bar, { notes: MIDI numbers, bass: MIDI number }; null with nothing usable. */
+/** The chords of a section: one per bar, { notes: MIDI numbers, bass: MIDI number, mid (the chord from beat 3, when it
+ *  changes there), hits and bassHits (the comping: [tick (12 a beat), length (ticks), level, which (0 the bar's chord,
+ *  1 the one from beat 3, 2 the next bar's: an anticipation), afterPush (left out when the bar before pushed into it)]) };
+ *  null with nothing usable. */
 function cleanChords(bars) {
   if (!Array.isArray(bars)) return null;
   const ok = m => Number.isFinite(m) && m >= 24 && m <= 96;
-  const out = bars.slice(0, 32).map(b => ({ notes: (Array.isArray(b?.notes) ? b.notes : []).filter(ok).slice(0, 7), bass: ok(b?.bass) ? b.bass : null }));
+  const chord = b => ({ notes: (Array.isArray(b?.notes) ? b.notes : []).filter(ok).slice(0, 7), bass: ok(b?.bass) ? b.bass : null });
+  const hit = h => (Array.isArray(h) && [h[0], h[1], h[2]].every(Number.isFinite) && h[0] >= 0 && h[0] < 48 && h[1] > 0
+    ? [h[0] | 0, Math.min(96, h[1] | 0), Math.max(0, Math.min(1.2, h[2])), [1, 2].includes(h[3]) ? h[3] : 0, h[4] ? 1 : 0] : null);
+  const hits = l => (Array.isArray(l) ? l.slice(0, 16).map(hit).filter(Boolean).sort((a, b) => a[0] - b[0]) : null);
+  const out = bars.slice(0, 32).map(b => {
+    const c = chord(b), mid = b?.mid ? chord(b.mid) : null, h = hits(b?.hits), bh = hits(b?.bassHits);
+    return { ...c, ...(mid && (mid.notes.length || mid.bass !== null) ? { mid } : {}), ...(h?.length ? { hits: h } : {}), ...(bh?.length ? { bassHits: bh } : {}) };
+  });
   return out.length && out.some(b => b.notes.length || b.bass !== null) ? out : null;
 }
 const tlen = (S, k) => S.len * k.mult;
@@ -54,7 +64,7 @@ export class LoopEngine {
     this.recGain = 1;                                  // the recording level, linear (the page sets it in dB)
     this.diag = null;                                  // the black box, when the page turns it on
     this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222; this.limGain = 1; this.kit = null;
-    this.chordsOn = true; this.chordGain = 0.6; this.keyVoices = []; this.chordBeat = -1;
+    this.chordsOn = true; this.chordGain = 0.6; this.keyVoices = []; this.chordBeat = -1; this.cBar = null; this.cHits = []; this.cNext = 0;
   }
   // The current section's state, as plain properties (the page and the tests read these).
   get sec() { return this.sections[this.cur]; }
@@ -515,31 +525,57 @@ export class LoopEngine {
       for (const o of output) o[s] += v;
     }
   }
-  // ---- chords of a progression: the bar's chord on beat 1 (and softer on beat 3), the bass on both
+  // ---- chords of a progression, played the way the Harmony page sends (its comping); without that, the bar's chord on
+  // beat 1 and softer on beat 3 (in 4/4), the bass on both
   /** The section's chords, one a bar (from the Harmony page); null or [] takes them away. */
-  setChords(bars) { this.sec.chords = cleanChords(bars); this.chordBeat = -1; }
+  setChords(bars) { this.sec.chords = cleanChords(bars); this.chordBeat = -1; this.cBar = null; }
+  /** The hits of a bar: [tick, length, level, which, afterPush, bass]. */
+  barHits(c) {
+    if (this.beats === 4 && c.hits) return [...c.hits.map(h => [...h, 0]), ...(c.bassHits || []).map(h => [...h, 1])].sort((a, b) => a[0] - b[0]);
+    if (this.beats !== 4) return [[0, 48, 1, 0, 0, 0], [0, 48, 1, 0, 0, 1]];
+    const m = c.mid ? 1 : 0;
+    return [[0, 24, 1, 0, 0, 0], [0, 24, 1, 0, 0, 1], [24, 24, 0.55, m, 0, 0], [24, 24, 0.8, m, 0, 1]];
+  }
+  strike(h, c, next, beatF) {
+    const [, len, gain, which, , bass] = h, ch = which === 2 ? (next?.notes ? next : c) : which === 1 && c.mid ? c.mid : c;
+    for (const x of this.keyVoices) if (x.bass === !!bass) x.v.release(0.05);
+    const left = Math.round(len / 12 * beatF);
+    if (bass) { if (ch.bass !== null) this.keyVoices.push({ v: new Voice(ch.bass, this.rate, { kind: 'bass', gain: gain }), left, bass: true }); }
+    else for (const m of ch.notes) this.keyVoices.push({ v: new Voice(m, this.rate, { kind: 'keys', gain }), left, bass: false });
+  }
   chordOut(output, n) {
     const S = this.sec, C = S.chords, bf = this.beatFrames();
     const on = !!(C && this.chordsOn && S.len && bf && (S.drum.play || S.tracks.some(k => k.playing && k.layers.length)));
-    if (!on) { if (this.keyVoices.length) for (const v of this.keyVoices) v.release(0.08); this.chordBeat = -1; }
+    if (!on) { if (this.keyVoices.length) for (const x of this.keyVoices) x.v.release(0.08); this.chordBeat = -1; this.cBar = null; }
     if (!on && !this.keyVoices.length) return;
-    const bars = on ? Math.max(1, this.drumLoopBars(S)) : 1, barF = on ? S.len / bars : 1, beatF = barF / this.beats;
+    const bars = on ? Math.max(1, this.drumLoopBars(S)) : 1, barF = on ? S.len / bars : 1, beatF = barF / this.beats, sw = S.drum.swing;
+    const at = t => (Math.floor(t / 12) + (t % 12 === 6 ? sw : (t % 12) / 12)) * beatF;   // a tick in frames, with the drums' swing
     for (let s = 0; s < n; s++) {
       if (on) {
-        const pos = mod(this.t + s + this.outLat - S.anchor, S.len), bar = Math.floor(pos / barF), beat = Math.min(this.beats - 1, Math.floor((pos - bar * barF) / beatF)), k = bar * this.beats + beat;
-        if (k !== this.chordBeat) {
-          const first = this.chordBeat < 0; this.chordBeat = k;
-          const strike = beat === 0 || (this.beats === 4 && beat === 2) || first;
-          if (strike) {
-            const c = C[bar % C.length], soft = beat === 0 ? 1 : 0.55;
-            for (const v of this.keyVoices) v.release(0.05);
-            for (const m of c.notes) this.keyVoices.push(new Voice(m, this.rate, { kind: 'keys', gain: soft }));
-            if (c.bass !== null) this.keyVoices.push(new Voice(c.bass, this.rate, { kind: 'bass', gain: beat === 0 ? 1 : 0.8 }));
+        const pos = mod(this.t + s + this.outLat - S.anchor, S.len), bar = Math.floor(pos / barF), inBar = pos - bar * barF;
+        const serial = Math.floor((this.t + s + this.outLat - S.anchor) / barF);   // changes every bar, a one-bar loop too
+        if (serial !== this.cBar) {
+          const first = this.chordBeat < 0, c = C[bar % C.length];
+          this.cBar = serial; this.cHits = this.barHits(c); this.cNext = 0; this.chordBeat = bar;
+          if (first) {                                   // starting mid-bar: what sounds now, at once
+            let k = 0; while (k < this.cHits.length && at(this.cHits[k][0]) <= inBar) k++;
+            const keys = this.cHits.slice(0, k).filter(h => !h[5]).pop(), bass = this.cHits.slice(0, k).filter(h => h[5]).pop();
+            for (const h of [keys, bass]) if (h) this.strike(h, c, C[(bar + 1) % C.length], beatF);
+            this.cNext = k;
           }
+        }
+        while (this.cNext < this.cHits.length && at(this.cHits[this.cNext][0]) <= inBar) {
+          const h = this.cHits[this.cNext++];
+          if (h[4]) continue;                            // held over from the anticipation at the end of the bar before
+          this.strike(h, C[bar % C.length], C[(bar + 1) % C.length], beatF);
         }
       }
       let v = 0;
-      for (let j = this.keyVoices.length - 1; j >= 0; j--) { const x = this.keyVoices[j].next(); if (x === null) this.keyVoices.splice(j, 1); else v += x; }
+      for (let j = this.keyVoices.length - 1; j >= 0; j--) {
+        const x = this.keyVoices[j];
+        if (x.left > 0 && --x.left === 0) x.v.release(0.05);
+        const y = x.v.next(); if (y === null) this.keyVoices.splice(j, 1); else v += y;
+      }
       v *= this.chordGain;
       for (const o of output) o[s] += v;
     }
