@@ -1674,13 +1674,17 @@ p.tmnone { margin: 0; font-size: 12px; }
 .hmdot.feel.avoid text { fill: #ff8a8a; font-size: 12.5px; }
 .hmdot.feel.colour circle { stroke: #fff; stroke-width: 2.5; stroke-dasharray: none; }
 .hmdot.feel.aim circle { stroke: #fff; stroke-width: 4.5; }
-.hmneck .hmpath { fill: none; stroke: #ffffffb0; stroke-width: 3; stroke-linejoin: round; stroke-dasharray: 7 5; }
+.hmneck .hmpath { fill: none; stroke: #ffffffc0; stroke-width: 2.5; stroke-linecap: round; }
+.hmneck .hmpath.tonext { stroke: var(--f-rest); stroke-dasharray: 6 4; }
+.hmneck .hmarrowhead { fill: #ffffffd0; }
 .hmdot.phr circle { stroke: #0b1320; stroke-width: 1.5; }
 .hmdot.phr text { fill: #0b1320; }
 .hmdot.phr.target circle { fill: var(--f-rest); stroke: #fff; stroke-width: 3; }
 .hmdot.phr.chord circle { fill: var(--f-chord); } .hmdot.phr.scale circle { fill: var(--f-color); } .hmdot.phr.approach circle { fill: var(--f-pull); }
 .hmdot.phr.next circle { fill: #0b1320cc; stroke: var(--f-rest); stroke-width: 2.5; stroke-dasharray: 4 3; }
 .hmdot.phr.next text { fill: var(--f-rest); font-size: 12.5px; }
+.hmdot.phr.next.over circle { fill: none; stroke-width: 3; }
+.hmdot.phr.next text.hmord { fill: var(--f-rest); }
 .hmdot.phr text.hmord { fill: #fff; font-size: 12px; font-weight: 900; paint-order: stroke; stroke: #0b1320; stroke-width: 3px; }
 @media (min-width: 901px) and (max-width: 1180px) {
   .hmmelfact > span:first-child { display: none; }

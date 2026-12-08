@@ -622,12 +622,30 @@ export class HarmonyView {
       const { notes } = this.phraseNow(cur), nb = Math.max(...notes.map(x => x.bar)) + 1, b = this.pick.from === 'bar' ? this.pick.i % nb : 0;
       const bar = notes.filter(x => x.bar === b && x.string !== undefined), nextT = notes.find(x => x.bar === (b + 1) % nb && x.beat === 0 && x.string !== undefined);
       for (const p of neck(chord, FRETS, g.tuning)) if (p.role !== 'scale') parts.push(`<g class="hmdot ghost ${p.role}"><circle cx="${g.cx(p.fret)}" cy="${g.y(p.string)}" r="10"/></g>`);
-      const pts = [...bar, ...(nextT ? [nextT] : [])].map(x => `${g.cx(x.fret).toFixed(1)},${g.y(x.string)}`);
-      if (pts.length > 1) parts.push(`<polyline class="hmpath" points="${pts.join(' ')}"/>`);
-      if (nextT) parts.push(`<g class="hmdot phr next"><circle cx="${g.cx(nextT.fret)}" cy="${g.y(nextT.string)}" r="15"/><text x="${g.cx(nextT.fret)}" y="${g.y(nextT.string)}">${esc(nextT.name)}</text></g>`);
+      // The way from note to note: one arrow per move, bent to one side then the other, so a line that goes back and
+      // forth on one string is still read; the last arrow goes into the next bar's note.
+      parts.push('<defs><marker id="hmarrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="hmarrowhead"/></marker></defs>');
+      const seq = [...bar, ...(nextT ? [nextT] : [])].map(x => ({ x: g.cx(x.fret), y: g.y(x.string) }));
+      for (let i = 1; i < seq.length; i++) {
+        const a = seq[i - 1], c = seq[i], dx = c.x - a.x, dy = c.y - a.y, len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+        const bend = Math.min(24, 10 + len * 0.12) * (i % 2 ? -1 : 1), qx = (a.x + c.x) / 2 - dy / len * bend, qy = (a.y + c.y) / 2 + dx / len * bend;
+        const edge = (p, r) => { const ex = qx - p.x, ey = qy - p.y, el = Math.hypot(ex, ey) || 1; return [p.x + ex / el * r, p.y + ey / el * r]; };
+        const [sx, sy] = edge(a, 16), [tx, ty] = edge(c, i === seq.length - 1 && nextT ? 21 : 18);
+        parts.push(`<path class="hmpath${i === seq.length - 1 && nextT ? ' tonext' : ''}" d="M${sx.toFixed(1)},${sy.toFixed(1)} Q${qx.toFixed(1)},${qy.toFixed(1)} ${tx.toFixed(1)},${ty.toFixed(1)}" marker-end="url(#hmarrow)"/>`);
+      }
       // One dot per place on the neck; a place played twice in the bar shows both beats ("1·4").
       const at = new Map(); bar.forEach((x, i) => { const k = `${x.string}.${x.fret}`; if (at.has(k)) at.get(k).beats.push(i + 1); else at.set(k, { x, beats: [i + 1] }); });
       for (const { x, beats } of at.values()) parts.push(`<g class="hmdot phr ${x.role}"><circle cx="${g.cx(x.fret)}" cy="${g.y(x.string)}" r="16"/><text x="${g.cx(x.fret)}" y="${g.y(x.string)}">${esc(lab(x.name, x.iv))}</text><text class="hmord" x="${g.cx(x.fret) + 15}" y="${g.y(x.string) - 14}">${beats.join('·')}</text></g>`);
+      // The next bar's note on top: a dashed ring, around the dot when the bar already plays that place.
+      if (nextT) {
+        const nx = g.cx(nextT.fret), ny = g.y(nextT.string), over = at.has(`${nextT.string}.${nextT.fret}`);
+        // Its "→" goes in the corner farthest from the bar's dots and their beat numbers.
+        const busy = [...at.values()].flatMap(({ x }) => { const cx = g.cx(x.fret), cy = g.y(x.string); return [[cx, cy], [cx + 15, cy - 14]]; });
+        const k = over ? 19 : 15, m = over ? 18 : 14;
+        const [ox, oy] = [[k, m], [-k, m], [-k, -m], [k, -m]].map(([a, c]) => [a, c, Math.min(...busy.map(([bx, by]) => Math.hypot(nx + a - bx, ny + c - by)))]).sort((p, q) => q[2] - p[2])[0];
+        parts.push(`<g class="hmdot phr next${over ? ' over' : ''}"><circle cx="${nx}" cy="${ny}" r="${over ? 22 : 15}"/>${over ? '' : `<text x="${nx}" y="${ny}">${esc(nextT.name)}</text>`}<text class="hmord" x="${nx + ox}" y="${ny + oy}">→</text></g>`);
+      }
       return;
     }
     const feel = new Map(feelings(cur.base).map(f => [f.note.pc, f]));

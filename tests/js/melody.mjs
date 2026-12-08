@@ -51,6 +51,7 @@ for (const field of ['major', 'minor']) for (const p of PROGRESSIONS[field]) for
     const avoid = feelings(c).filter(f => f.kind === 'avoid').map(f => f.note.pc);
     assert.ok(!avoid.includes(bar[2].pc), `${p.id} bar ${i}: no clash on beat 3`);
     assert.ok(c.tones.some(t => t.pc === bar[1].pc), `${p.id} bar ${i}: beat 2 a chord note`);
+    assert.ok(bar[1].midi !== next.midi && bar[2].midi !== next.midi, `${p.id} bar ${i}: the next bar's note is kept for its beat 1`);
   });
   // Every note on the neck, at the right pitch, the hand moving little.
   const placed = fingering(notes);

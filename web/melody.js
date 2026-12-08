@@ -130,14 +130,15 @@ export function phrase(chords, { rnd = Math.random, lo = 55, hi = 79, start = 67
     // Beat 4: into the next target, from a half step or from the scale step next to it, never the note just played.
     const below = inRange(scalePcs, nt - 2, nt - 1).pop(), above = inRange(scalePcs, nt + 1, nt + 2)[0];
     const ways = [nt - 1, nt + 1, below, above].filter(m => m !== undefined && m >= lo && m <= hi);
-    // Beats 2 and 3: a chord note then a scale note, by the shortest path from the target to the approach.
+    // Beats 2 and 3: a chord note then a scale note, by the shortest path from the target to the approach; the next
+    // bar's note is kept for its beat 1 (played before, it would arrive already heard).
     const chordNotes = inRange(new Set(c.tones.map(x => x.pc)), t - 9, t + 9).filter(m => m >= lo && m <= hi && m !== t);
     const scaleNotes = inRange(scalePcs, t - 9, t + 9).filter(m => m >= lo && m <= hi && !avoid.has(mod(m, 12)));
     let best = null;
     for (const a4 of ways) for (const b2 of chordNotes) for (const b3 of scaleNotes) {
       if (b3 === b2 || b3 === a4 || b2 === a4) continue;
       const turns = Math.sign(b2 - t) !== Math.sign(b3 - b2) ? 1 : 0, turns2 = Math.sign(b3 - b2) !== Math.sign(a4 - b3) ? 1 : 0;
-      const cost = Math.abs(b2 - t) * 0.6 + Math.abs(b3 - b2) + Math.abs(a4 - b3) * 1.2 + (turns + turns2) * 1.5 + (a4 === t ? 2.5 : 0) + rnd() * 3;
+      const cost = Math.abs(b2 - t) * 0.6 + Math.abs(b3 - b2) + Math.abs(a4 - b3) * 1.2 + (turns + turns2) * 1.5 + (a4 === t ? 2.5 : 0) + (b2 === nt || b3 === nt ? 8 : 0) + rnd() * 3;
       if (!best || cost < best.cost) best = { b2, b3, a4, cost };
     }
     if (!best) best = { b2: t, b3: t, a4: nt - 1 };
