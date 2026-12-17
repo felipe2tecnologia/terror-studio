@@ -1714,6 +1714,10 @@ export default {
     "Replace what is in the looper?": "Substituir o que está no looper?",
     "Open": "Abrir",
     "Download as a file": "Baixar como arquivo",
+    "■ Stop the looper": "■ Parar o looper",
+    "Stops the drums, the chords and the loops on the Looper": "Para a bateria, os acordes e os loops no Looper",
+    "▶ Play it again": "▶ Tocar de novo",
+    "The progression again on the Looper, from bar 1, with what you recorded over it": "A progressão de novo no Looper, do compasso 1, com o que você gravou por cima",
   },
 
   patterns: {

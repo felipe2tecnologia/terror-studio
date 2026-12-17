@@ -83,7 +83,9 @@ const shapesOf = c => { const k = `${c.name}:${c.tones.map(t => t.pc)}`; if (!sh
 const span = frets => { const p = frets.filter(f => f > 0); return p.length ? [Math.min(...p), Math.max(...p)] : [0, 0]; };
 
 export class HarmonyView {
-  /** hooks: loop(chart) sends a progression to the Looper; sound (web/sound.js) plays chords; tempo() the Looper's bpm. */
+  /** hooks: loop(chart) sends a progression to the Looper, loopStatus() says whether it is there and playing ({ id,
+   *  playing } or null), loopStop() and loopResume() stop it and play it again; sound (web/sound.js) plays chords;
+   *  tempo() the Looper's bpm. */
   constructor(root, hooks) {
     this.root = root; this.hooks = hooks; this.now = null;
     let saved = {}; try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { /* private mode */ }
@@ -155,7 +157,14 @@ export class HarmonyView {
     this.q('comp').onchange = e => { this.o.comp = e.target.value; this.changed(); };
     this.q('listen').onclick = () => (this.playback ? this.stopListen() : this.listen());
     this.q('lefty').onchange = e => { this.o.lefty = e.target.checked; this.changed(); };
-    this.q('loop').onclick = () => { if (this.bars().length) this.hooks.loop?.(this.chart()); };
+    // Loop it, then the same button stops the Looper while it plays the progression, and plays it again once stopped
+    // (with whatever was recorded over it: the progression is not placed again).
+    this.q('loop').onclick = () => {
+      const st = this.hooks.loopStatus?.();
+      if (st?.playing) { this.hooks.loopStop?.(); return; }
+      if (st && st.id === this.loopId()) { this.hooks.loopResume?.(); return; }
+      if (this.bars().length) this.hooks.loop?.(this.chart());
+    };
     this.q('neck').onclick = e => this.neckClick(e);
     const name = this.q('savename');
     this.q('saveform').onsubmit = e => { e.preventDefault(); this.saveSeq(name.value); };
@@ -496,7 +505,13 @@ export class HarmonyView {
     }).join('') : '<span class="hmempty">Click a chord of the key, then the chords that come next.</span>';
     strip.querySelectorAll('button').forEach(b => { b.onclick = () => { this.stopListen(true); this.pick = { from: 'bar', i: Number(b.dataset.i) }; this.render(); this.hear(this.current?.chord); }; });
     strip.title = bars.length ? progressionLabel(bars.map(b => b.chord)) : '';
-    this.q('loop').disabled = !bars.length;
+    const ls = this.hooks.loopStatus?.(), loop = this.q('loop'), again = !!ls && !ls.playing && ls.id === this.loopId();
+    const say = ls?.playing ? ['■ Stop the looper', 'Stops the drums, the chords and the loops on the Looper'] : again
+      ? ['▶ Play it again', 'The progression again on the Looper, from bar 1, with what you recorded over it']
+      : ['Loop it', "Drums and a loop as long as the progression, on the Looper. While it plays, the bar's chord lights up here and on the neck."];
+    if (loop.dataset.en !== say[0]) { loop.dataset.en = say[0]; loop.textContent = say[0]; loop.title = say[1]; }
+    loop.setAttribute('aria-pressed', String(!!ls?.playing)); loop.classList.toggle('stop', !!ls?.playing);
+    loop.disabled = !bars.length && !ls?.playing;
     const listen = this.q('listen'); listen.disabled = !bars.length || !this.hooks.sound;
     listen.textContent = this.playback ? 'Stop' : 'Listen'; listen.setAttribute('aria-pressed', String(!!this.playback));
     this.q('hear').setAttribute('aria-pressed', String(!!o.hear));

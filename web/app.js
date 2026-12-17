@@ -244,7 +244,8 @@ const looper = new LooperView($('looper'), {
 });
 // The site's own instrument (chords, notes, clicks): on the Looper's audio when it is on, so it reaches the GP-5.
 const sound = new Sound({ looper: () => (looper.ctx ? { ctx: looper.ctx, stream: looper.stream } : null) });
-const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart), sound, tempo: () => looper.tempo?.bpm });
+const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart), loopStatus: () => looper.chartStatus(), loopStop: () => looper.stopLoop(),
+  loopResume: () => looper.resumeLoop(), sound, tempo: () => looper.tempo?.bpm });
 study = new StudyView($('study'), {
   sound, toast: (text, kind) => toast(text, kind), tempo: () => looper.tempo?.bpm, loop: chart => looper.loopChart(chart),
   openHarmony: (tonic, field) => { harmony.setKey(tonic, field); go('harmony'); },

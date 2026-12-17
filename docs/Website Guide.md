@@ -598,6 +598,11 @@ page shows the chord and the next one beside the step. In Loop mode, press A to
 record over it: after the count-in, the first recording closes by itself at the
 end of the progression. Clearing the section takes the chords away with it.
 
+While the Looper plays the progression, the button says **■ Stop the looper**: it
+stops the drums, the chords and the loops. Stopped, it says **▶ Play it again**:
+the progression plays from bar 1 with whatever you recorded over it (it is not
+placed again, so nothing is lost).
+
 ### Embellish and Inversions
 
 **Embellish** lists the colours the chord shown can take in the key, each with

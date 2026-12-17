@@ -567,6 +567,22 @@ export class LooperView {
     this.hooks.toast?.(`${c.bars.length} bars with drums on section ${SECTION_NAMES[target]}. In Loop mode, press A to record over them.`, 'ok');
     this.render();
   }
+  /** The progression from the Harmony page on the Looper: { id, playing } (playing: its section is heard now), or
+   *  null when there is none or the audio is off. The Harmony page's button stops and starts it with this. */
+  chartStatus() {
+    const c = this.chart, s = this.state;
+    if (!c || !s || !this.ctx) return null;
+    const here = s.section === c.section || s.next === c.section;
+    return { id: c.id, playing: here && !!(s.count || s.drum?.play || s.tracks.some(k => ['play', 'rec', 'dub', 'arm'].includes(k.state))) };
+  }
+  /** Stops everything on the Looper (loops, drums and so the chords), from the Harmony page. */
+  stopLoop() { this.send({ cmd: 'stopAll' }); }
+  /** The progression plays again from its bar 1, with whatever was recorded over it. */
+  resumeLoop() {
+    const c = this.chart; if (!c || !this.node) return;
+    if (this.state?.section !== c.section) this.send({ cmd: 'section', i: c.section });
+    this.send({ cmd: 'playAll' });
+  }
   /** The bar of the progression playing now: { chart, bar (from 1), of, section, now, next }, or null. */
   chartNow() {
     const c = this.chart, s = this.state;
