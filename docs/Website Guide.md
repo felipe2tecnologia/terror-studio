@@ -408,8 +408,36 @@ pages both show it, and plugging it back in reconnects it.
   when none was; the root in the bass), so you
   can practise over a band. Turn it off, or set **Chord volume**, in the drums
   panel. The chords are saved with the section.
-- Export the mix or the tracks as WAV, and save or open the session in this
-  browser.
+- **Edit and mix** (under the tracks) opens the section's editor: each track as a
+  waveform over a ruler of bars, with the drums (and the chords, when the section
+  has them) under them. On the left of each lane is its mixer: **M** (mute),
+  **S** (solo: only what is soloed is heard, drums and chords included), the
+  volume in dB (from silence to +6 dB) and, on the tracks, the pan (double-click
+  centres it); a meter shows the level.
+  - **Cut the first bar** and **Cut the last bar** take that bar out of every
+    track, the drums and the chords at once, for a loop recorded with a bar too
+    many.
+  - To keep any other part, drag across the waveforms (or drag the edges of the
+    part chosen); **Snap to** sets the steps: bars, beats or free (10 ms).
+    **Apply to every track** keeps it. A track two, four or eight loops long
+    loses the same part of each loop, and the cut joins with a fade of about
+    2 ms, so it does not click.
+  - **Move the start** (◀ ▶) moves where the loop starts, by the step chosen,
+    without cutting anything: for a phrase whose 1 did not fall on the drums'
+    1. A yellow mark shows the new start until you apply it.
+  - The loop keeps playing while you edit. **Undo the edit** brings the section
+    back as it was, until something new is recorded on it.
+- Export the mix or the tracks as WAV.
+- **Saved sessions**: **Save the session…** gives what is in the looper a name
+  and keeps it in this browser, with the other sessions saved; saving with a
+  name in the list asks once and then replaces it. The list shows each session's
+  date, its sections with their bars, its tracks and its size, newest first,
+  six to a page. **Open** replaces what is in the looper (it asks first when
+  something is recorded), **↓** downloads it as a `.terrorloop` file, to keep a
+  copy or open it on another computer with **Open a file**, and **✕** deletes it
+  (it asks first). The session saved before there was a list shows in it as
+  **Saved before**, untouched. Each track's volume, pan and solo are saved with
+  it.
 
 With the M-VAVE Chocolate Plus set up on the Controller page, **B+C** pressed
 together switch between Effects mode (presses go to the GP-5) and Loop mode (they

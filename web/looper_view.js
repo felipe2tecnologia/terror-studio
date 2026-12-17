@@ -4,10 +4,12 @@
 // modes with B+C pressed together: Effects (the presses go to the GP-5 as set on the Controller page) and Loop (they
 // play the looper); holding D in Loop mode enters drum mode, where A, B and C play drums. Loops keep running in Effects
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
-// export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
+// export, a section editor and mixer (cut a bar or any part of every track, move the start, volume, pan, mute and solo)
+// and saved sessions (each with a name, kept in this browser or as a file: looper_sessions.js) complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
 // A loop from the Community page opens on track 1 to be recorded over, and the mix is shared back as a reply.
 import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.14.0';
 import { detectPitch, noteOf } from './tuner.js?v=1.14.0';
+import { LEGACY, EXT, encodeSession, decodeSession, listSessions, saveSession, loadSession, deleteSession, named } from './looper_sessions.js?v=1.14.0';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
@@ -20,6 +22,13 @@ const OFFSET_KEY = 'frost.looper.offset';
 const AUDIO_KEY = 'frost.looper.audio', DEVICE_KEY = 'frost.looper.devices';
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
 const RING = 2 * Math.PI * 42;
+// The section editor and mixer: a colour per track; volume sliders in dB (the left end is silence).
+const TRACK_COLORS = ['#ff5a6e', '#3cc7ff', '#39e07a', '#ffb020'], DB_MIN = -40;
+const dbOf = g => (g > 0 ? Math.max(DB_MIN, 20 * Math.log10(g)) : DB_MIN);
+const gainOf = db => (db <= DB_MIN ? 0 : 10 ** (db / 20));
+const dbText = g => { if (!(g > 0.01)) return '−∞'; const d = 20 * Math.log10(g); return `${d > 0.05 ? '+' : d < -0.05 ? '−' : ''}${Math.abs(d).toFixed(1)} dB`; };
+const panText = p => (Math.abs(p) < 0.02 ? '•' : p < 0 ? `◀ ${Math.round(-p * 100)}` : `${Math.round(p * 100)} ▶`);
+const SS_PAGE = 6;
 const SECTION_NAMES = ['A', 'B', 'C'];
 // Ready beats, one bar of 16 steps; the rows follow PIECES (kick, snare, hi-hat, open hat, clap, crash, toms, rim).
 // A beat with `swing` plays its "and"s late (0.66: the triplet feel of a shuffle or a blues).
@@ -39,6 +48,7 @@ const KIT = ['kick', 'snare', 'hihat', 'openhat', 'clap', 'crash', 'lowtom', 'hi
 const DB = 'terror-studio', STORE = 'looper';
 function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbPut(key, value) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
+async function idbDel(key) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 async function idbGet(key) { const db = await idb(); return new Promise((ok, no) => { const r = db.transaction(STORE).objectStore(STORE).get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 /** 16-bit stereo WAV from channels of float samples. `note`: text kept in a chunk of its own after the audio (players
  *  skip it), so the black box is one file. */
@@ -53,6 +63,9 @@ function wav(chs, rate, note = '') {
 }
 // The black box (looper_engine.js): on when the page is opened with ?diag=1.
 const DIAG = new URLSearchParams(globalThis.location?.search || '').has('diag');
+const KV = { get: k => idbGet(k), put: (k, v) => idbPut(k, v), del: k => idbDel(k) };
+const pad2 = n => String(n).padStart(2, '0');
+const when = at => { const d = new Date(at); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 function download(blob, name) { const a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
 
 export class LooperView {
@@ -117,6 +130,7 @@ export class LooperView {
           <button class="btn ghost small" type="button" data-cmd="playAll">Play all</button>
           <button class="btn ghost small" type="button" data-cmd="stopAll">Stop all</button>
           <button class="btn ghost small" type="button" data-cmd="clearAll">Clear the section</button>
+          <button class="btn ghost small" type="button" data-role="editOpen" title="Cut the section's loop, move where it starts, and mix its tracks: volume, pan, mute and solo">Edit and mix</button>
           <button class="btn ghost small" type="button" data-role="diag" hidden title="Saves the last 2 minutes in Downloads: the guitar that came in, what the computer played and every press, to measure what went wrong">Black box</button>
         </div>
       </div>
@@ -171,14 +185,57 @@ export class LooperView {
             <button class="btn ghost small" type="button" data-role="exportTracks">Export the tracks (WAV)</button>
           </div>
           <div class="lptemporow">
-            <button class="btn ghost small" type="button" data-role="save">Save the session</button>
-            <button class="btn ghost small" type="button" data-role="open">Open the saved session</button>
+            <button class="btn ghost small" type="button" data-role="save">Save the session…</button>
+            <button class="btn ghost small" type="button" data-role="open">Saved sessions</button>
           </div>
-          <p class="ctlnote">Keep DIRECT MONITORING on (GLOBAL SETTINGS → AUDIO) so the guitar is heard while loops play. If overdubs land late, move the correction to the right. The session is saved in this browser.</p>
+          <p class="ctlnote">Keep DIRECT MONITORING on (GLOBAL SETTINGS → AUDIO) so the guitar is heard while loops play. If overdubs land late, move the correction to the right. Sessions are saved in this browser, each with its name.</p>
         </fieldset>
         <fieldset class="ctlpanel lpfeet" data-panel="feet"><legend>Footswitches</legend><div data-role="map"></div>
           <p class="ctlnote">B+C pressed together switch between Effects and Loop. In Effects mode the footswitches do what the Controller page set; loops keep playing. In Loop mode, hold D for drum mode.</p>
         </fieldset>
+      </div>
+      <div class="lpmodal" data-role="edModal" hidden>
+        <div class="lpdialog lped" role="dialog" aria-modal="true" aria-labelledby="lped-title">
+          <div class="lpdhead">
+            <h2 id="lped-title"><span>Section</span> <b data-role="edSec" data-i18n-skip>A</b></h2>
+            <span class="lpdinfo" data-role="edInfo"></span>
+            <span class="ctlgap"></span>
+            <span class="ctllabel lpsnaplabel">Snap to</span>
+            <div class="hmseg lpsnap" role="group" aria-label="Snap to" data-role="edSnap"><button type="button" data-v="bar">Bars</button><button type="button" data-v="beat">Beats</button><button type="button" data-v="free">Free</button></div>
+            <button class="btn ghost small lpicon" type="button" data-cmd="playAll" title="Play all" aria-label="Play all">▶</button>
+            <button class="btn ghost small lpicon" type="button" data-cmd="stopAll" title="Stop all" aria-label="Stop all">■</button>
+            <button class="btn ghost small lpicon" type="button" data-role="edClose" title="Close (Esc)" aria-label="Close">✕</button>
+          </div>
+          <div class="lpedbody" data-role="edBody"></div>
+          <div class="lpdfoot">
+            <button class="btn ghost small" type="button" data-role="edCutFirst">Cut the first bar</button>
+            <button class="btn ghost small" type="button" data-role="edCutLast">Cut the last bar</button>
+            <span class="lpedmove"><span class="ctllabel">Move the start</span><button class="btn ghost small lpicon" type="button" data-role="edEarlier" title="Start earlier" aria-label="Start earlier">◀</button><button class="btn ghost small lpicon" type="button" data-role="edLater" title="Start later" aria-label="Start later">▶</button></span>
+            <span class="lpedsel" data-role="edSel" role="status"></span>
+            <span class="ctlgap"></span>
+            <button class="btn ghost small" type="button" data-role="edUndo">Undo the edit</button>
+            <button class="btn primary small" type="button" data-role="edApply">Apply to every track</button>
+          </div>
+        </div>
+      </div>
+      <div class="lpmodal" data-role="ssModal" hidden>
+        <div class="lpdialog lpss" role="dialog" aria-modal="true" aria-labelledby="lpss-title">
+          <div class="lpdhead">
+            <h2 id="lpss-title">Saved sessions</h2>
+            <span class="ctlgap"></span>
+            <button class="btn ghost small" type="button" data-role="ssFile">Open a file</button>
+            <input type="file" accept="${EXT}" data-role="ssFileIn" hidden>
+            <button class="btn ghost small lpicon" type="button" data-role="ssClose" title="Close (Esc)" aria-label="Close">✕</button>
+          </div>
+          <form class="lpssform" data-role="ssForm">
+            <label><span class="ctllabel">Save what is in the looper now as</span><input type="text" maxlength="60" data-role="ssName" placeholder="Tuesday rehearsal" autocomplete="off"></label>
+            <button class="btn primary small" type="submit" data-role="ssSave">Save</button>
+            <span class="lpssmsg" data-role="ssMsg" role="status"></span>
+          </form>
+          <ul class="lpsslist" data-role="ssList"></ul>
+          <div class="lpsspages" data-role="ssPages"></div>
+          <p class="ctlnote">Each session is kept in this browser. Download it to keep a copy as a file, or to open it on another computer.</p>
+        </div>
       </div>`;
     SECTION_NAMES.forEach((name, i) => { const b = el('button', 'lpsection', name); b.type = 'button'; b.dataset.section = i; b.title = `Section ${name}`; b.setAttribute('aria-label', `Section ${name}`); b.onclick = () => this.send({ cmd: 'section', i }); this.q('sections').append(b); });
     const tracks = this.q('tracks');
@@ -229,12 +286,10 @@ export class LooperView {
     this.q('exportMix').onclick = () => this.exportAudio(true);
     this.q('exportTracks').onclick = () => this.exportAudio(false);
     this.q('shareMix').onclick = () => this.shareMix();
-    this.q('save').onclick = () => this.ask({ cmd: 'save' }, 'session', async s => { await idbPut('ultima', s); this.hooks.toast?.('Session saved in this browser.', 'ok'); });
-    this.q('open').onclick = async () => {
-      const s = await idbGet('ultima').catch(() => null);
-      if (!s) { this.hooks.toast?.('No saved session in this browser.', 'bad'); return; }
-      this.ask({ cmd: 'restore', session: s }, 'restored', ok => this.hooks.toast?.(ok ? 'Session opened.' : 'The saved session was recorded at another sample rate.', ok ? 'ok' : 'bad'));
-    };
+    this.q('save').onclick = () => this.openSessions(true);
+    this.q('open').onclick = () => this.openSessions(false);
+    this.buildEditor(); this.buildSessions();
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!this.q('edModal').hidden) this.closeEditor(); else if (!this.q('ssModal').hidden) this.closeSessions(); } });
     this.q('modes').querySelectorAll('[data-set]').forEach(b => { b.onclick = () => this.choose(b.dataset.set); });
     // The controller drawn on the page: what each footswitch does in the mode shown, lit while pressed. In Loop and
     // drum mode a click plays it like a footswitch (hold the mouse 2 s for a hold).
@@ -628,6 +683,357 @@ export class LooperView {
     try { def.forEach((v, i) => out.send([0xbf, 16 + i, v])); out.send([0xbf, 28, 15]); out.send([0xbf, 29, 15]); } catch { /* gone */ }
   }
 
+  // ---- the section editor and mixer: the section's tracks as waveforms over a ruler of bars, with each track's
+  // volume, pan, mute and solo (and the drums' and chords'); a part chosen with the mouse (snapped to the bar, the
+  // beat or free) is kept on every track at once, and the start can move by a bar, a beat or 10 ms. Nothing changes
+  // until Apply (or a Cut button); Undo the edit brings back the section as it was, until something new is recorded.
+  buildEditor() {
+    this.ed = { open: false, from: 0, to: 0, shift: 0, len: 0, snap: '', peaks: null, sig: '', drumSig: '', asked: 0 };
+    const lanes = [0, 1, 2, 3].slice(0, TRACKS).map(i => ({ key: String(i), kind: 'track' })).concat([{ key: 'drums', kind: 'drums' }, { key: 'chords', kind: 'chords' }]);
+    const color = l => (l.kind === 'track' ? TRACK_COLORS[+l.key] : l.kind === 'drums' ? '#c9d3df' : '#b18cff');
+    const body = this.q('edBody');
+    body.innerHTML = '<div class="lpedcorner"></div><div class="lpedruler" data-role="edRuler" data-i18n-skip></div>' + lanes.map(l => `
+      <div class="lpedlh" data-lane="${l.key}" style="--c:${color(l)}">
+        <span class="lpedname"><i aria-hidden="true"></i>${l.kind === 'track' ? `<span>Track</span> <b data-i18n-skip>${+l.key + 1}</b>` : l.kind === 'drums' ? '<span>Drums</span>' : '<span>Chords</span>'}</span>
+        <span class="lpedbtns"><button type="button" class="lpms" data-act="mute" aria-pressed="false" title="Mute">M</button>${l.kind !== 'chords' ? '<button type="button" class="lpms" data-act="solo" aria-pressed="false" title="Solo: only what is soloed is heard">S</button>' : ''}</span>
+        <span class="lpedvol"><input type="range" min="${DB_MIN}" max="${l.kind === 'track' ? 6 : 0}" step="0.5" data-act="vol" aria-label="Volume" title="Volume"><output data-i18n-skip data-out="vol"></output></span>
+        ${l.kind === 'track' ? '<span class="lpedpan"><input type="range" min="-1" max="1" step="0.05" data-act="pan" aria-label="Pan" title="Pan: left or right (double-click: centre)"><output data-i18n-skip data-out="pan"></output></span>' : ''}
+        <span class="lpedmeter" aria-hidden="true"><span></span></span>
+      </div>
+      <div class="lpedlane" data-lane="${l.key}" style="--c:${color(l)}">${l.kind === 'chords' ? '<div class="lpedchords" data-role="edChords" data-i18n-skip></div>' : '<canvas></canvas>'}${l.kind === 'track' ? '<span class="lpedempty">Empty</span>' : ''}</div>`).join('')
+      + '<div class="lpedover" data-role="edOver"><div class="lpedout l"></div><div class="lpedout r"></div><div class="lpedkeep"><span class="lpedgrip a" data-grip="from" title="Drag: where the loop starts"></span><span class="lpedgrip b" data-grip="to" title="Drag: where the loop ends"></span></div><div class="lpedflag" hidden><span>1</span></div><div class="lpedplay"></div></div>';
+    body.addEventListener('input', e => { const x = e.target.closest('input[data-act]'), lane = x?.closest('[data-lane]')?.dataset.lane; if (x && lane != null) this.mixInput(lane, x.dataset.act, Number(x.value)); });
+    body.addEventListener('dblclick', e => { const x = e.target.closest('input[data-act="pan"]'), lane = x?.closest('[data-lane]')?.dataset.lane; if (x && lane != null) { x.value = '0'; this.mixInput(lane, 'pan', 0); } });
+    body.addEventListener('click', e => { const x = e.target.closest('button[data-act]'), lane = x?.closest('[data-lane]')?.dataset.lane; if (x && lane != null) this.mixToggle(lane, x.dataset.act); });
+    this.q('edOver').onpointerdown = e => this.edPointer(e);
+    this.q('editOpen').onclick = () => this.openEditor();
+    this.q('edClose').onclick = () => this.closeEditor();
+    this.q('edModal').onpointerdown = e => { if (e.target === this.q('edModal')) this.closeEditor(); };
+    this.q('edModal').querySelectorAll('[data-cmd]').forEach(b => { b.onclick = () => this.send({ cmd: b.dataset.cmd }); });
+    this.q('edSnap').querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { this.ed.snap = b.dataset.v; this.renderEditor(); }; });
+    this.q('edCutFirst').onclick = () => this.edCut(true);
+    this.q('edCutLast').onclick = () => this.edCut(false);
+    this.q('edEarlier').onclick = () => this.edMove(-1);
+    this.q('edLater').onclick = () => this.edMove(1);
+    this.q('edApply').onclick = () => this.edEdit({ from: this.ed.from, to: this.ed.to, shift: this.ed.shift });
+    this.q('edUndo').onclick = () => this.ask({ cmd: 'undoEdit' }, 'unedited', ok => {
+      if (!ok) return;
+      const u = this.ed.chartUndo; if (u && u.chart === this.chart) u.chart.bars = u.bars;
+      this.ed.chartUndo = null; this.ed.sig = ''; this.hooks.toast?.('The section is back as it was.', 'ok');
+    });
+    if (globalThis.ResizeObserver) new ResizeObserver(() => { if (this.ed.open) this.drawLanes(); }).observe(body);
+  }
+  openEditor() {
+    if (!this.node) { this.hooks.toast?.('Start the audio on the Looper page first.', 'bad'); return; }
+    if (!this.state?.lenFrames) { this.hooks.toast?.('Record a loop (or play the drums) in this section first.', 'bad'); return; }
+    this.closeSessions();
+    Object.assign(this.ed, { open: true, sig: '', drumSig: '', len: 0, peaks: null });
+    this.q('edModal').hidden = false; this.renderEditor(); this.q('edClose').focus();
+  }
+  closeEditor() { if (!this.ed?.open) return; this.ed.open = false; this.q('edModal').hidden = true; this.q('editOpen').focus(); }
+  /** The lane's sliders and buttons: a track by number, 'drums' or 'chords'. */
+  mixInput(lane, act, v) {
+    if (lane === 'drums') { if (act === 'vol') this.send({ cmd: 'drumVol', v: Math.min(1, gainOf(v)) }); return; }
+    if (lane === 'chords') { if (act === 'vol') { this.tempo.chordGain = Math.min(1, gainOf(v)); this.saveTempo(); } return; }
+    this.send({ cmd: act === 'pan' ? 'pan' : 'vol', track: Number(lane), v: act === 'pan' ? v : gainOf(v) });
+  }
+  mixToggle(lane, act) {
+    if (lane === 'drums') { this.send({ cmd: act === 'solo' ? 'drumSolo' : 'drumMute' }); return; }
+    if (lane === 'chords') { if (act === 'mute') { this.tempo.chords = !this.tempo.chords; this.saveTempo(); } return; }
+    this.send({ cmd: act === 'solo' ? 'solo' : 'mute', track: Number(lane) });
+  }
+  /** Frames of one step of the snap: a bar, a beat or 10 ms. */
+  edUnit() {
+    const s = this.state, bar = s?.barFrames || 0, rate = s?.rate || 44100;
+    return this.ed.snap === 'bar' && bar ? bar : this.ed.snap === 'beat' && bar ? bar / (s.beats || 4) : Math.round(rate * 0.01);
+  }
+  edSnapTo(f) {
+    const L = this.ed.len, u = this.edUnit(), x = Math.max(0, Math.min(L, f));
+    return L - x < u / 2 ? L : Math.max(0, Math.min(L, Math.round(Math.round(x / u) * u)));
+  }
+  edBusy() { return !!this.state?.tracks?.some(k => ['count', 'arm', 'rec', 'dub'].includes(k.state)); }
+  /** Choosing the part to keep: drag across the waveforms, or drag one of its two edges. */
+  edPointer(e) {
+    const L = this.ed.len; if (!L || this.edBusy()) return;
+    const over = this.q('edOver'), rect = over.getBoundingClientRect(), at = ev => (ev.clientX - rect.left) / rect.width * L;
+    const grip = e.target.closest('[data-grip]')?.dataset.grip, start = this.edSnapTo(at(e)), min = Math.max(this.edUnit(), (this.state?.rate || 44100) / 4);
+    e.preventDefault(); over.setPointerCapture?.(e.pointerId); this.ed.shift = 0;
+    const move = ev => {
+      const f = this.edSnapTo(at(ev));
+      if (grip === 'from') this.ed.from = Math.min(f, this.ed.to - min);
+      else if (grip === 'to') this.ed.to = Math.max(f, this.ed.from + min);
+      else { this.ed.from = Math.min(start, f); this.ed.to = Math.max(start, f); }
+      this.ed.from = Math.max(0, this.ed.from); this.ed.to = Math.min(L, this.ed.to);
+      this.renderEditor();
+    };
+    const up = () => {
+      over.onpointermove = over.onpointerup = over.onpointercancel = null;
+      if (this.ed.to - this.ed.from < min) { this.ed.from = 0; this.ed.to = L; }   // a click: the whole loop again
+      this.renderEditor();
+    };
+    if (!grip) { this.ed.from = start; this.ed.to = start; }
+    over.onpointermove = move; over.onpointerup = up; over.onpointercancel = up;
+  }
+  edMove(dir) {
+    const L = this.ed.len; if (!L) return;
+    this.ed.from = 0; this.ed.to = L;
+    this.ed.shift = Math.max(-(L - 1), Math.min(L - 1, this.ed.shift + dir * this.edUnit()));
+    if (Math.abs(this.ed.shift) >= L - 1 || Math.abs(this.ed.shift) < 1) this.ed.shift = 0;
+    this.renderEditor();
+  }
+  edCut(first) {
+    const s = this.state, B = s?.barFrames, L = s?.lenFrames;
+    if (!B || !L || L < B * 1.5) return;
+    const rest = L % B, lastStart = rest > B * 0.02 ? L - rest : L - B;
+    this.edEdit(first ? { from: B, to: L, shift: 0 } : { from: 0, to: Math.round(lastStart), shift: 0 }, first ? 'The first bar is out of every track.' : 'The last bar is out of every track.');
+  }
+  edEdit(m, said) {
+    const s = this.state, chart = this.chart && !this.chart.fresh && this.chart.section === s?.section ? this.chart : null, before = chart?.bars;
+    if (this.edBusy()) { this.hooks.toast?.('Wait for the recording to end to edit.', 'bad'); return; }
+    this.ask({ cmd: 'edit', ...m }, 'edited', ok => {
+      if (!ok) { this.hooks.toast?.('Nothing to change there.', 'bad'); return; }
+      // The chords' names follow the bars the engine kept (the same rule: from the bar the cut starts on).
+      this.ed.chartUndo = null;
+      if (chart && s.barFrames && before?.length && !m.shift) {
+        const fromBars = Math.round(m.from / s.barFrames), n = Math.max(1, Math.round((m.to - m.from) / s.barFrames));
+        chart.bars = Array.from({ length: n }, (_, b) => before[(b + fromBars) % before.length]); this.ed.chartUndo = { chart, bars: before };
+      }
+      this.ed.sig = ''; this.ed.len = 0;
+      this.hooks.toast?.(said || 'Done. Undo the edit brings it back.', 'ok');
+    });
+  }
+  /** An amount of the loop in words: bars, beats or seconds. */
+  edAmount(frames) {
+    const s = this.state, bar = s?.barFrames || 0, beat = bar / (s?.beats || 4), n = Math.abs(frames);
+    if (bar && n % bar === 0) return n / bar === 1 ? '1 bar' : `${n / bar} bars`;
+    if (bar && Math.abs(n / beat - Math.round(n / beat)) < 1e-6) return Math.round(n / beat) === 1 ? '1 beat' : `${Math.round(n / beat)} beats`;
+    return `${(n / (s?.rate || 44100)).toFixed(2)} s`;
+  }
+  renderEditor() {
+    const E = this.ed; if (!E?.open) return;
+    const s = this.state;
+    if (!s || !this.node) { this.closeEditor(); return; }
+    const L = s.lenFrames || 0, rate = s.rate || 44100, bar = s.barFrames || 0, busy = this.edBusy();
+    if (L !== E.len) { E.len = L; E.from = 0; E.to = L; E.shift = 0; }
+    if (!E.snap || (!bar && E.snap !== 'free')) E.snap = bar ? 'bar' : 'free';
+    const put = (x, text) => { if (x && x.dataset.en !== text) { x.dataset.en = text; x.textContent = text; } };
+    this.q('edSec').textContent = SECTION_NAMES[s.section] || 'A';
+    put(this.q('edInfo'), !L ? 'Nothing recorded in this section' : bar ? `${s.loopBars} bars · ${s.bpm} bpm · ${(L / rate).toFixed(1)} s` : `${(L / rate).toFixed(1)} s · no tempo`);
+    this.q('edSnap').querySelectorAll('[data-v]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.v === E.snap)); b.disabled = b.dataset.v !== 'free' && !bar; });
+    // The waveforms are asked again when the recordings change (not while one is running).
+    const sig = `${s.section}|${L}|${s.tracks.map(k => `${k.layers}x${k.mult}`).join(',')}`;
+    if (sig !== E.sig && !busy && performance.now() - E.asked > 250) {
+      E.sig = sig; E.asked = performance.now();
+      this.ask({ cmd: 'peaks', n: 900 }, 'peaks', p => { E.peaks = p; this.drawLanes(); });
+    }
+    const dsig = `${s.drum.pat}|${s.drum.loopSteps}|${L}`; if (dsig !== E.drumSig) { E.drumSig = dsig; this.drawLanes(); }
+    // The lanes: the chords' only when the section has them.
+    const chordsOn = s.chords > 0, body = this.q('edBody');
+    body.querySelectorAll('[data-lane="chords"]').forEach(x => { x.hidden = !chordsOn; });
+    body.style.gridTemplateRows = `22px repeat(${TRACKS + 1 + (chordsOn ? 1 : 0)}, minmax(0, 1fr))`;
+    s.tracks.forEach((k, i) => {
+      const head = body.querySelector(`.lpedlh[data-lane="${i}"]`), lane = body.querySelector(`.lpedlane[data-lane="${i}"]`);
+      this.mixRow(head, { muted: k.muted, solo: k.solo, vol: k.vol ?? 1, pan: k.pan ?? 0, peak: k.peak, out: s.solo && !k.solo, empty: !k.layers });
+      lane.classList.toggle('empty', !k.layers); lane.classList.toggle('quiet', k.muted || (s.solo && !k.solo));
+    });
+    const d = s.drum;
+    this.mixRow(body.querySelector('.lpedlh[data-lane="drums"]'), { muted: d.muted, solo: d.solo, vol: d.vol, peak: d.peak, out: s.solo && !d.solo, empty: !d.pat.includes('1') });
+    body.querySelector('.lpedlane[data-lane="drums"]').classList.toggle('quiet', d.muted || (s.solo && !d.solo));
+    if (chordsOn) {
+      this.mixRow(body.querySelector('.lpedlh[data-lane="chords"]'), { muted: !this.tempo.chords, vol: this.tempo.chordGain ?? 0.6, out: s.solo, peak: 0 });
+      const c = this.chart && this.chart.section === s.section ? this.chart.bars : null, n = Math.max(1, s.loopBars || 1), box = this.q('edChords');
+      const names = Array.from({ length: n }, (_, b) => (c ? c[b % c.length]?.name || '' : '♪')), key = names.join('|');
+      if (box.dataset.key !== key) { box.dataset.key = key; box.replaceChildren(...names.map(x => el('span', '', x))); box.style.setProperty('--n', n); }
+    }
+    // The ruler: bar numbers (or seconds without a tempo).
+    const ruler = this.q('edRuler'), rkey = `${L}|${bar}`;
+    if (ruler.dataset.key !== rkey) {
+      ruler.dataset.key = rkey;
+      const marks = bar ? Array.from({ length: Math.max(1, Math.round(L / bar)) }, (_, b) => ({ at: b * bar / L, t: String(b + 1) }))
+        : Array.from({ length: Math.max(1, Math.ceil(L / rate)) }, (_, j) => ({ at: j * rate / L, t: `${j} s` }));
+      ruler.replaceChildren(...marks.map(m => { const x = el('span', '', m.t); x.style.left = `${(m.at * 100).toFixed(3)}%`; return x; }));
+    }
+    // The part kept, the new start and what is playing now.
+    const over = this.q('edOver'), pc = v => `${(L ? v / L * 100 : 0).toFixed(3)}%`;
+    over.classList.toggle('busy', busy);
+    over.querySelector('.lpedout.l').style.width = pc(E.from);
+    over.querySelector('.lpedout.r').style.left = pc(E.to);
+    const keep = over.querySelector('.lpedkeep'); keep.style.left = pc(E.from); keep.style.width = pc(E.to - E.from);
+    const flag = over.querySelector('.lpedflag'); flag.hidden = !E.shift; if (E.shift) flag.style.left = pc(((E.shift % L) + L) % L);
+    const head = over.querySelector('.lpedplay'); head.style.left = `${((s.pos || 0) * 100).toFixed(2)}%`;
+    head.hidden = !s.tracks.some(k => k.state === 'play' || k.state === 'dub') && !d.play;
+    // What Apply will do, and which buttons can act now.
+    const whole = E.from === 0 && E.to === L;
+    let text;
+    if (busy) text = 'Wait for the recording to end to edit.';
+    else if (E.shift) text = E.shift > 0 ? `The loop will start ${this.edAmount(E.shift)} later` : `The loop will start ${this.edAmount(E.shift)} earlier`;
+    else if (whole) text = bar ? 'Drag across the waveforms to choose the part to keep, or cut a bar.' : 'Drag across the waveforms to choose the part to keep.';
+    else if (bar && E.from % bar === 0 && (E.to % bar === 0 || E.to === L)) text = `Keeping bars ${E.from / bar + 1}–${Math.ceil(E.to / bar - 1e-9)} of ${s.loopBars}`;
+    else text = `Keeping ${(E.from / rate).toFixed(2)}–${(E.to / rate).toFixed(2)} s of ${(L / rate).toFixed(2)} s`;
+    put(this.q('edSel'), text);
+    const canBars = !!bar && L >= bar * 1.5 && !busy;
+    this.q('edCutFirst').disabled = !canBars; this.q('edCutLast').disabled = !canBars;
+    this.q('edEarlier').disabled = this.q('edLater').disabled = busy || !L;
+    this.q('edApply').disabled = busy || (whole && !E.shift);
+    this.q('edUndo').disabled = busy || !s.canUndoEdit;
+  }
+  /** One lane's mixer: mute, solo, volume (dB), pan and the level meter. */
+  mixRow(head, { muted, solo, vol, pan, peak, out, empty }) {
+    if (!head) return;
+    head.classList.toggle('out', !!out); head.classList.toggle('empty', !!empty);
+    const m = head.querySelector('[data-act="mute"]'), so = head.querySelector('[data-act="solo"]');
+    m?.setAttribute('aria-pressed', String(!!muted)); so?.setAttribute('aria-pressed', String(!!solo));
+    const v = head.querySelector('input[data-act="vol"]'); if (v && document.activeElement !== v) v.value = String(dbOf(vol));
+    const vo = head.querySelector('[data-out="vol"]'); if (vo) vo.textContent = dbText(vol);
+    const p = head.querySelector('input[data-act="pan"]'); if (p && document.activeElement !== p) p.value = String(pan ?? 0);
+    const po = head.querySelector('[data-out="pan"]'); if (po) po.textContent = panText(pan ?? 0);
+    const meter = head.querySelector('.lpedmeter > span'); if (meter) meter.style.width = `${Math.min(100, (peak || 0) * 100).toFixed(0)}%`;
+  }
+  /** The waveforms (and the drums' hits) on the lanes' canvases, with a line on every bar and a fainter one on every beat. */
+  drawLanes() {
+    const E = this.ed, p = E?.peaks, s = this.state; if (!E?.open || !s) return;
+    const body = this.q('edBody'), dpr = globalThis.devicePixelRatio || 1;
+    const prep = cv => {
+      const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      const g = cv.getContext('2d'); g.clearRect(0, 0, w, h);
+      const L = s.lenFrames || p?.len || 0, bar = s.barFrames || p?.bar || 0, beats = s.beats || 4;
+      if (L && bar) for (let f = 0, j = 0; f < L - 1; f += bar / beats, j++) { const x = Math.round(f / L * w) + 0.5; g.fillStyle = j % beats ? '#ffffff0d' : '#ffffff26'; g.fillRect(x, 0, 1, h); }
+      return { g, w, h };
+    };
+    for (let i = 0; i < TRACKS; i++) {
+      const cv = body.querySelector(`.lpedlane[data-lane="${i}"] canvas`); if (!cv) continue;
+      const { g, w, h } = prep(cv), t = p && p.len === s.lenFrames ? p.tracks?.[i] : null; if (!t) continue;
+      let top = 0.02; for (let j = 0; j < t.hi.length; j++) top = Math.max(top, t.hi[j], -t.lo[j]);
+      const mid = h / 2, k = (h / 2 - 2 * dpr) / top;
+      g.fillStyle = TRACK_COLORS[i];
+      for (let x = 0; x < w; x++) {
+        const b = Math.min(t.hi.length - 1, Math.floor(x / w * t.hi.length)), y1 = mid - t.hi[b] * k, y2 = mid - t.lo[b] * k;
+        g.fillRect(x, Math.min(y1, mid - 0.5 * dpr), 1, Math.max(dpr, y2 - y1));
+      }
+      if (t.mult > 1) { g.fillStyle = '#ffffffb0'; g.font = `${11 * dpr}px sans-serif`; g.fillText(`×${t.mult}`, 4 * dpr, 12 * dpr); }
+    }
+    const dcv = body.querySelector('.lpedlane[data-lane="drums"] canvas');
+    if (dcv) {
+      const { g, w, h } = prep(dcv), d = s.drum, rows = d.pat ? d.pat.split('|') : [], steps = d.steps || 16, loop = d.loopSteps || steps;
+      const band = [0.78, 0.5, 0.22, 0.22, 0.5, 0.12, 0.62, 0.62, 0.5], size = [0.3, 0.26, 0.12, 0.14, 0.24, 0.2, 0.2, 0.2, 0.16];
+      rows.forEach((row, piece) => {
+        g.fillStyle = piece === 0 ? '#ffffffd0' : piece === 1 || piece === 4 ? '#c9d3dfd0' : '#c9d3df80';
+        for (let j = 0; j < loop; j++) if (row[j % steps] === '1') { const x = j / loop * w, hh = size[piece] * h; g.fillRect(Math.round(x), band[piece] * h - hh / 2, Math.max(2 * dpr, w / loop * 0.45), hh); }
+      });
+    }
+  }
+
+  // ---- saved sessions: a list in this browser, each with its name, and a session as a file
+  buildSessions() {
+    this.ss = { list: [], page: 0, arm: null, id: null, name: '' };
+    this.q('ssClose').onclick = () => this.closeSessions();
+    this.q('ssModal').onpointerdown = e => { if (e.target === this.q('ssModal')) this.closeSessions(); };
+    this.q('ssForm').onsubmit = e => { e.preventDefault(); this.saveNamed(this.q('ssName').value); };
+    this.q('ssName').oninput = () => { this.ss.arm = null; this.ssMsg(''); };
+    this.q('ssFile').onclick = () => this.q('ssFileIn').click();
+    this.q('ssFileIn').onchange = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) this.openFile(f); };
+    this.q('ssList').onclick = e => { const b = e.target.closest('button[data-ss]'); if (b) this.sessionAction(b.dataset.ss, b.closest('[data-id]').dataset.id); };
+    this.q('ssPages').onclick = e => { const b = e.target.closest('button[data-page]'); if (b) { this.ss.page += Number(b.dataset.page); this.renderSessions(); } };
+  }
+  async openSessions(focusName) {
+    this.closeEditor();
+    this.q('ssModal').hidden = false; this.ss.arm = null; this.ssMsg('');
+    const name = this.q('ssName'); if (!name.value) name.value = this.ss.name || '';
+    await this.refreshSessions();
+    (focusName ? name : this.q('ssClose')).focus();
+  }
+  closeSessions() { if (this.q('ssModal').hidden) return; this.q('ssModal').hidden = true; this.q('save').focus(); }
+  async refreshSessions() {
+    try { this.ss.list = await listSessions(KV); } catch { this.ss.list = []; this.ssMsg('This browser does not keep sessions (private window?).', 'bad'); }
+    this.renderSessions();
+  }
+  ssMsg(text, kind = '') { const m = this.q('ssMsg'); if (m.dataset.en !== text) { m.dataset.en = text; m.textContent = text; } m.dataset.kind = kind; }
+  /** Save: a new name makes a new session; a name in the list asks once and then replaces that session. */
+  saveNamed(raw) {
+    const name = String(raw || '').trim() || when(Date.now()), same = named(this.ss.list, name);
+    if (same && !(this.ss.arm?.act === 'replace' && this.ss.arm.id === same.id)) { this.ss.arm = { act: 'replace', id: same.id }; this.ssMsg(`"${name}" is already saved. Save again to replace it.`, 'warn'); return; }
+    this.ask({ cmd: 'save' }, 'session', async session => {
+      if (!session.sections.some(x => x.len)) { this.ssMsg('Nothing recorded yet to save.', 'bad'); return; }
+      try {
+        const entry = await saveSession(KV, { name, session, id: same?.id || null });
+        this.ss.id = entry.id; this.ss.name = name; this.ss.arm = null; this.ss.page = 0;
+        this.q('ssName').value = name; this.ssMsg(`Saved "${name}".`, 'ok'); await this.refreshSessions();
+      } catch { this.ssMsg('The browser refused to save (full or private window).', 'bad'); }
+    });
+  }
+  async sessionAction(act, id) {
+    const it = this.ss.list.find(x => x.id === id); if (!it) return;
+    const label = it.name || 'Saved before';
+    if (act === 'open') {
+      const used = this.state?.sections?.some(x => x.used);
+      if (used && !(this.ss.arm?.act === 'open' && this.ss.arm.id === id)) { this.ss.arm = { act: 'open', id }; this.renderSessions(); return; }
+      const session = await loadSession(KV, id).catch(() => null);
+      if (!session) { this.ssMsg('This session could not be read.', 'bad'); return; }
+      this.ask({ cmd: 'restore', session }, 'restored', ok => {
+        if (!ok) { this.ssMsg('This session was recorded at another sample rate.', 'bad'); return; }
+        this.ss.id = id; this.ss.name = it.name; this.ss.arm = null; this.chart = null; this.jam = null;
+        this.q('ssName').value = it.name || ''; this.closeSessions();
+        this.hooks.toast?.(`Opened "${label}".`, 'ok'); this.render();
+      });
+      return;
+    }
+    if (act === 'download') {
+      const session = await loadSession(KV, id).catch(() => null); if (!session) { this.ssMsg('This session could not be read.', 'bad'); return; }
+      const slug = (it.name || 'sessao').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'sessao';
+      download(new Blob([encodeSession(session, { name: it.name, at: it.at })], { type: 'application/octet-stream' }), `terror-${slug}${EXT}`);
+      return;
+    }
+    if (act === 'delete') {
+      if (!(this.ss.arm?.act === 'delete' && this.ss.arm.id === id)) { this.ss.arm = { act: 'delete', id }; this.renderSessions(); return; }
+      await deleteSession(KV, id).catch(() => {});
+      if (this.ss.id === id) this.ss.id = null;
+      this.ss.arm = null; this.ssMsg(`Deleted "${label}".`, 'ok'); await this.refreshSessions();
+    }
+  }
+  async openFile(file) {
+    try {
+      const { meta, session } = decodeSession(await file.arrayBuffer()), name = meta.name || file.name.replace(/\.[^.]+$/, '');
+      this.ask({ cmd: 'restore', session }, 'restored', ok => {
+        if (!ok) { this.ssMsg('This session was recorded at another sample rate.', 'bad'); return; }
+        this.ss.id = null; this.ss.name = name; this.chart = null; this.jam = null; this.q('ssName').value = name;
+        this.ssMsg(`Opened "${name}". Save it to keep it in this browser.`, 'ok'); this.render();
+      });
+    } catch (e) { this.ssMsg(e.message || 'This file is not a looper session.', 'bad'); }
+  }
+  renderSessions() {
+    const list = this.ss.list, pages = Math.max(1, Math.ceil(list.length / SS_PAGE));
+    this.ss.page = Math.max(0, Math.min(pages - 1, this.ss.page));
+    const shown = list.slice(this.ss.page * SS_PAGE, (this.ss.page + 1) * SS_PAGE), ul = this.q('ssList');
+    const skip = (tag, text, cls = '') => { const x = el(tag, cls, text); x.setAttribute('data-i18n-skip', ''); return x; };
+    if (!list.length) ul.replaceChildren(el('li', 'lpssempty', 'No session saved yet. Give this one a name and save it.'));
+    else ul.replaceChildren(...shown.map(it => {
+      const li = el('li', 'lpssrow' + (it.id === this.ss.id ? ' cur' : '')); li.dataset.id = it.id;
+      const info = el('div', 'lpssinfo'), title = it.name ? skip('b', it.name) : el('b', '', 'Saved before'), meta = el('small');
+      meta.append(it.at ? skip('span', when(it.at)) : el('span', '', 'date unknown'));
+      for (const sec of it.summary?.sections || []) {
+        meta.append(' · ', skip('b', sec.name));
+        if (sec.bars) meta.append(skip('span', ` ${sec.bars} `), el('span', '', sec.bars === 1 ? 'bar' : 'bars'));
+        else meta.append(skip('span', ` ${sec.seconds} s`));
+      }
+      const tr = it.summary?.tracks || 0, mb = (it.summary?.bytes || 0) / 1048576;
+      meta.append(skip('span', ` · ${tr} `), el('span', '', tr === 1 ? 'track' : 'tracks'), skip('span', ` · ${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`));
+      info.append(title, meta);
+      const arm = this.ss.arm?.id === it.id ? this.ss.arm.act : '';
+      const btn = (act, text, cls, aria) => { const b = el('button', `btn small ${cls}`, text); b.type = 'button'; b.dataset.ss = act; if (aria) { b.setAttribute('aria-label', aria); b.title = aria; } return b; };
+      const acts = el('div', 'lpssacts');
+      acts.append(btn('open', arm === 'open' ? 'Replace what is in the looper?' : 'Open', arm === 'open' ? 'primary' : 'ghost'),
+        btn('download', '↓', 'ghost lpicon', 'Download as a file'),
+        arm === 'delete' ? btn('delete', 'Delete?', 'danger') : btn('delete', '✕', 'ghost lpicon', 'Delete'));
+      li.append(info, acts); return li;
+    }));
+    const pg = this.q('ssPages'); pg.replaceChildren();
+    if (pages > 1) {
+      const b = (d, t, off) => { const x = el('button', 'btn ghost small lpicon', t); x.type = 'button'; x.dataset.page = d; x.disabled = off; x.setAttribute('aria-label', d < 0 ? 'Previous page' : 'Next page'); return x; };
+      pg.append(b(-1, '◀', this.ss.page === 0), skip('span', `${this.ss.page + 1} / ${pages}`), b(1, '▶', this.ss.page >= pages - 1));
+    }
+  }
+
   // ---- drawing
   /** The controller on the page: Press / Double press / Hold 2 s of each footswitch in the mode shown, as the looper
    * stands now (A says Record, Overdub or Play for the selected track; D taps the tempo until there is a loop). */
@@ -722,12 +1128,14 @@ export class LooperView {
       const ring = t.querySelector('[data-ring]'), on = k.state !== 'empty' && s?.len;
       ring.style.strokeDasharray = `${RING}`; ring.style.strokeDashoffset = `${on ? RING * (1 - (k.pos || 0)) : RING}`;
       t.querySelector('[data-layers]').textContent = k.layers ? `${k.layers} ${k.layers === 1 ? 'layer' : 'layers'}${k.mult > 1 ? ` · ×${k.mult}` : ''}` : '';
-      t.querySelector('[data-tstate]').textContent = STATE_LABEL[k.state] + (k.muted ? ' · muted' : '') + (k.reversed ? ' · reverse' : '') + (k.half ? ' · ½' : '');
+      t.querySelector('[data-tstate]').textContent = STATE_LABEL[k.state] + (k.muted ? ' · muted' : '') + (k.solo ? ' · solo' : '') + (k.reversed ? ' · reverse' : '') + (k.half ? ' · ½' : '');
       t.querySelector('[data-meter]').style.width = `${Math.min(100, k.peak * 100).toFixed(0)}%`;
       const cut = t.querySelector('[data-cut]'); if (document.activeElement !== cut) cut.value = k.cut;
       t.querySelectorAll('[data-cmd], [data-cut]').forEach(b => { b.disabled = !this.ctx; });
+      t.classList.toggle('soloed', !!k.solo); t.classList.toggle('soloout', !!(s?.solo && !k.solo && k.layers));
     });
+    this.q('editOpen').disabled = !this.ctx;
     this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button').forEach(b => { b.disabled = !this.ctx; });
-    this.renderGrid(); this.renderGuide();
+    this.renderGrid(); this.renderGuide(); this.renderEditor();
   }
 }

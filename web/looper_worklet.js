@@ -1,6 +1,6 @@
 // AudioWorklet of the website's looper: runs LoopEngine and the footswitch map on the audio clock, so a press acts on the
 // exact block it arrives in. The page sends commands and presses; this posts the state about 20 times a second, and
-// answers export, save and restore with the data.
+// answers export, save, restore, the section editor's cuts and its waveforms with the data.
 import { LoopEngine, LoopController } from './looper_engine.js?v=1.14.0';
 
 class LooperProcessor extends AudioWorkletProcessor {
@@ -34,6 +34,14 @@ class LooperProcessor extends AudioWorkletProcessor {
         case 'half': e.half(i); break;
         case 'mute': e.mute(i); break;
         case 'cut': e.setCut(i, m.v); break;
+        case 'vol': e.setVol(i, m.v); break;
+        case 'pan': e.setPan(i, m.v); break;
+        case 'solo': e.solo(i); break;
+        case 'drumMute': e.drumMute(); break;
+        case 'drumSolo': e.drumSolo(); break;
+        case 'edit': this.port.postMessage({ edited: e.editSection(m) }); break;
+        case 'undoEdit': this.port.postMessage({ unedited: e.undoEdit() }); break;
+        case 'peaks': { const p = e.peaks(m.n); this.port.postMessage({ peaks: p }, p.tracks.flatMap(t => (t ? [t.lo.buffer, t.hi.buffer] : []))); break; }
         case 'stopAll': e.stopAll(); break;
         case 'playAll': e.playAll(); break;
         case 'clearAll': e.clearAll(); break;

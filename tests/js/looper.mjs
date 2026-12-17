@@ -334,4 +334,122 @@ LoopEngine.prototype.limit = realLimit;
   assert.ok((await fs.readFile(new URL('../../web/drums/CREDITS.md', import.meta.url), 'utf8')).includes('CC0'));
 }
 
-console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions, community loops, the output limiter and the recorded kit checked');
+// The mixer (volume, pan, solo) and the section editor (cut, move, undo, waveforms).
+{
+  LoopEngine.prototype.limit = () => {};
+  const PIECES_N = 9;
+  // A section restored with tracks of known samples; bpm 240 at 1000 frames a second: a beat of 250, a bar of 1000.
+  const mk = (len, tracks, { bpm = 240 } = {}) => {
+    const e = new LoopEngine(RATE, 2); e.setLatency(0, 0);
+    assert.ok(e.restore({ rate: RATE, bpm, beats: 4, cur: 0, sections: [{ len, drum: { bars: 1 }, tracks: tracks.map(t => t && { mix: [Float32Array.from(t.d), Float32Array.from(t.d)], mult: t.mult || 1 }) }, { len: 0, tracks: [] }, { len: 0, tracks: [] }] }));
+    return e;
+  };
+  const run2 = (e, n) => { const L = [], R = []; for (let k = 0; k < n; k += BLOCK) { const o = [new Float32Array(BLOCK), new Float32Array(BLOCK)]; e.process([new Float32Array(BLOCK), new Float32Array(BLOCK)], o, BLOCK); L.push(...o[0]); R.push(...o[1]); } return [L, R]; };
+  const flat = (len, v) => ({ d: new Float32Array(len).fill(v) });
+  // Volume and pan: the level changes, the balance takes one side down.
+  let e = mk(1000, [flat(1000, 0.5)]); e.playAll(0);
+  let [L, R] = run2(e, 100); near(L[50], 0.5, 'full volume'); near(R[50], 0.5, 'centred');
+  e.setVol(0, 0.5); [L, R] = run2(e, 100); near(L[50], 0.25, 'half volume');
+  e.setPan(0, 1); [L, R] = run2(e, 100); near(L[50], 0, 'panned right: nothing on the left'); near(R[50], 0.25, 'panned right: the right keeps the level');
+  e.setPan(0, -0.5); [L, R] = run2(e, 100); near(L[50], 0.25, 'half left: the left keeps the level'); near(R[50], 0.125, 'half left: the right at half');
+  e.setVol(0, 9); assert.equal(e.tracks[0].vol, 2, 'the volume stops at +6 dB'); e.setPan(0, -3); assert.equal(e.tracks[0].pan, -1);
+  // Solo: only the soloed track is heard; the drums and chords go quiet with the others.
+  e = mk(1000, [flat(1000, 0.3), flat(1000, 0.2)]); e.playAll(0);
+  [L] = run2(e, 100); near(L[50], 0.5, 'both tracks');
+  e.solo(1); [L] = run2(e, 100); near(L[50], 0.2, 'track 2 soloed'); assert.equal(e.snapshot().solo, true);
+  e.solo(1); [L] = run2(e, 100); near(L[50], 0.5, 'solo off');
+  const dr = new LoopEngine(RATE, 2); dr.setTempo({ bpm: 240, beats: 4 }); dr.drumStart(); dr.drumPreset(['x...x...x...x...']); dr.drum.vol = 1;
+  const loud = run2(dr, 400)[0].some(v => Math.abs(v) > 0.01); assert.ok(loud, 'the drums play');
+  dr.drumMute(); run2(dr, 20); assert.ok(run2(dr, 1000)[0].every(v => Math.abs(v) < 1e-9), 'muted drums are silent'); dr.drumMute();
+  dr.drumSolo(); assert.ok(run2(dr, 400)[0].some(v => Math.abs(v) > 0.01), 'soloed drums play');
+  // The mixer is saved with the session.
+  e = mk(1000, [flat(1000, 0.3)]); e.setVol(0, 0.7); e.setPan(0, 0.4); e.solo(0); e.drumMute();
+  const back = new LoopEngine(RATE, 2); assert.ok(back.restore(e.serialize()));
+  assert.deepEqual([back.tracks[0].vol, back.tracks[0].pan, back.tracks[0].solo, back.drum.muted], [0.7, 0.4, true, true], 'volume, pan, solo and the drums\' mute come back');
+  const old = new LoopEngine(RATE, 2); old.restore({ rate: RATE, sections: [{ len: 1000, tracks: [{ mix: [new Float32Array(1000), new Float32Array(1000)] }] }] });
+  assert.deepEqual([old.tracks[0].vol, old.tracks[0].pan, old.tracks[0].solo], [1, 0, false], 'a session saved before the mixer opens at unity');
+
+  // Cutting the last bar of a 5-bar loop: 4 bars, the same samples, a 2 ms fade at the seam, the start where it was.
+  const ramp = n => ({ d: Float32Array.from({ length: n }, (_, j) => (j + 1) / 10000) });
+  e = mk(5000, [ramp(5000)]); const anchor0 = e.anchor;
+  e.drumToggle(0, 16); e.drumToggle(1, 64);              // a kick on bar 2 beat 1, a snare on bar 5 beat 1
+  e.setChords([40, 41, 42, 43, 44].map(b => ({ notes: [b + 24], bass: b })));
+  assert.equal(e.editSection({ from: 0, to: 4000 }), true);
+  assert.equal(e.len, 4000); assert.equal(e.anchor, anchor0, 'cut at the end: the loop still starts where it did');
+  let m = e.tracks[0].mix[0]; assert.equal(m.length, 4000);
+  near(m[2000], 2001 / 10000, 'the middle is the same'); near(m[3999], 0, 'faded out at the seam'); near(m[0], 0, 'faded in at the seam');
+  assert.equal(e.snapshot().drum.steps, 64, '4 bars of drums'); assert.equal(e.snapshot().drum.pat.split('|')[0][16], '1', 'the kick stays on bar 2');
+  assert.deepEqual(e.sec.chords.map(c => c.bass), [40, 41, 42, 43], 'the chords of the 4 bars left');
+  assert.equal(e.snapshot().canUndoEdit, true);
+  // Undo: the 5 bars come back as they were.
+  assert.equal(e.undoEdit(), true); assert.equal(e.len, 5000); near(e.tracks[0].mix[0][4999], 5000 / 10000, 'the last bar is back');
+  assert.deepEqual(e.sec.chords.map(c => c.bass), [40, 41, 42, 43, 44]); assert.equal(e.snapshot().drum.pat.split('|')[1][64], '1', 'the snare of bar 5 is back');
+  assert.equal(e.undoEdit(), false, 'one step back only');
+  // Cutting the first bar: what played as bar 2 is now bar 1, and the drums and chords move with it.
+  assert.equal(e.editSection({ from: 1000, to: 5000 }), true);
+  assert.equal(e.anchor, anchor0 + 1000, 'the start moves with the cut, so what is heard goes on without a jump');
+  m = e.tracks[0].mix[0]; near(m[500], 1501 / 10000, 'bar 1 is the old bar 2');
+  const pat = e.snapshot().drum.pat.split('|'); assert.equal(pat[0][0], '1', 'the kick of old bar 2 is on step 1'); assert.equal(pat[1][48], '1', 'the snare of old bar 5 is on bar 4');
+  assert.deepEqual(e.sec.chords.map(c => c.bass), [41, 42, 43, 44], 'the chords from old bar 2');
+  // Moving the start a beat later: the same loop, started one beat into it; nothing is faded (no cut).
+  e = mk(1000, [ramp(1000)]); const a1 = e.anchor;
+  assert.equal(e.editSection({ shift: 250 }), true); m = e.tracks[0].mix[0];
+  near(m[0], 251 / 10000, 'the new start is the old beat 2'); near(m[749], 1000 / 10000, 'then the old end'); near(m[750], 1 / 10000, 'then the old start');
+  assert.equal(e.anchor, a1 + 250, 'heard without a jump: the drums are what moves against it');
+  // A track of two loops loses the same part of each loop.
+  e = mk(1000, [{ ...ramp(2000), mult: 2 }]);
+  assert.equal(e.editSection({ from: 0, to: 750 }), true); m = e.tracks[0].mix[0];
+  assert.equal(m.length, 1500); near(m[300], 301 / 10000, 'first loop'); near(m[750 + 300], 1301 / 10000, 'second loop, from its own start');
+  // Nothing to cut, a cut too short, or a recording running: refused.
+  assert.equal(new LoopEngine(RATE, 2).editSection({ from: 0, to: 100 }), false, 'no loop');
+  e = mk(1000, [ramp(1000)]);
+  assert.equal(e.editSection({ from: 0, to: 1000 }), false, 'the whole loop is no edit');
+  assert.equal(e.editSection({ from: 0, to: 100 }), false, 'under a quarter of a second');
+  e.editSection({ from: 0, to: 750 }); e.playAll(e.t); e.record(1, e.t);
+  assert.equal(e.snapshot().canUndoEdit, false, 'recording over it: the cut can no longer be undone');
+  assert.equal(e.editSection({ from: 0, to: 500 }), false, 'not while a track records');
+  // The editor's waveforms: n parts of the loop, the lowest and highest sample of each.
+  e = mk(1000, [ramp(1000), null]); const p = e.peaks(100);
+  assert.equal(p.n, 100); assert.equal(p.tracks[1], null); assert.equal(p.tracks[0].hi.length, 100);
+  assert.ok(p.tracks[0].hi[99] > 0.098 && p.tracks[0].hi[0] < 0.002, 'the ramp rises across the parts');
+  assert.equal(p.bar, 1000); assert.equal(p.loopBars, 1);
+  LoopEngine.prototype.limit = realLimit;
+}
+
+// Saved sessions: a list in the browser (the one saved before the list kept as it was) and a session as a file.
+{
+  const S = await import(new URL(`looper_sessions.js?v=${version}`, root));
+  const e = new LoopEngine(44100, 2); e.setTempo({ bpm: 120, beats: 4 });
+  const len = 88200, d = Float32Array.from({ length: len }, (_, j) => Math.sin(j / 7) * 1.5);   // over full scale: kept as it is
+  assert.ok(e.restore({ rate: 44100, bpm: 120, beats: 4, cur: 0, sections: [{ len, drum: { bars: 1 }, tracks: [{ mix: [d, d] }, null, null, null] }, { len: 0, tracks: [] }, { len: 0, tracks: [] }] }));
+  e.setVol(0, 0.6);
+  const session = e.serialize(), file = S.encodeSession(session, { name: 'Ensaio', at: 5 });
+  const back = S.decodeSession(file);
+  assert.deepEqual(back.meta, { name: 'Ensaio', at: 5 });
+  assert.equal(back.session.sections[0].tracks[0].mix[0].length, len);
+  assert.ok(back.session.sections[0].tracks[0].mix[1].every((v, j) => v === Math.fround(d[j])), 'the audio comes back sample for sample');
+  assert.equal(back.session.sections[0].tracks[0].vol, 0.6);
+  const e2 = new LoopEngine(44100, 2); assert.ok(e2.restore(back.session), 'a session from a file opens');
+  assert.throws(() => S.decodeSession(new TextEncoder().encode('RIFF....').buffer), /not a looper session/);
+  const cut = file.slice(0, file.byteLength - 400); assert.throws(() => S.decodeSession(cut), /incomplete|not a looper/);
+  const sum = S.summarize(session);
+  assert.deepEqual(sum.sections, [{ name: 'A', bars: 1, seconds: 2, tracks: 1 }]); assert.equal(sum.tracks, 1); assert.equal(sum.bytes, len * 8);
+  // The browser's store: the session saved before the list shows in it, untouched.
+  const db = new Map(), kv = { get: async k => db.get(k), put: async (k, v) => { db.set(k, v); }, del: async k => { db.delete(k); } };
+  db.set('ultima', session);
+  let list = await S.listSessions(kv);
+  assert.equal(list.length, 1); assert.equal(list[0].id, 'ultima'); assert.equal(list[0].name, ''); assert.equal(db.get('ultima'), session, 'the old session is not rewritten');
+  const a = await S.saveSession(kv, { name: '  Ensaio de terça ', session, now: 1000 });
+  const b = await S.saveSession(kv, { name: 'Verso', session, now: 2000 });
+  list = await S.listSessions(kv);
+  assert.deepEqual(list.map(x => x.name), ['Verso', 'Ensaio de terça', ''], 'newest first, the old one last');
+  assert.equal(S.named(list, 'ensaio DE terça').id, a.id); assert.equal(S.named(list, 'outro'), undefined);
+  await S.saveSession(kv, { name: 'Verso', session: { ...session, bpm: 90 }, id: b.id, now: 3000 });
+  list = await S.listSessions(kv); assert.equal(list.length, 3, 'saving over one keeps the count'); assert.equal((await S.loadSession(kv, b.id)).bpm, 90);
+  await S.deleteSession(kv, a.id); list = await S.listSessions(kv);
+  assert.deepEqual(list.map(x => x.id).sort(), [b.id, 'ultima'].sort()); assert.equal(db.has(`sess:${a.id}`), false);
+  assert.equal(await S.loadSession(kv, 'ultima'), session, 'the old session opens from where it always was');
+  await S.deleteSession(kv, 'ultima'); assert.equal(db.has('ultima'), false); assert.equal((await S.listSessions(kv)).length, 1, 'deleted, it does not come back');
+}
+
+console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions, community loops, the output limiter, the recorded kit, the mixer, the section editor and saved sessions checked');

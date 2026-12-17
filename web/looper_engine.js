@@ -29,13 +29,16 @@ const LIMIT = 0.97, LIMIT_RELEASE_S = 0.12;
 const KIT_GAIN = [1, 0.85, 0.5, 0.42, 0.6, 0.45, 0.75, 0.7, 0.6];
 const mod = (a, n) => ((a % n) + n) % n;
 
+// The mixer: vol (linear, 0 to 2 = +6 dB), pan (-1 left to 1 right, a balance) and solo; a soloed track (or the drums)
+// silences everything that is not soloed, drums and chords too.
 function emptyTrack() {
   return { layers: [], redo: [], mix: null, writer: null, tails: [], playing: false, muted: false, reversed: false, half: false,
-    cut: 1, lp: [0, 0], mult: 1, gain: 0, slow: false, peak: 0, armed: 0 };
+    cut: 1, lp: [0, 0], mult: 1, gain: 0, slow: false, peak: 0, armed: 0, vol: 1, pan: 0, solo: false };
 }
 // swing: where the "and" of each beat falls, from 0.5 (straight eighths) to 0.75; 0.66 is the triplet shuffle of a blues.
-function emptyDrum() { return { bars: 1, pat: new Uint8Array(PIECES.length * MAX_STEPS), play: false, vol: 0.8, swing: 0.5, lastStep: -1, skip: [] }; }
-function emptySection(tracks) { return { len: 0, anchor: 0, first: null, tracks: Array.from({ length: tracks }, emptyTrack), drum: emptyDrum(), chords: null }; }
+function emptyDrum() { return { bars: 1, pat: new Uint8Array(PIECES.length * MAX_STEPS), play: false, vol: 0.8, swing: 0.5, lastStep: -1, skip: [], muted: false, solo: false, g: 1 }; }
+// edit: the section as it was before the last cut or move (one step back), until something new is recorded.
+function emptySection(tracks) { return { len: 0, anchor: 0, first: null, tracks: Array.from({ length: tracks }, emptyTrack), drum: emptyDrum(), chords: null, edit: null }; }
 /** The chords of a section: one per bar, { notes: MIDI numbers, bass: MIDI number, mid (the chord from beat 3, when it
  *  changes there), hits and bassHits (the comping: [tick (12 a beat), length (ticks), level, which (0 the bar's chord,
  *  1 the one from beat 3, 2 the next bar's: an anticipation), afterPush (left out when the bar before pushed into it)]) };
@@ -125,9 +128,9 @@ export class LoopEngine {
       fixedBars: this.fixedBars, grid: !!(this.quantize && this.bpm && this.gridHeard(S)), recBar: into >= 0 && bar ? Math.floor(into / bar) + 1 : 0, loopBars, playBar: loopBars && !S.first ? Math.min(loopBars, Math.floor(heard * loopBars) + 1) : 0,
       sections: this.sections.map(s => ({ len: s.len / this.rate, used: !!(s.len || s.first) })),
       tracks: S.tracks.map((k, i) => ({ state: this.trackState(i), layers: k.layers.length, redo: k.redo.length, muted: k.muted, reversed: k.reversed,
-        half: k.half, cut: k.cut, mult: k.mult, peak: k.peak, pos: S.len ? mod(this.t - S.anchor, tlen(S, k)) / tlen(S, k) : 0 })),
-      chords: S.chords ? S.chords.length : 0,
-      drum: { play: d.play, bars: d.bars, vol: d.vol, swing: d.swing, kit: !!this.kit, steps, loopSteps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / loopSteps)) % steps : -1,
+        half: k.half, cut: k.cut, mult: k.mult, peak: k.peak, pos: S.len ? mod(this.t - S.anchor, tlen(S, k)) / tlen(S, k) : 0, vol: k.vol, pan: k.pan, solo: k.solo })),
+      chords: S.chords ? S.chords.length : 0, solo: this.anySolo(S), canUndoEdit: !!S.edit, rate: this.rate, lenFrames: S.len, barFrames: bar,
+      drum: { play: d.play, bars: d.bars, vol: d.vol, swing: d.swing, muted: d.muted, solo: d.solo, peak: d.peak || 0, kit: !!this.kit, steps, loopSteps, step: d.play && S.len && steps ? Math.floor(mod(this.t - S.anchor, S.len) / (S.len / loopSteps)) % steps : -1,
         pat: Array.from({ length: PIECES.length }, (_, p) => Array.from(d.pat.subarray(p * MAX_STEPS, p * MAX_STEPS + steps)).join('')).join('|') },
     };
   }
@@ -156,6 +159,7 @@ export class LoopEngine {
       // The clicks start now and are heard outLatency later; the recording starts on the beat after the last click.
       const start = countBeats ? at + this.outLat + countBeats * bf : at;
       this.first = { track: i, start, data: Array.from({ length: this.ch }, () => new Float32Array(this.rate * 4)), count: 0, clickFrom: at, countBeats };
+      this.sec.edit = null;                            // a new recording: the cut or move before it can no longer be undone
       if (this.len) this.anchor = start;                 // over drums alone: their bar 1 comes with the recording (the count-in is their last bar)
       return;
     }
@@ -176,7 +180,7 @@ export class LoopEngine {
   }
   openLayer(i, at, kind) {
     const k = this.tracks[i], layer = Array.from({ length: this.ch }, () => new Float32Array(tlen(this.sec, k)));
-    layer.g = 1; k.layers.push(layer); k.redo = []; k.writer = { kind, layer, start: at, end: Infinity, last: -1 }; k.playing = true; k.slow = false;
+    this.sec.edit = null; layer.g = 1; k.layers.push(layer); k.redo = []; k.writer = { kind, layer, start: at, end: Infinity, last: -1 }; k.playing = true; k.slow = false;
   }
   close(i, at = this.t) {
     const S = this.sec, k = S.tracks[i];
@@ -250,13 +254,89 @@ export class LoopEngine {
   clear(i) {
     const keep = this.tracks[i];
     if (this.first?.track === i) this.first = null;
-    this.tracks[i] = emptyTrack(); this.tracks[i].muted = keep.muted; this.forgetIfEmpty();
+    this.tracks[i] = emptyTrack(); Object.assign(this.tracks[i], { muted: keep.muted, vol: keep.vol, pan: keep.pan, solo: keep.solo }); this.sec.edit = null; this.forgetIfEmpty();
   }
   clearAll() { this.sections[this.cur] = emptySection(this.tracks.length); if (this.nextSec === this.cur) this.nextSec = -1; }
   reverse(i) { this.tracks[i].reversed = !this.tracks[i].reversed; }
   mute(i) { this.tracks[i].muted = !this.tracks[i].muted; }
   half(i) { const k = this.tracks[i]; if (!k.writer) k.half = !k.half; }
   setCut(i, v) { this.tracks[i].cut = Math.max(0, Math.min(1, Number(v))); }
+  // ---- the mixer
+  setVol(i, v) { const k = this.tracks[i]; if (k) k.vol = Math.max(0, Math.min(2, Number(v) || 0)); }
+  setPan(i, v) { const k = this.tracks[i]; if (k) k.pan = Math.max(-1, Math.min(1, Number(v) || 0)); }
+  solo(i) { const k = this.tracks[i]; if (k) k.solo = !k.solo; }
+  drumMute() { this.drum.muted = !this.drum.muted; }
+  drumSolo() { this.drum.solo = !this.drum.solo; }
+  /** Something is soloed in the section: only what is soloed is heard. */
+  anySolo(S = this.sec) { return S.drum.solo || S.tracks.some(k => k.solo && k.layers.length); }
+
+  // ---- editing a section: cut it to [from, to) and/or move where it starts, in frames of the loop (0 = its start)
+  /** Cuts the section to positions [from, to) of its loop and moves its start `shift` frames later in the recording, on
+   *  every track at once (a track of 2, 4 or 8 loops loses the same part of each loop). What is heard goes on without a
+   *  jump: the loop's start moves with the cut, so the drums and the chords keep their place against the guitar after a
+   *  cut, and after a move they are what moves against it (their bar 1 lands where the new start is). A cut seam fades
+   *  over about 2 ms. The section as it was is kept for undoEdit until something new is recorded. False: nothing to
+   *  edit, a recording is running, or the cut would leave less than a quarter of a second. */
+  editSection({ from = 0, to, shift = 0 } = {}, S = this.sec) {
+    const len = S.len; if (!len || S.first || S.tracks.some(k => k.writer)) return false;
+    from = Math.max(0, Math.round(Number(from) || 0)); to = Math.min(len, Math.round(to === undefined ? len : Number(to)));
+    shift = Math.round(Number(shift) || 0);
+    const L = to - from; if (L < MIN_LOOP_S * this.rate || (L === len && mod(shift, len) === 0)) return false;
+    const bar = this.barFrames(), oldBars = this.drumLoopBars(S), oldSteps = this.drumSteps(S), oldLoop = this.drumLoopSteps(S);
+    S.edit = { len, anchor: S.anchor, pat: S.drum.pat.slice(), chords: S.chords, tracks: S.tracks.map(k => ({ layers: k.layers, redo: k.redo, mult: k.mult })) };
+    const cut = L < len;
+    S.tracks.forEach((k, i) => {
+      k.tails = []; if (!k.layers.length) { k.redo = []; return; }
+      if (!k.mix || k.mix[0].length !== tlen(S, k)) this.remix(i, S);
+      const m = k.mult, all = len * m, src = k.mix;
+      const layer = src.map(d => {
+        const out = new Float32Array(L * m);
+        for (let c = 0; c < m; c++) for (let j = 0; j < L; j++) out[c * L + j] = d[mod(c * len + from + j + shift, all)];
+        if (cut) for (let c = 0; c < m; c++) for (let j = 0; j < Math.min(FADE, L >> 1); j++) { const f = j / FADE; out[c * L + j] *= f; out[c * L + L - 1 - j] *= f; }
+        return out;
+      });
+      layer.g = 1; k.layers = [layer]; k.redo = []; k.mix = null;
+    });
+    S.len = L; S.anchor += from + shift;
+    // The drums keep their place against the guitar after a cut: the step at `from` becomes step 0.
+    const newSteps = this.drumSteps(S), stepsFrom = oldLoop ? Math.round(from / (len / oldLoop)) : 0, pat = S.edit.pat;
+    if (stepsFrom % oldSteps || newSteps !== oldSteps) {
+      for (let p = 0; p < PIECES.length; p++) for (let j = 0; j < MAX_STEPS; j++) S.drum.pat[p * MAX_STEPS + j] = j < newSteps ? pat[p * MAX_STEPS + (j + stepsFrom) % oldSteps] : 0;
+    }
+    // The chords: one a bar, from the bar the cut starts on.
+    if (S.chords && bar) {
+      const C = S.edit.chords, fromBars = Math.round(from / bar), n = Math.min(32, this.drumLoopBars(S));
+      if (fromBars || n !== oldBars) S.chords = Array.from({ length: n }, (_, b) => C[(b + fromBars) % C.length]);
+    }
+    this.chordBeat = -1; this.cBar = null; S.drum.lastStep = -1;
+    S.tracks.forEach((k, i) => { if (k.layers.length) this.remix(i, S); });
+    return true;
+  }
+  /** Back to the section as it was before the last cut or move. */
+  undoEdit(S = this.sec) {
+    const E = S.edit; if (!E || S.first || S.tracks.some(k => k.writer)) return false;
+    S.len = E.len; S.anchor = E.anchor; S.drum.pat.set(E.pat); S.chords = E.chords; S.edit = null;
+    S.tracks.forEach((k, i) => { const o = E.tracks[i]; k.layers = o.layers; k.redo = o.redo; k.mult = o.mult; k.tails = []; k.mix = null; if (k.layers.length) this.remix(i, S); });
+    this.chordBeat = -1; this.cBar = null; S.drum.lastStep = -1;
+    return true;
+  }
+  /** The section's waveforms for the page's editor: for each track, the lowest and highest sample in each of `n` equal
+   *  parts of one loop (a track of several loops folded over one), read every few samples so it costs little on the
+   *  audio thread. */
+  peaks(n = 600, S = this.sec) {
+    const len = S.len; n = Math.max(16, Math.min(2000, n | 0));
+    const tracks = S.tracks.map((k, i) => {
+      if (!len || !k.layers.length) return null;
+      if (!k.mix || k.mix[0].length !== tlen(S, k)) this.remix(i, S);
+      const lo = new Float32Array(n), hi = new Float32Array(n), m = k.mult, stride = Math.max(1, Math.floor(len / (n * 48)));
+      for (let c = 0; c < k.mix.length; c++) {
+        const d = k.mix[c];
+        for (let j = 0; j < len * m; j += stride) { const b = Math.min(n - 1, Math.floor((j % len) / len * n)), v = d[j]; if (v < lo[b]) lo[b] = v; if (v > hi[b]) hi[b] = v; }
+      }
+      return { lo, hi, mult: m, vol: k.vol };
+    });
+    return { n, len, rate: this.rate, bpm: this.bpm, beats: this.beats, bar: this.barFrames(), loopBars: this.drumLoopBars(S), section: this.sections.indexOf(S), tracks };
+  }
   forgetIfEmpty() {                                    // nothing left: the next recording sets a new length
     const S = this.sec;
     if (S.first || S.tracks.some(k => k.layers.length || k.writer) || this.drumHits(S)) return;
@@ -373,8 +453,8 @@ export class LoopEngine {
   /** Everything needed to rebuild the session (each track flattened to one layer). */
   serialize() {
     return { rate: this.rate, bpm: this.bpm, beats: this.beats, cur: this.cur, sections: this.sections.map((S, si) => ({
-      len: S.len, drum: { bars: S.drum.bars, vol: S.drum.vol, swing: S.drum.swing, pat: Array.from(S.drum.pat) }, ...(S.chords ? { chords: S.chords } : {}),
-      tracks: S.tracks.map((k, i) => (k.layers.length ? { mix: (k.mix || (this.remix(i, S), k.mix)).map(c => c.slice()), mult: k.mult, muted: k.muted, reversed: k.reversed, half: k.half, cut: k.cut } : null)),
+      len: S.len, drum: { bars: S.drum.bars, vol: S.drum.vol, swing: S.drum.swing, pat: Array.from(S.drum.pat), muted: S.drum.muted, solo: S.drum.solo }, ...(S.chords ? { chords: S.chords } : {}),
+      tracks: S.tracks.map((k, i) => (k.layers.length ? { mix: (k.mix || (this.remix(i, S), k.mix)).map(c => c.slice()), mult: k.mult, muted: k.muted, reversed: k.reversed, half: k.half, cut: k.cut, vol: k.vol, pan: k.pan, solo: k.solo } : null)),
     })) };
   }
   restore(o) {
@@ -383,11 +463,13 @@ export class LoopEngine {
     this.sections = o.sections.map(s => {
       const S = emptySection(this.tracks.length); S.len = s.len; S.drum.bars = s.drum?.bars || 1; S.drum.vol = s.drum?.vol ?? 0.8; S.drum.swing = s.drum?.swing ?? 0.5;
       if (s.drum?.pat) S.drum.pat.set(s.drum.pat.slice(0, S.drum.pat.length));
+      S.drum.muted = !!s.drum?.muted; S.drum.solo = !!s.drum?.solo;
       S.chords = cleanChords(s.chords);
       s.tracks.forEach((t, i) => {
         if (!t || i >= S.tracks.length) return;
         const k = S.tracks[i], layer = t.mix.map(c => Float32Array.from(c)); layer.g = 1;
-        Object.assign(k, { layers: [layer], mult: t.mult || 1, muted: !!t.muted, reversed: !!t.reversed, half: !!t.half, cut: t.cut ?? 1 });
+        Object.assign(k, { layers: [layer], mult: t.mult || 1, muted: !!t.muted, reversed: !!t.reversed, half: !!t.half, cut: t.cut ?? 1,
+          vol: Number.isFinite(t.vol) ? Math.max(0, Math.min(2, t.vol)) : 1, pan: Number.isFinite(t.pan) ? Math.max(-1, Math.min(1, t.pan)) : 0, solo: !!t.solo });
       });
       return S;
     });
@@ -487,11 +569,12 @@ export class LoopEngine {
   }
   play_(output, from, to) {
     const S = this.sec; if (!S.len || from >= to) return;
-    const step = 1 / (0.005 * this.rate), slow = 1 / (0.25 * this.rate);
+    const step = 1 / (0.005 * this.rate), slow = 1 / (0.25 * this.rate), solo = this.anySolo(S);
     for (let i = 0; i < S.tracks.length; i++) {
       const k = S.tracks[i];
       if (!k.mix || !k.layers.length) { k.peak = 0; continue; }
-      const target = k.playing && !k.muted ? 1 : 0;
+      const target = k.playing && !k.muted && (!solo || k.solo) ? 1 : 0;
+      const vol = k.vol ?? 1, pan = k.pan ?? 0, side = [vol * (pan > 0 ? 1 - pan : 1), vol * (pan < 0 ? 1 + pan : 1)];
       if (k.gain === 0 && target === 0) { k.peak = 0; continue; }
       const size = k.mix[0].length, a = k.cut >= 1 ? 1 : 1 - Math.exp(-2 * Math.PI * 200 * Math.pow(2, k.cut * 6.6) / this.rate);
       let peak = 0;
@@ -503,6 +586,7 @@ export class LoopEngine {
         for (let c = 0; c < output.length; c++) {
           let v = k.mix[Math.min(c, this.ch - 1)][pos] * k.gain;
           if (a < 1) { const lp = k.lp; const cc = Math.min(c, 1); lp[cc] += a * (v - lp[cc]); v = lp[cc]; }
+          v *= side[Math.min(c, 1)];
           output[c][s] += v; if (Math.abs(v) > peak) peak = Math.abs(v);
         }
       }
@@ -510,8 +594,10 @@ export class LoopEngine {
     }
   }
   drumOut(output, n) {
-    const S = this.sec, vol = S.drum.vol;
+    const S = this.sec, d = S.drum, vol = d.vol, target = !d.muted && (!this.anySolo(S) || d.solo) ? 1 : 0, step = 1 / (0.005 * this.rate);
+    let peak = 0;
     for (let s = 0; s < n; s++) {
+      d.g += Math.max(-step, Math.min(step, target - d.g));
       this.drumSeq(S, this.t + s);
       if (!this.voices.length) continue;
       let v = 0;
@@ -521,9 +607,11 @@ export class LoopEngine {
         const x = this.voice(voice);
         if (x === null) this.voices.splice(j, 1); else v += x;
       }
-      v *= vol * 0.3;   // 0.6 before: at the default volume the drums alone peaked at −1 to +2.8 dBFS and buried the guitar
+      v *= vol * 0.3 * d.g;   // 0.6 before: at the default volume the drums alone peaked at −1 to +2.8 dBFS and buried the guitar
+      if (Math.abs(v) > peak) peak = Math.abs(v);
       for (const o of output) o[s] += v;
     }
+    d.peak = peak;
   }
   // ---- chords of a progression, played the way the Harmony page sends (its comping); without that, the bar's chord on
   // beat 1 and softer on beat 3 (in 4/4), the bass on both
@@ -544,7 +632,7 @@ export class LoopEngine {
     else for (const m of ch.notes) this.keyVoices.push({ v: new Voice(m, this.rate, { kind: 'keys', gain }), left, bass: false });
   }
   chordOut(output, n) {
-    const S = this.sec, C = S.chords, bf = this.beatFrames();
+    const S = this.sec, C = S.chords, bf = this.beatFrames(), soloOut = this.anySolo(S);
     const on = !!(C && this.chordsOn && S.len && bf && (S.drum.play || S.tracks.some(k => k.playing && k.layers.length)));
     if (!on) { if (this.keyVoices.length) for (const x of this.keyVoices) x.v.release(0.08); this.chordBeat = -1; this.cBar = null; }
     if (!on && !this.keyVoices.length) return;
@@ -576,7 +664,7 @@ export class LoopEngine {
         if (x.left > 0 && --x.left === 0) x.v.release(0.05);
         const y = x.v.next(); if (y === null) this.keyVoices.splice(j, 1); else v += y;
       }
-      v *= this.chordGain;
+      v *= this.chordGain * (soloOut ? 0 : 1);
       for (const o of output) o[s] += v;
     }
   }
