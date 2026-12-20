@@ -1517,7 +1517,13 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .hmhear { gap: 4px; font-size: 12px; grid-auto-flow: column; }
 .hmhear[aria-pressed="true"] { color: #fff; border-color: var(--blue); background: var(--surface3); }
 .hmhear[aria-pressed="false"] { opacity: .6; }
-@media (min-width: 761px) { .hmprog { grid-template-columns: minmax(0, 1fr) auto auto; } }
+@media (min-width: 761px) {
+  /* the bars with Listen and Loop it beside them; the comping at the end of the progressions' row, which has the room
+     (with four things in three columns Loop it fell to a row of its own and the neck lost its height) */
+  .hmprog { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .hmprogs { grid-row: 1; padding-right: 190px; }
+  .hmprog > .hmcomp { grid-row: 1; grid-column: 1 / -1; justify-self: end; align-self: start; display: flex; align-items: center; gap: 6px; }
+}
 .hmlisten { height: 40px; padding: 0 14px; font-size: 13px; }
 .hmlisten[aria-pressed="true"] { border-color: var(--blue); color: #fff; }
 .hmneck.keys svg { cursor: pointer; }
@@ -1735,6 +1741,17 @@ p.tmnone { margin: 0; font-size: 12px; }
 .hmmelfact b { color: #fff; font-weight: 800; font-size: 13px; }
 .hmmelfact small { font-weight: 700; color: var(--muted); }
 .hmgl small { color: var(--f-guide); }
+.hmarps { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.hmarp { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 9px; border-radius: 8px; border: 1.5px solid var(--f-chord); background: color-mix(in srgb, var(--f-chord) 10%, #0b1320); white-space: nowrap; }
+.hmarp b { font: 800 13px/1.1 var(--head); color: #fff; }
+.hmarp small { font: 700 10px/1.1 var(--head); color: #b9c6d4; }
+.hmarp.out { border-color: var(--f-pull); border-style: dashed; background: color-mix(in srgb, var(--f-pull) 8%, #0b1320); }
+.hmarp:hover { background: color-mix(in srgb, var(--f-chord) 26%, #0b1320); } .hmarp.out:hover { background: color-mix(in srgb, var(--f-pull) 26%, #0b1320); }
+.hmarp[aria-pressed="true"] { background: var(--f-chord); } .hmarp.out[aria-pressed="true"] { background: var(--f-pull); border-style: solid; }
+.hmarp[aria-pressed="true"] b, .hmarp[aria-pressed="true"] small { color: #0b1320; }
+.hmarp:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.hmarplabel { margin-left: 6px; }
+@media (max-width: 1400px) { .hmarp small { display: none; } }   /* the intervals are on the neck; one row of buttons keeps its height */
 .hmbreak { flex-basis: 100%; height: 0; }
 .hmmelbtn { font-size: 12px; }
 .hmmelbtn[aria-pressed="true"] { background: var(--red, #e5484d); border-color: transparent; color: #fff; }
@@ -1758,6 +1775,7 @@ p.tmnone { margin: 0; font-size: 12px; }
 .hmdot.feel.avoid circle { fill: #0b1320e6; stroke: var(--f-avoid); stroke-width: 2; stroke-dasharray: 4 3; }
 .hmdot.feel.avoid text { fill: #ff8a8a; font-size: 12.5px; }
 .hmdot.feel.colour circle { stroke: #fff; stroke-width: 2.5; stroke-dasharray: none; }
+.hmdot.feel.arproot circle { stroke: #fff; stroke-width: 3; stroke-dasharray: none; }
 .hmdot.feel.aim circle { stroke: #fff; stroke-width: 4.5; }
 .hmneck .hmpath { fill: none; stroke: #ffffffc0; stroke-width: 2.5; stroke-linecap: round; }
 .hmneck .hmpath.tonext { stroke: var(--f-rest); stroke-dasharray: 6 4; }
@@ -1813,6 +1831,8 @@ p.tmnone { margin: 0; font-size: 12px; }
 .hmneck .scpage { position: absolute; top: 4px; right: 10px; font: 700 11px var(--head); color: var(--muted); }
 @media (min-width: 901px) and (max-width: 1180px) {
   .hmmelfact > span:first-child { display: none; }
+  .hmarp { padding: 5px 7px; } .hmarplabel, .hmlegend.arp { display: none; }
+  .hmprogs { padding-right: 128px; }
   .hmprres { display: none; }
   .hmlegend { gap: 2px 8px; }
   .hmfeel { padding: 3px 6px; }

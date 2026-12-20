@@ -32,7 +32,7 @@ const MODE_OF_ASKED = { '7': 'Mixolydian', m7: 'Dorian', '7M': 'Ionian', 'm7(b5)
 const MODE_ORDER = ['Ionian', 'Dorian', 'Phrygian', 'Lydian', 'Mixolydian', 'Aeolian', 'Locrian'];
 
 /** A spelled note: letter index (0 = C), pitch class and its name ("F#", "Bb", "E#", "F##"). */
-function note(letter, pc) {
+export function note(letter, pc) {
   letter = mod(letter, 7); pc = mod(pc, 12);
   const acc = mod(pc - LETTER_PC[letter] + 6, 12) - 6;   // -2..+2 in a sane key
   return { letter, pc, name: LETTERS[letter] + (acc > 0 ? '#'.repeat(acc) : 'b'.repeat(-acc)) };

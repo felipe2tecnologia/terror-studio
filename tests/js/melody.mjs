@@ -1,9 +1,9 @@
 // Melody over the Harmony page's chords (web/melody.js): what each note of a chord's scale feels like, the guide notes
-// into the next chord, the arpeggio from the 3rd, the mode's colour note, a phrase over a progression and its fingering.
+// into the next chord, the arpeggios of other chords that fit over it, the mode's colour note, a phrase over a progression and its fingering.
 import assert from 'node:assert/strict';
 import { chordOf, progressionChords, PROGRESSIONS } from '../../web/harmony.js';
 import { LEVELS, slotsOf, totalBeats } from '../../web/rhythm.js';
-import { feelings, guideLines, upperArpeggio, phrase, fingering, phraseEvents, MODE_INFO, degreeName, FEEL_KINDS, GUITAR_OPEN } from '../../web/melody.js';
+import { feelings, guideLines, superArpeggios, superArpeggio, arpeggioLine, phrase, fingering, phraseEvents, MODE_INFO, degreeName, FEEL_KINDS, GUITAR_OPEN } from '../../web/melody.js';
 
 const mod = (n, m) => ((n % m) + m) % m;
 const kinds = c => Object.fromEntries(feelings(c).map(f => [f.deg, f.kind]));
@@ -32,9 +32,55 @@ assert.equal(fmt(guideLines(Dm, G7)), 'FF0 CB-1');
 assert.equal(fmt(guideLines(G7, C)), 'BB0 FE-1');
 assert.deepEqual(guideLines(C, null), []);
 
-// The arpeggio from the 3rd: Em7 over C7M, F7M over Dm7, Bm7(b5) over G7.
-assert.equal(upperArpeggio(C).name, 'Em7'); assert.equal(upperArpeggio(Dm).name, 'F7M'); assert.equal(upperArpeggio(G7).name, 'Bm7(b5)');
-assert.deepEqual(upperArpeggio(C).notes.map(n => n.iv), ['3', '5', '7', '9']);
+// Arpeggios of other chords over this one. From the 3rd: Em7 over C7M, F7M over Dm7, Bm7(b5) over G7 (3 5 7 9).
+const arp = (c, id) => superArpeggios(c).find(a => a.id === id), said = a => a.notes.map(n => `${n.name}:${n.iv}`).join(' ');
+assert.equal(arp(C, 'third').name, 'Em7'); assert.equal(arp(Dm, 'third').name, 'F7M'); assert.equal(arp(G7, 'third').name, 'Bm7(b5)');
+assert.equal(said(arp(C, 'third')), 'E:3 G:5 B:7 D:9');
+// The blues in A: C#m7(b5) over A7 is A7(9), F#m7 is A6, and outside the scale the minor with the blue note, the
+// diminished and the tritone substitute.
+const A7 = chordOf(9, 'major', { d: 0, q: '7' });
+assert.deepEqual(superArpeggios(A7).map(a => [a.name, a.sound, a.out]), [['C#m7(b5)', 'A7(9)', false], ['F#m7', 'A6', false], ['Em7', 'A7sus4(9)', false],
+  ['Am7', 'A7(#9)', true], ['C#°', 'A7(b9)', true], ['Eb7', 'A7(b9,#11)', true]]);
+assert.equal(said(arp(A7, 'third')), 'C#:3 E:5 G:b7 B:9'); assert.equal(said(arp(A7, 'blue')), 'A:1 C:#9 E:5 G:b7'); assert.equal(said(arp(A7, 'tritone')), 'Eb:#11 G:b7 Bb:b9 C#:3');
+assert.equal(arp(A7, 'fifth').notes[3].kind, 'avoid', 'the 11 over a dominant is marked as a clash');
+// The V7 of A minor has the b9 in its scale, so its diminished is inside it.
+assert.equal(arp(E7, 'third').name, 'G#°'); assert.equal(arp(E7, 'third').out, false);
+// The #11 is inside the IV (Lydian) and outside the I (Ionian); the m7(b5) from the 6th is Dorian only.
+assert.equal(arp(chordOf(0, 'major', { d: 3 }), 'fifth').out, false); assert.equal(arp(C, 'fifth').out, true);
+assert.equal(arp(Dm, 'sixth').name, 'Bm7(b5)'); assert.equal(arp(chordOf(0, 'major', { d: 5 }), 'sixth').name, 'F7M');
+// In every key and over every chord the page has: the ones in the scale come first, out says whether they leave it,
+// none is just the chord again, the notes are its own stacked thirds, every interval is right, and one idea always
+// gives an arpeggio.
+const SEMI = { 1: 0, b9: 1, 9: 2, '#9': 3, b3: 3, 3: 4, 11: 5, '#11': 6, b5: 6, 5: 7, b13: 8, 13: 9, b7: 10, 7: 11 };
+let supers = 0;
+for (const field of ['major', 'minor']) for (let tonic = 0; tonic < 12; tonic++) {
+  const all = [...[0, 1, 2, 3, 4, 5, 6].map(d => chordOf(tonic, field, { d })), ...PROGRESSIONS[field].flatMap(p => progressionChords(tonic, field, p))];
+  for (const c of all) {
+    const list = superArpeggios(c), scale = new Set(c.scale.notes.map(n => n.pc)), own = new Set([0, 2, 4, 6].map(k => c.scale.notes[k].pc)), tag = `${c.name} in ${tonic} ${field}`;
+    assert.ok(list.length >= 3 && !list[0].out, `${tag}: some fit, the first inside the scale`);
+    assert.equal(new Set(list.map(a => a.id)).size, list.length, `${tag}: one of each idea`);
+    list.forEach((a, i) => {
+      if (i) assert.ok(a.out || !list[i - 1].out, `${tag}: inside before outside`);
+      assert.equal(a.out, a.notes.some(n => !scale.has(n.pc)), `${tag} ${a.name}: out`);
+      assert.ok(a.notes.some(n => !own.has(n.pc)), `${tag} ${a.name}: it adds something to the chord`);
+      assert.ok(a.name.startsWith(a.notes[0].out ? a.notes[0].name : a.name[0]) && a.text && a.sound.startsWith(c.root.name));
+      for (const n of a.notes) { assert.equal(mod(n.pc - c.root.pc, 12), SEMI[n.iv], `${tag} ${a.name}: ${n.name} is the ${n.iv}`); assert.ok(FEEL_KINDS.includes(n.kind)); }
+      supers++;
+    });
+    for (const id of ['third', 'blue', 'nothing']) assert.ok(superArpeggio(c, id), `${tag}: ${id} gives one`);
+  }
+}
+assert.ok(supers > 2000);
+// One idea over the 12-bar blues: eight eighths a bar, only notes of that chord's arpeggio, no jump over an octave.
+{
+  const bars = progressionChords(9, 'major', PROGRESSIONS.major.find(p => p.id === 'blues')), line = arpeggioLine(bars, bars.map(() => 4), 'third');
+  assert.equal(line.length, 96);
+  line.forEach((n, i) => {
+    assert.equal(n.start, i * 6); assert.ok(superArpeggio(bars[n.bar], 'third').notes.some(x => x.pc === mod(n.midi, 12)));
+    assert.ok(n.midi >= 52 && n.midi <= 79, 'on the guitar'); if (i) assert.ok(Math.abs(n.midi - line[i - 1].midi) <= 12);
+  });
+  assert.equal(arpeggioLine(bars.slice(0, 2), [2, 8], 'fifth3').length, 20, 'half a bar and two bars');
+}
 
 // A phrase, in every rhythm and with chords of 2, 4 and 8 beats: each chord starts on a 3rd or 7th of it (on its
 // beat 1, or held over from half a beat before in syncopation), its last note leads into the next chord's target

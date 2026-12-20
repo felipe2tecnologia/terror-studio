@@ -662,9 +662,21 @@ in **Shapes** and in the arpeggio of **Scale**.
   In a II–V–I the 7th of the IIm falls a half step onto the 3rd of the V, then the
   7th of the V onto the 3rd of the I: played on each beat 1, they make the
   changes heard without the chords.
-- **From the 3rd**: the arpeggio from the chord's 3rd (3 5 7 9), a ready way to
-  colour it: Em7 over C7M, F7M over Dm7, Bm7(b5) over G7.
-- **Feel**, **Phrase** or **Sheet music** on the neck. Phrase shows a line over
+- **Arpeggios**: the arpeggios of *other* chords that can be played over the chord
+  shown. Choose one to hear it over the chord and see it on the neck, each note
+  named by what it becomes over the chord (3, 9, 13…) and in the colour of what it
+  feels like; the arpeggio's own root has a white ring, and the chord's root is
+  faint when the arpeggio leaves it out. The line under the neck says what the two
+  make together: C#m7(b5) over A7 sounds like A7(9), the blues classic.
+  - In green, the ones inside the chord's scale: from the 3rd (the chord without
+    its root, plus the 9), from the 5th, from the 6th and others, by chord.
+  - In dashed orange, **Outside the scale**, for tension: over a dominant, the
+    minor on the same root (the blue note), the diminished from the 3rd and the
+    tritone substitute.
+  - **▶ Arpeggio** plays the same idea over every chord of the progression, in
+    eighths, in the comping chosen. An idea a chord does not have becomes that
+    chord's first one.
+- **Feel**, **Arpeggios**, **Phrase** or **Sheet music** on the neck. Phrase shows a line over
   the progression: a 3rd or 7th on beat 1 (the one nearest the line), chord and
   scale notes on the way, and at the end of the chord an approach (a half step
   below or above, or a scale step) into the next chord's note, shown as a dashed

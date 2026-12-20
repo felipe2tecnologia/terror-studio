@@ -7,13 +7,15 @@
 //   modes         the scale of each chord as a mode, with its colour note (the one that makes it that mode).
 //   guideLines    the 3rd and the 7th of a chord and the nearest note of the next chord each one moves to: the line
 //                 that makes the changes heard without the chords (in a II–V–I the 7th falls a half step onto the 3rd).
-//   upperArpeggio the arpeggio from the 3rd (3 5 7 9): Em7 over C7M, F7M over Dm7, Bm7(b5) over G7.
+//   superArpeggios the arpeggios of other chords that fit over this one, with what each note becomes over it: Em7 over
+//                 C7M, Bm7(b5) over G7 (the blues classic), and the ones that step outside on purpose (Gm7 over G7, the
+//                 blue note; the diminished; the tritone substitute). arpeggioLine plays one idea over a progression.
 //   phrase        a line over a progression, in a rhythm (rhythm.js): a chord note on each chord's beat 1, notes of
 //                 the chord on the beats and of its scale between them, and an approach (a half step below or above,
 //                 or a scale step) into the next chord's note; in syncopation that note may come half a beat early.
 //   fingering     where each note of a line falls on the neck, with the least hand movement.
 // Plain functions, no DOM: tests/js/melody.mjs checks them.
-import { tensions } from './harmony.js?v=1.14.0';
+import { tensions, note } from './harmony.js?v=1.14.0';
 import { TPB, slotsOf, phraseRhythm, secOf } from './rhythm.js?v=1.14.0';
 
 const mod = (n, m) => ((n % m) + m) % m;
@@ -86,12 +88,86 @@ export function guideLines(chord, next) {
   });
 }
 
-const QUALITY = { '4,7,11': '7M', '3,7,10': 'm7', '4,7,10': '7', '3,6,10': 'm7(b5)', '3,6,9': '°', '3,7,11': 'm(7M)', '4,8,11': '7M(#5)' };
-/** The arpeggio from the chord's 3rd, on its scale (3 5 7 9): { name ("Em7" over C7M), notes (named from the chord's root) }. */
-export function upperArpeggio(chord) {
-  const n = chord.scale.notes, four = [2, 4, 6, 1].map(k => n[k]);
-  const semis = four.slice(1).map(x => mod(x.pc - four[0].pc, 12)).join(',');
-  return { name: four[0].name + (QUALITY[semis] ?? ''), notes: four };
+// Arpeggios of another chord over this one (superimposed): k and st place the arpeggio's root above the chord's (letters
+// and semitones), q is its kind and `sound` what the two make together. Most are the chord's own scale in thirds from
+// another note; the others step out of the key on purpose (the blue minor, the diminished, the tritone substitute).
+const STACK = { '': [4, 7], m: [3, 7], '+': [4, 8], '7M': [4, 7, 11], m7: [3, 7, 10], '7': [4, 7, 10], 'm7(b5)': [3, 6, 10], '°': [3, 6, 9], 'm(7M)': [3, 7, 11] };
+const A = (id, k, st, q, sound, text) => ({ id, k, st, q, sound, text });
+const MAJ = [
+  A('third', 2, 4, 'm7', '7M(9)', 'From the 3rd: the chord without its root, plus the 9. Sweet and open, the first one to learn.'),
+  A('sixth', 5, 9, 'm7', '6', 'The relative minor, from the 6th: the sound of a 6th chord, country and soul.'),
+  A('fifth3', 4, 7, '', '7M(9)', 'A plain major triad from the 5th: only three notes, and the chord already sounds like a 7M(9).'),
+  A('fifth', 4, 7, '7M', '7M(9,#11)', 'From the 5th: it adds the #11, the bright Lydian sound.'),
+];
+const LYD = [...MAJ, A('second', 1, 2, '', '6(9,#11)', 'A major triad a whole step up: 9, #11 and 13, the whole Lydian colour in three notes.')];
+const TRITONE = A('tritone', 4, 6, '7', '7(b9,#11)', 'The dominant three whole steps away (the tritone substitute): tense, it resolves a half step down into the next chord.');
+const BLUE = A('blue', 0, 0, 'm7', '7(#9)', 'The minor on the same root: its minor 3rd rubs against the major one, the blue note. Bend it up a little.');
+const DOM = [
+  A('third', 2, 4, 'm7(b5)', '7(9)', 'The blues classic, from the 3rd: the chord without its root, plus the 9. It is also the m6 from the 5th.'),
+  A('sixth', 5, 9, 'm7', '6', 'The relative minor, from the 6th: the sweet side of the blues.'),
+  A('fifth', 4, 7, 'm7', '7sus4(9)', 'The minor from the 5th: a suspended sound. Its 11 asks to fall a half step onto the 3rd.'),
+  BLUE,
+  A('dim', 2, 4, '°', '7(b9)', 'The diminished from the 3rd: it adds the b9 and pulls hard into the next chord.'),
+  TRITONE,
+];
+const DOM_MINOR = [                                      // the V7 of a minor key (Phrygian dominant)
+  A('third', 2, 4, '°', '7(b9)', 'The diminished from the 3rd: it adds the b9 and pulls hard into the next chord.'),
+  A('aug', 0, 0, '+', '7(b13)', 'The augmented on the same root: its b13 is the minor 3rd of the chord it resolves to.'),
+  A('fifth', 4, 7, 'm7(b5)', '7sus4(b9)', 'The m7(b5) from the 5th: the II of the same minor key, b9 and all.'),
+  BLUE, TRITONE,
+];
+const M_THIRD = A('third', 2, 3, '7M', 'm7(9)', 'From the 3rd: the chord without its root, plus the 9. Warm, it works over almost any minor chord.');
+const M_FIFTH = A('fifth', 4, 7, 'm7', 'm7(9,11)', 'The minor from the 5th: 9 and 11, open and modern.');
+const M_SEVENTH = A('seventh', 6, 10, '', 'm7(9,11)', 'A plain major triad a whole step down: 9 and 11 over the chord, in three notes.');
+const M_FLAT6 = A('sixth', 5, 8, '7M', 'm7(b13)', 'The 7M from the b6: sad and dramatic. Its b6 clashes with the 5th: pass through it.');
+const M_MAJ7 = A('minmaj', 0, 0, 'm(7M)', 'm(7M)', 'The minor with a major 7th on the same root: mystery, as in spy films.');
+const ARPEGGIOS = {
+  Ionian: MAJ, Lydian: LYD, Mixolydian: DOM, 'Phrygian dominant': DOM_MINOR,
+  Dorian: [M_THIRD, M_FIFTH, M_SEVENTH, A('sixth', 5, 9, 'm7(b5)', 'm6', 'The m7(b5) from the 6th: the sound of a m6 chord, the Dorian colour.'),
+    A('fourth', 3, 5, '7', 'm7(11,13)', 'The dominant from the 4th: the Dorian 6th with the 11. On a IIm7 it already announces the V7.'), M_MAJ7],
+  Aeolian: [M_THIRD, M_FIFTH, M_SEVENTH, M_FLAT6, M_MAJ7],
+  Phrygian: [M_FLAT6, A('fourth', 3, 5, 'm7', 'm7(11,b13)', 'The minor from the 4th: 11 and b6 over the chord, dark.'), M_THIRD, M_MAJ7],
+  Locrian: [A('sixth', 5, 8, '7', 'm7(b5)(b13)', 'The dominant from the b6: together they are the 9th chord of that dominant.'),
+    A('fifth', 4, 6, '7M', 'm7(b5)(11)', 'The 7M from the b5: it adds the 11. Its b9 clashes with the root: pass through it.'),
+    A('minmaj', 2, 3, 'm(7M)', 'm7(b5)(9)', 'The minor with a major 7th from the 3rd: it adds the 9, the jazz sound over this chord.')],
+};
+// What a note outside the chord's scale is called over it.
+const OUTSIDE = { 1: 'b9', 2: '9', 3: '#9', 4: '3', 5: '11', 6: '#11', 7: '5', 8: 'b13', 9: '13', 10: 'b7', 11: '7' };
+/**
+ * The arpeggios of other chords that can be played over `chord`, the ones in its scale first:
+ * [{ id (the same idea has the same id over every chord), name ("Bm7(b5)" over G7), sound ("G7(9)"), text (English),
+ *   out (it has notes outside the chord's scale), notes: [{ pc, name, iv (over the chord), kind (FEEL_KINDS), out }] }].
+ */
+export function superArpeggios(chord) {
+  const feel = new Map(feelings(chord).map(f => [f.note.pc, f])), dom = isDominant(chord), minor = chord.scale.notes[2].iv === 'b3';
+  const list = (ARPEGGIOS[chord.scale.mode] || []).map(a => {
+    const root = note(chord.root.letter + a.k, chord.root.pc + a.st);
+    const notes = [0, ...STACK[a.q]].map((s, i) => {
+      const own = note(root.letter + 2 * i, root.pc + s), f = feel.get(own.pc), over = mod(own.pc - chord.root.pc, 12);
+      if (f) return { pc: own.pc, name: f.note.name, iv: f.iv, kind: f.kind, out: false };
+      return { pc: own.pc, name: own.name, iv: over === 3 && minor ? 'b3' : OUTSIDE[over], kind: dom ? 'pull' : 'color', out: true };
+    });
+    return { id: a.id, name: root.name + a.q, sound: chord.root.name + a.sound, text: a.text, out: notes.some(n => n.out), notes };
+  });
+  return [...list.filter(a => !a.out), ...list.filter(a => a.out)];
+}
+/** The arpeggio of the idea `id` over the chord, or the first one when that idea has none here. */
+export function superArpeggio(chord, id) { const list = superArpeggios(chord); return list.find(a => a.id === id) || list[0] || null; }
+/**
+ * The same idea over a progression, to be heard: eighths going up the arpeggio to its octave and back down, each chord
+ * starting as near as it can to where the one before started: [{ bar, start, dur (ticks), midi, pc, name, iv }].
+ */
+export function arpeggioLine(chords, beats, id) {
+  let near = 60; const out = [];
+  for (const { i, start, beats: n } of slotsOf(beats)) {
+    const a = superArpeggio(chords[i], id); if (!a) continue;
+    let root = near + mod(a.notes[0].pc - near + 6, 12) - 6; if (root < 52) root += 12; if (root > 67) root -= 12;
+    near = root;
+    const up = a.notes.map(x => ({ ...x, midi: root + mod(x.pc - a.notes[0].pc, 12) })), top = { ...up[0], midi: root + 12 };
+    const round = up.length === 4 ? [...up, top, up[3], up[2], up[1]] : [up[0], up[1], up[2], top, up[2], up[1], up[0], up[1]];
+    for (let j = 0; j < n * 2; j++) { const x = round[j % 8]; out.push({ bar: i, start: start * TPB + j * TPB / 2, dur: TPB / 2, midi: x.midi, pc: x.pc, name: x.name, iv: x.iv }); }
+  }
+  return out;
 }
 
 /** The MIDI note of pitch class `pc` nearest to `around`, inside lo..hi. */
