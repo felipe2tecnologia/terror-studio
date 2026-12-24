@@ -32,7 +32,7 @@ const SS_PAGE = 6;
 const SECTION_NAMES = ['A', 'B', 'C'];
 // Ready beats, one bar of 16 steps; the rows follow PIECES (kick, snare, hi-hat, open hat, clap, crash, toms, rim).
 // A beat with `swing` plays its "and"s late (0.66: the triplet feel of a shuffle or a blues).
-const BEATS = {
+export const BEATS = {
   'Blues shuffle': { swing: 0.66, rows: ['x.......x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.'] },
   'Slow blues': { swing: 0.66, rows: ['x.....x.x.....x.', '....x.......x...', 'x.x.x.x.x.x.x.x.', '', '', '', '', '', '..............x.'] },
   Rock: ['x.......x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.'],
@@ -44,7 +44,7 @@ const BEATS = {
   Reggae: ['........x.......', '', 'x.x.x.x.x.x.x.x.', '', '', '', '', '', '........x.......'],
   Bossa: ['x..x..x.x..x..x.', '', 'xxxxxxxxxxxxxxxx', '', '', '', '', '', 'x..x...x..x..x..'],
 };
-const KIT = ['kick', 'snare', 'hihat', 'openhat', 'clap', 'crash', 'lowtom', 'hightom', 'rim'];   // web/drums, PIECES order
+export const KIT = ['kick', 'snare', 'hihat', 'openhat', 'clap', 'crash', 'lowtom', 'hightom', 'rim'];   // web/drums, PIECES order
 const DB = 'terror-studio', STORE = 'looper';
 function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbPut(key, value) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }

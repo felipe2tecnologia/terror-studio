@@ -84,19 +84,22 @@ export function resolves(chord, next) { return next && next.root.pc !== chord.ro
  */
 export function scalesFor(chord, { next = null, field = 'major' } = {}) {
   const mode = chord.scale.mode, make = LISTS[mode]; if (!make) return [];
-  const feel = new Map(feelings(chord).map(f => [f.note.pc, f])), minor = chord.scale.notes[2].iv === 'b3', dom = !minor && chord.scale.notes[6].iv === 'b7';
   const list = make({ resolves: resolves(chord, next), minorTwo: field === 'minor' && chord.d === 1 && !chord.borrowed });
-  return list.map(r => (r === 'mode' ? R('mode', mode, 2, MODE_WHY[mode]) : r)).map(r => {
-    const sc = SCALES[r.scale], root = note(chord.root.letter + r.at[1], chord.root.pc + r.at[0]);
-    const notes = sc.steps.map((st, i) => {
-      const own = note(root.letter + sc.letters[i], root.pc + st), f = feel.get(own.pc), over = mod(own.pc - chord.root.pc, 12);
-      if (f) return { pc: own.pc, name: f.note.name, iv: f.iv, kind: f.kind, out: false };
-      const iv = r.scale === 'blues' && over === 6 ? 'b5' : (minor ? MIN_THIRD : MAJ_THIRD)[over];
-      const kind = iv === '7' ? 'guide' : ['#9', 'b5', 'b9', 'b13'].includes(iv) || (dom && r.lv === 3) ? 'pull' : 'color';
-      return { pc: own.pc, name: plain(own), iv, kind, out: true };
-    });
-    return { id: r.id, root: root.name, name: sc.name, text: r.text, lv: r.lv, out: notes.some(n => n.out), own: formula(sc), notes };
-  }).sort((a, b) => a.lv - b.lv);
+  return list.map(r => scaleOver(chord, r === 'mode' ? R('mode', mode, 2, MODE_WHY[mode]) : r)).sort((a, b) => a.lv - b.lv);
+}
+/** One scale over the chord, as scalesFor gives it. r: { id, scale (a key of SCALES), at ([semitones, letters] from the
+ *  chord's root to the scale's), lv, text }. */
+export function scaleOver(chord, r) {
+  const feel = new Map(feelings(chord).map(f => [f.note.pc, f])), minor = chord.scale.notes[2].iv === 'b3', dom = !minor && chord.scale.notes[6].iv === 'b7';
+  const sc = SCALES[r.scale], root = note(chord.root.letter + r.at[1], chord.root.pc + r.at[0]);
+  const notes = sc.steps.map((st, i) => {
+    const own = note(root.letter + sc.letters[i], root.pc + st), f = feel.get(own.pc), over = mod(own.pc - chord.root.pc, 12);
+    if (f) return { pc: own.pc, name: f.note.name, iv: f.iv, kind: f.kind, out: false };
+    const iv = r.scale === 'blues' && over === 6 ? 'b5' : (minor ? MIN_THIRD : MAJ_THIRD)[over];
+    const kind = iv === '7' ? 'guide' : ['#9', 'b5', 'b9', 'b13'].includes(iv) || (dom && r.lv === 3) ? 'pull' : 'color';
+    return { pc: own.pc, name: plain(own), iv, kind, out: true };
+  });
+  return { id: r.id, root: root.name, name: sc.name, text: r.text, lv: r.lv, out: notes.some(n => n.out), own: formula(sc), notes };
 }
 /** A note outside the key as it is read on the neck: B for Cb, F for E#, G for F##. */
 const PLAIN = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];

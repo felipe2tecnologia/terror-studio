@@ -3,6 +3,8 @@
 // the Looper page; that one closes itself after two minutes unused. In: the guitar from the GP-5 by USB (the Looper's
 // input when its audio is on, else the input chosen on the Looper page), for the tuner-like checks of the Study page.
 import { render, chordEvents } from './keys.js?v=1.14.0';
+import { KIT } from './looper_view.js?v=1.14.0';
+import { KIT_GAIN } from './looper_engine.js?v=1.14.0';
 
 const DEVICE_KEY = 'frost.looper.devices', IDLE_MS = 120000;
 const saved = () => { try { return JSON.parse(localStorage.getItem(DEVICE_KEY) || '{}') || {}; } catch { return {}; } };
@@ -70,16 +72,36 @@ export class Sound {
     }).catch(() => { run.stopped = true; onEnd?.(); });
     return run;
   }
+  /** The Looper's acoustic kit (web/drums), one buffer a piece, read once; null when it cannot be read. */
+  kit(ctx) {
+    this.drums ||= Promise.all(KIT.map(async name => {
+      const r = await fetch(new URL(`./drums/${name}.flac`, import.meta.url)); if (!r.ok) throw new Error(`${name}: ${r.status}`);
+      return ctx.decodeAudioData(await r.arrayBuffer());
+    })).catch(() => { this.drums = null; return null; });
+    return this.drums;
+  }
   /** Music laid out in time (rhythm.js arrange): chunks [{ at (s), events }] played at their time, onMark(i) as each
-   *  mark [{ at, i }] passes, onEnd() after `length` s. Returns { stop(), ctx, t0 } (ctx and t0 once it has started:
-   *  the audio time of its start, for a cursor). */
-  sequence({ chunks, marks = [], length }, { onMark, onEnd } = {}) {
+   *  mark [{ at, i }] passes, onEnd() after `length` s. hits: drums [{ at (s), p (PIECES), gain }], in time order;
+   *  clicks: a metronome [{ at (s), accent }]. Returns { stop(), ctx, t0 } (ctx and t0 once it has started: the audio
+   *  time of its start, for a cursor). */
+  sequence({ chunks, marks = [], length, hits = [], clicks = [] }, { onMark, onEnd } = {}) {
     const run = { items: [], timers: [], stopped: false, ctx: null, t0: 0 };
     run.stop = () => { if (run.stopped) return; run.stopped = true; run.timers.forEach(clearTimeout); run.items.forEach(p => p.then(x => x?.stop()).catch(() => {})); };
-    this.ctx().then(ctx => {
+    this.ctx().then(async ctx => {
+      const kit = hits.length ? await this.kit(ctx) : null;
       if (run.stopped) return;
       const t0 = ctx.currentTime + 0.15, ms = t => Math.max(0, (t - ctx.currentTime) * 1000);
       run.ctx = ctx; run.t0 = t0;
+      if (kit) {                                     // a couple of seconds at a time, through one gain that stop() closes
+        const bus = ctx.createGain(); bus.gain.value = 0.5 * this.volume; bus.connect(ctx.destination);
+        run.items.push(Promise.resolve({ stop: () => { bus.gain.setTargetAtTime(0, ctx.currentTime, 0.015); setTimeout(() => bus.disconnect(), 200); } }));
+        for (let i = 0; i < hits.length;) {
+          const from = hits[i].at, part = []; while (i < hits.length && hits[i].at < from + 2) part.push(hits[i++]);
+          run.timers.push(setTimeout(() => { if (!run.stopped) for (const h of part) { const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = kit[h.p]; g.gain.value = KIT_GAIN[h.p] * h.gain; src.connect(g); g.connect(bus); src.start(t0 + h.at); } }, ms(t0 + from - 1)));
+        }
+        run.timers.push(setTimeout(() => bus.disconnect(), ms(t0 + length) + 3000));
+      }
+      for (const c of clicks) { const o = this.click(ctx, t0 + c.at, c.accent); run.items.push(Promise.resolve({ stop: () => { try { o.stop(); } catch { /* ended */ } } })); }
       // played a little ahead of time (each chunk its own buffer), so a long progression is not one huge buffer
       chunks.forEach(c => { if (c.events.length) run.timers.push(setTimeout(() => { if (!run.stopped) run.items.push(this.play(c.events, { when: t0 + c.at })); }, ms(t0 + c.at - 1.5))); });
       for (const m of marks) if (onMark) run.timers.push(setTimeout(() => { if (!run.stopped) onMark(m.i); }, ms(t0 + m.at)));

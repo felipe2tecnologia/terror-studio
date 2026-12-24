@@ -14,6 +14,38 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const FRETS = 15, MARKS = [3, 5, 7, 9, 12, 15], STRONG = ['rest', 'chord', 'guide'];
 const move = st => (st === 0 ? '=' : `${st < 0 ? '↓' : '↑'}${{ 1: '½', 2: '1', 3: '1½', 4: '2', 5: '2½', 6: '3' }[Math.abs(st)]}`);
 
+/**
+ * Notes over a chord on the guitar's neck, the bass's or the keyboard (o: the page's choices): the notes of the chord big,
+ * the others small, each in the colour of what it does over the chord. notes: [{ pc, name, iv, kind }]. first: the pitch
+ * class ringed (a root); strong: Set of 'string.fret', the only places drawn whole (a shape), the rest faint; only: the
+ * keys marked on the keyboard (MIDI); aims: Set of pitch classes to land on, big and ringed, with the others small;
+ * ahead: [{ pc, name }], where the next chord's notes to land on are, as dashed rings.
+ */
+export function neckSvg(o, base, notes, { first = null, strong = null, only = null, aims = null, ahead = [] } = {}) {
+  const text = n => (o.show === 'name' ? n.name : n.iv), bass = o.inst === 'bass', tuning = bass ? BASS_TUNING : TUNING, L = tuning.length - 1, kinds = new Map(notes.map(n => [n.pc, n]));
+  if (o.inst === 'keys') {
+    const as = { rest: 'root', chord: 'chord', guide: 'chord', color: 'tension', pull: 'tension', avoid: 'scale' }, marks = new Map();
+    for (const m of only || Array.from({ length: 36 }, (_, i) => 48 + i)) { const n = kinds.get(mod(m, 12)); if (n) marks.set(m, { role: aims ? (aims.has(n.pc) ? 'root' : 'scale') : as[n.kind], label: text(n) }); }
+    const { svg, W, H } = pianoSvg({ from: 36, to: 83, marks, W: 1000, H: 190 });
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`${base.name} on the keyboard`)}" style="--c:${base.color}">${svg}</svg>`;
+  }
+  const W = 1000, OPEN = 46, TOP = 18, GAP = bass ? 50 : 34, fw = (W - OPEN - 8) / FRETS, H = TOP + L * GAP + 40;
+  const X = x => (o.lefty ? W - x : x), cx = f => X(f ? OPEN + (f - 0.5) * fw : OPEN / 2), cy = s => TOP + (L - s) * GAP, p = [];
+  p.push(`<rect x="${Math.min(X(OPEN), X(W - 8))}" y="${TOP - 12}" width="${W - OPEN - 8}" height="${L * GAP + 24}" rx="6" class="hmwood"/>`);
+  for (let f = 1; f <= FRETS; f++) p.push(`<line x1="${X(OPEN + f * fw)}" x2="${X(OPEN + f * fw)}" y1="${TOP - 12}" y2="${TOP + L * GAP + 12}" class="hmfret"/><text x="${cx(f)}" y="${H - 6}" class="hmfretno${MARKS.includes(f) ? ' mark' : ''}">${f}</text>`);
+  p.push(`<line x1="${X(OPEN)}" x2="${X(OPEN)}" y1="${TOP - 12}" y2="${TOP + L * GAP + 12}" class="hmnut"/>`);
+  for (let s = 0; s <= L; s++) p.push(`<line x1="${X(4)}" x2="${X(W - 8)}" y1="${cy(s)}" y2="${cy(s)}" class="hmstring" style="stroke-width:${(bass ? 4.2 - s * 0.6 : 2.6 - s * 0.32).toFixed(2)}"/>`);
+  tuning.forEach((open, s) => { for (let f = 0; f <= FRETS; f++) {
+    const pc = mod(open + f, 12), n = kinds.get(pc), to = ahead.find(a => a.pc === pc);
+    if (to) p.push(`<g class="hmdot phr next${n ? ' over' : ''}"><circle cx="${cx(f)}" cy="${cy(s)}" r="${n ? 18.5 : 12}"/>${n ? '' : `<text x="${cx(f)}" y="${cy(s)}">${esc(to.name)}</text>`}</g>`);
+    if (!n) continue;
+    if (strong && !strong.has(`${s}.${f}`)) { p.push(`<g class="hmdot ghost chord"><circle cx="${cx(f)}" cy="${cy(s)}" r="8"/></g>`); continue; }
+    const big = aims ? aims.has(pc) : STRONG.includes(n.kind) || !!strong;
+    p.push(`<g class="hmdot feel ${n.kind}${pc === first ? ' arproot' : ''}${aims ? (big ? ' aim' : ' rest2') : ''}"><circle cx="${cx(f)}" cy="${cy(s)}" r="${big ? 15 : 12}"/><text x="${cx(f)}" y="${cy(s)}"${big ? '' : ' style="font-size:11.5px"'}>${esc(text(n))}</text></g>`);
+  } });
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`${base.name} on the neck`)}" style="--c:${base.color}">${p.join('')}</svg>`;
+}
+
 export class ImprovView {
   constructor(host) {
     this.host = host; this.open = false;
@@ -86,34 +118,12 @@ export class ImprovView {
       </div>`;
     if (key) this.box.querySelector(key)?.focus();
   }
-  /** The idea on the neck: the notes of the chord big, the others small, each in the colour of what it does over the
-   *  chord, the idea's own root ringed; an inversion as a shape, with the chord's notes faint around it. */
+  /** The idea on the neck, the idea's own root ringed; an inversion as a shape, with the chord's notes faint around it. */
   neck({ h, cur, base, k, on }) {
-    const o = h.o, text = n => (o.show === 'name' ? n.name : n.iv), bass = o.inst === 'bass', tuning = bass ? BASS_TUNING : TUNING, L = tuning.length - 1;
-    const kinds = new Map(k === 'inv' ? arpeggiosFor(base)[0].notes.map(n => [n.pc, n]) : on.notes.map(n => [n.pc, n])), first = k === 'inv' ? on.bass.pc : on.notes[0].pc;
-    if (o.inst === 'keys') {
-      const as = { rest: 'root', chord: 'chord', guide: 'chord', color: 'tension', pull: 'tension', avoid: 'scale' }, marks = new Map();
-      if (k === 'inv') { const v = voicing(on.chord.tones.map(t => t.pc), on.bass.pc); for (const m of [v.bass, ...v.notes]) { const n = kinds.get(mod(m, 12)); if (n) marks.set(m, { role: as[n.kind], label: text(n) }); } }
-      else for (let m = 48; m <= 83; m++) { const n = kinds.get(m % 12); if (n) marks.set(m, { role: as[n.kind], label: text(n) }); }
-      const { svg, W, H } = pianoSvg({ from: 36, to: 83, marks, W: 1000, H: 190 });
-      return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`${base.name} on the keyboard`)}" style="--c:${base.color}">${svg}</svg>`;
-    }
-    const W = 1000, OPEN = 46, TOP = 18, GAP = bass ? 50 : 34, fw = (W - OPEN - 8) / FRETS, H = TOP + L * GAP + 40;
-    const X = x => (o.lefty ? W - x : x), cx = f => X(f ? OPEN + (f - 0.5) * fw : OPEN / 2), cy = s => TOP + (L - s) * GAP, p = [];
-    p.push(`<rect x="${Math.min(X(OPEN), X(W - 8))}" y="${TOP - 12}" width="${W - OPEN - 8}" height="${L * GAP + 24}" rx="6" class="hmwood"/>`);
-    for (let f = 1; f <= FRETS; f++) p.push(`<line x1="${X(OPEN + f * fw)}" x2="${X(OPEN + f * fw)}" y1="${TOP - 12}" y2="${TOP + L * GAP + 12}" class="hmfret"/><text x="${cx(f)}" y="${H - 6}" class="hmfretno${MARKS.includes(f) ? ' mark' : ''}">${f}</text>`);
-    p.push(`<line x1="${X(OPEN)}" x2="${X(OPEN)}" y1="${TOP - 12}" y2="${TOP + L * GAP + 12}" class="hmnut"/>`);
-    for (let s = 0; s <= L; s++) p.push(`<line x1="${X(4)}" x2="${X(W - 8)}" y1="${cy(s)}" y2="${cy(s)}" class="hmstring" style="stroke-width:${(bass ? 4.2 - s * 0.6 : 2.6 - s * 0.32).toFixed(2)}"/>`);
-    let shape = null;
-    if (k === 'inv' && !bass) { const all = shapes(on.chord); shape = all[nearestShape(all, cur.list?.[cur.k]?.frets)] || null; }
-    const strong = shape ? new Set(shape.notes.map(n => `${n.string}.${n.fret}`)) : null;
-    tuning.forEach((open, s) => { for (let f = 0; f <= FRETS; f++) {
-      const n = kinds.get(mod(open + f, 12)); if (!n) continue;
-      if (strong && !strong.has(`${s}.${f}`)) { p.push(`<g class="hmdot ghost chord"><circle cx="${cx(f)}" cy="${cy(s)}" r="8"/></g>`); continue; }
-      const big = STRONG.includes(n.kind) || !!strong;
-      p.push(`<g class="hmdot feel ${n.kind}${n.pc === first ? ' arproot' : ''}"><circle cx="${cx(f)}" cy="${cy(s)}" r="${big ? 15 : 12}"/><text x="${cx(f)}" y="${cy(s)}"${big ? '' : ' style="font-size:11.5px"'}>${esc(text(n))}</text></g>`);
-    } });
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`${base.name} on the neck`)}" style="--c:${base.color}">${p.join('')}</svg>`;
+    const o = h.o; if (k !== 'inv') return neckSvg(o, base, on.notes, { first: on.notes[0].pc });
+    const v = voicing(on.chord.tones.map(t => t.pc), on.bass.pc); let shape = null;
+    if (o.inst !== 'bass') { const all = shapes(on.chord); shape = all[nearestShape(all, cur.list?.[cur.k]?.frets)] || null; }
+    return neckSvg(o, base, arpeggiosFor(base)[0].notes, { first: on.bass.pc, only: [v.bass, ...v.notes], strong: shape && new Set(shape.notes.map(n => `${n.string}.${n.fret}`)) });
   }
   /** The idea chosen, over the chord: the chord, then the scale or the arpeggio going up; an inversion is played as it is
    *  and then as an arpeggio from its bass, into the next chord when there is one. */

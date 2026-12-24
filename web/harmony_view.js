@@ -17,7 +17,8 @@
 // the progression goes round and you play the root, the 3rd or the 7th of each chord on its beat 1, heard from the
 // GP-5 like the tuner hears it and timed by the Study page's onset detector. The melody's theory is in melody.js.
 // "What to play over it" (improv_view.js) puts it all in one place for the chord shown: its function, every scale,
-// arpeggio and inversion that fits, from the safest to the most tense, each with the reason.
+// arpeggio and inversion that fits, from the safest to the most tense, each with the reason. "Training" (train_view.js)
+// takes one idea at a time over the progression shown, in a language (jazz, blues, rock and pop, modal), rung by rung.
 // Rhythm: a chord of My sequence lasts half a bar, one bar or two; "Comping" chooses how the chords are played (beats
 // 1 and 3, quarters, 3-3-2, anticipation, bossa…) here and on the Looper; the phrase moves at a rhythm level (quarters
 // up to syncopation and swing). The "Rhythm" view writes the progression as a slash chart and "Sheet music" writes
@@ -26,11 +27,11 @@ import { FIELDS, chordOf, fieldChords, PROGRESSIONS, progressionChords, progress
 import { voicing, voicings, chordEvents, midiName } from './keys.js?v=1.14.0';
 import { pianoSvg } from './piano.js?v=1.14.0';
 import { feelings, guideLines, superArpeggios, superArpeggio, arpeggioLine, phrase, fingering, MODE_INFO, degreeName } from './melody.js?v=1.14.0';
-import { NoteFollower } from './ear.js?v=1.14.0';
-import { detectPitch, noteOf } from './tuner.js?v=1.14.0';
+import { hearGuitar } from './guitar.js?v=1.14.0';
 import { COMPS, compOf, LEVELS, levelOf, slotsOf, wholeBars, totalBeats, slotAt, compHits, arrange, looperBars, keySignature, TPB, BAR } from './rhythm.js?v=1.14.0';
 import { scoreSvg } from './score.js?v=1.14.0';
 import { ImprovView } from './improv_view.js?v=1.14.0';
+import { TrainView } from './train_view.js?v=1.14.0';
 
 const KEY = 'frost.harmony', MINE = 'mine', MAX_SEQ = 16, UNDO = 40;
 const FRETS = 15, MARKS = [3, 5, 7, 9, 15];
@@ -46,12 +47,7 @@ const MVIEWS = [['feel', 'Feel', 'Every note of the scale, one colour per feelin
 // How long a chord of My sequence lasts, in beats (4/4): half a bar, a bar, two bars.
 const DURS = [[2, '½', 'Half a bar (2 beats)'], [4, '1', 'One bar'], [8, '2', 'Two bars']];
 // The practice: the note on the chord's beat 1, within this many ms of it, is on time.
-const ON_TIME_MS = 70, SENS = [{ floor: 0.02, rise: 14 }, { floor: 0.01, rise: 12 }, { floor: 0.005, rise: 10 }, { floor: 0.0025, rise: 8 }, { floor: 0.0012, rise: 7 }];
-const onsetLoaded = new WeakSet();
-/** The Study page's guitar calibration (ms) and sensitivity, when made with the current note finder. */
-function studyTiming() {
-  try { const t = JSON.parse(localStorage.getItem('frost.study.timing') || '{}') || {}; return { offset: t.ear === 2 ? Number(t.offset?.guitar) || 0 : 0, sens: SENS[t.sens] ?? SENS[2] }; } catch { return { offset: 0, sens: SENS[2] }; }
-}
+const ON_TIME_MS = 70;
 const AIMS = [['1', 'Root'], ['3', '3rd'], ['7', '7th']];
 const FEEL_NAMES = [['rest', 'rests'], ['chord', 'chord'], ['guide', 'leans on'], ['color', 'colour'], ['pull', 'pulls'], ['avoid', 'clashes']];
 /** The note to practise over a chord: its root, its 3rd (the root of a sus chord) or its 7th (the scale's, on a triad). */
@@ -115,7 +111,7 @@ export class HarmonyView {
     this.barShape = {};              // ready progressions: "chart id.bar" → the shape chosen for that bar
     this.shownFrets = null;          // the shape on the neck now: the next chord's shape is the nearest to it
     this.undo = { major: [], minor: [] };
-    this.build(); this.improv = new ImprovView(this); this.render();
+    this.build(); this.improv = new ImprovView(this); this.train = new TrainView(this); this.render();
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.o)); } catch { /* private mode */ } }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
@@ -137,6 +133,7 @@ export class HarmonyView {
         <div class="hmprogs" role="group" aria-label="Progressions" data-role="progs"></div>
         <div class="hmstrip" data-role="strip"></div>
         <label class="hmcomp"><span class="ctllabel">Comping</span><select data-role="comp">${COMPS.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></label>
+        <button class="btn ghost small hmlisten" type="button" data-role="train" title="One idea at a time over this progression, from one chord alone to all of them, in jazz, blues, rock or modal">Training</button>
         <button class="btn ghost small hmlisten" type="button" data-role="listen" title="The progression once, piano and bass, at the Looper's tempo">Listen</button>
         <button class="btn primary small hmloop" type="button" data-role="loop" title="Drums and a loop as long as the progression, on the Looper. While it plays, the bar's chord lights up here and on the neck.">Loop it</button>
         <div class="hmsaved" data-role="saved" role="dialog" aria-label="Saved sequences" hidden>
@@ -160,6 +157,7 @@ export class HarmonyView {
     this.q('hear').onclick = () => { this.o.hear = !this.o.hear; this.changed(); };
     this.q('comp').onchange = e => { this.o.comp = e.target.value; this.changed(); };
     this.q('listen').onclick = () => (this.playback ? this.stopListen() : this.listen());
+    this.q('train').onclick = () => this.train.show();
     this.q('lefty').onchange = e => { this.o.lefty = e.target.checked; this.changed(); };
     // Loop it, then the same button stops the Looper while it plays the progression, and plays it again once stopped
     // (with whatever was recorded over it: the progression is not placed again).
@@ -184,7 +182,7 @@ export class HarmonyView {
       if (this.score && z && (Math.abs(b.clientWidth - z[0]) > 2 || Math.abs(b.clientHeight - z[1]) > 2)) this.render();
     }).observe(this.q('neck'));
   }
-  changed() { this.stopListen(true); this.stopPractice(true); this.save(); this.render(); }
+  changed() { this.stopListen(true); this.stopPractice(true); this.train.stop(true); this.save(); this.render(); }
   /** A key chosen elsewhere (the Study page's circle of fifths): shown here with its chords. */
   setKey(tonic, field) {
     this.o.tonic = ((tonic % 12) + 12) % 12; this.o.field = field === 'minor' ? 'minor' : 'major';
@@ -555,7 +553,7 @@ export class HarmonyView {
     const guide = this.q('guide');
     guide.innerHTML = facts + live;
     guide.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => (b.dataset.act === 'improv' ? this.improv.show() : this.setShape(cur.k + (b.dataset.act === 'next' ? 1 : -1))); });
-    this.improv.render();
+    this.improv.render(); this.train.render();
     this.renderSaved();
   }
   /** Under the progression, by tab: the chords that usually follow the one shown, with the reason; its embellishments,
@@ -712,35 +710,14 @@ export class HarmonyView {
   async practise() {
     const sound = this.hooks.sound, bars = this.bars(); if (!sound || this.practice) return;
     if (!bars.length) { this.hooks.toast?.('Choose a progression or build My sequence first.', 'bad'); return; }
-    let inp; try { inp = await sound.input(); } catch (e) { this.hooks.toast?.(`The guitar could not be heard: ${e.message || e}`, 'bad'); return; }
-    this.stopListen(true); sound.stopAll();
     const chords = bars.map(b => b.chord), n = chords.length, laps = n > 8 ? 2 : 4, one = this.slots(bars), round = totalBeats(one);
     const slots = []; for (let l = 0; l < laps; l++) for (const s of one) slots.push({ i: l * n + s.i, start: l * round + s.start, beats: s.beats });
     const vo = voicings(chords), bpm = this.hooks.tempo?.() || 100;
     const music = arrange({ slots, voicings: Array.from({ length: laps }, () => vo).flat(), comp: compOf(this.o.comp), bpm });
-    const ctx = inp.ctx, an = ctx.createAnalyser(), sink = ctx.createGain(); an.fftSize = 2048; sink.gain.value = 0;
-    inp.source.connect(an); an.connect(sink); sink.connect(ctx.destination);
-    const timing = studyTiming(), lag = inp.inLatency + (ctx.outputLatency || 0) + (ctx.baseLatency || 0);
-    let node = null;
-    try {
-      if (!onsetLoaded.has(ctx)) { await ctx.audioWorklet.addModule(new URL('./onset_worklet.js?v=1.14.0', import.meta.url)); onsetLoaded.add(ctx); }
-      node = new AudioWorkletNode(ctx, 'terror-onset', { numberOfInputs: 1, numberOfOutputs: 1 });
-      inp.source.connect(node); node.connect(sink);
-      node.port.postMessage({ ...timing.sens, holdMs: Math.max(50, Math.min(200, 0.45 * music.beatS * 1000)) });
-    } catch { node = null; }                         // without the attacks, the time is read from the pitch (later)
-    const P = this.practice = { n, laps, at: -1, chords, want: chords.map(c => aimOf(c, this.o.aim)), results: new Array(n * laps).fill(null), errs: [], onsets: [], inp, an, sink, node, music };
-    const buf = new Float32Array(an.fftSize), follow = new NoteFollower(3);
-    if (node) node.port.onmessage = ({ data }) => {
-      if (data.onset === undefined || this.practice !== P) return;
-      P.onsets.push(data.onset - lag - timing.offset / 1000); if (P.onsets.length > 32) P.onsets.shift();
-      follow.last = null;                            // the same note played again counts again
-    };
-    P.timer = setInterval(() => {
-      an.getFloatTimeDomainData(buf);
-      const hz = detectPitch(buf, ctx.sampleRate), x = hz ? noteOf(hz) : null, m = follow.push(x && x.midi >= 38 && x.midi <= 90 ? x.midi : null);
-      if (m === null || this.practice !== P || !P.run?.ctx) return;
-      const now = ctx.currentTime, attack = [...P.onsets].reverse().find(t => t <= now && t >= now - 0.5);
-      const rel = (attack ?? now - lag - timing.offset / 1000 - 0.1) - P.run.t0;
+    const P = { n, laps, at: -1, chords, want: chords.map(c => aimOf(c, this.o.aim)), results: new Array(n * laps).fill(null), errs: [], music };
+    const heard = (m, at) => {
+      if (this.practice !== P || !P.run?.ctx) return;
+      const rel = at - P.run.t0;
       // the chord it is for: the last one started, or the next one when it starts less than half a beat later
       let j = -1; for (let k = 0; k < music.marks.length && music.marks[k].at <= rel + music.beatS / 2; k++) j = k;
       if (j < 0) return;
@@ -750,7 +727,9 @@ export class HarmonyView {
         P.errs[j] = err; P.results[j] = Math.abs(err) <= ON_TIME_MS ? 'ok' : err < 0 ? 'early' : 'late';
       } else if (!was) P.results[j] = 'wrong';
       if (P.results[j] !== was) this.render();
-    }, 40);
+    };
+    try { P.ear = await hearGuitar(sound, heard, { holdMs: 0.45 * music.beatS * 1000 }); } catch (e) { this.hooks.toast?.(`The guitar could not be heard: ${e.message || e}`, 'bad'); return; }
+    this.stopListen(true); sound.stopAll(); this.practice = P;
     P.run = sound.sequence(music, {
       onMark: i => {
         if (this.practice !== P) return;
@@ -765,10 +744,7 @@ export class HarmonyView {
   /** Ends the practice (done: it went to the end, so the score is told). */
   stopPractice(quiet = false, done = false) {
     const P = this.practice; if (!P) return;
-    this.practice = null; P.run?.stop(); clearInterval(P.timer);
-    try { P.inp.source.disconnect(P.an); P.an.disconnect(); P.sink.disconnect(); } catch { /* gone */ }
-    if (P.node) { try { P.node.port.onmessage = null; P.inp.source.disconnect(P.node); P.node.disconnect(); } catch { /* gone */ } }
-    P.inp.close();
+    this.practice = null; P.run?.stop(); P.ear.close();
     if (done) {
       if (P.at >= 0 && !P.results[P.at]) P.results[P.at] = 'miss';
       const N = P.results.length, right = P.results.filter(r => r === 'ok' || r === 'early' || r === 'late').length, onTime = P.results.filter(r => r === 'ok').length;

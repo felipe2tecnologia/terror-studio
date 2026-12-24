@@ -662,6 +662,35 @@ chord does not have becomes that chord's own scale, or its own arpeggio. ‹ and
 the arrow keys) change the chord, and while the Looper plays the window follows the
 bar. Esc closes it.
 
+### Training
+
+**Training**, beside Listen, teaches improvising over the progression shown, any of
+them or My sequence, one idea at a time:
+
+- **Language**: Jazz (the chords rule: 3rd and 7th, arpeggios, approach notes,
+  tensions), Blues (the phrase rules: pentatonic, blue notes, call and response),
+  Rock and pop (the melody rules: pentatonic of the key, resting on the chord's note,
+  motifs) or Modal (the colour rules: the note of the mode, space, motifs). Each one
+  has its own ideas, in order, and its own drums.
+- **Rungs**: one chord alone, then each change back and forth, then the whole
+  progression with only one chord to play, then all of it with the chords lasting less
+  each time. In a form (8 bars or more, like the 12-bar blues) the time is part of the
+  music, so it gets faster instead.
+- **▶ Train** plays piano, bass and drums, and the neck shows only the idea's notes,
+  the ones to land on ringed. **▶ Hear an example** plays one over the same rung.
+
+With **Hear the guitar** on (the GP-5 by USB, one note at a time) each round is
+judged: 4 of 5 passes. Without it, the page asks if it came out. **Go on by itself**
+starts the next rung when a round passes, and the same one when it does not.
+
+What came out comes back on another day (after 1, 3, 7, 21 and 60 days): the yellow
+button **Play again today** opens it. Only what comes out again on another day is kept
+(green). The record is saved in this browser only.
+
+The order of the ideas inside each language is tradition and this site's own choice, and
+so are the 4 of 5 and the number of days. What studies with musicians do support is
+coming back to a passage on another day.
+
 ### Melody
 
 **Melody** is the theory for playing over the chords.

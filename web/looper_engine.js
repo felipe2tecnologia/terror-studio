@@ -26,7 +26,7 @@ const MAX_STEPS = 128, FADE = 96, MIN_LOOP_S = 0.25, MAX_LOOP_S = 600;
 const LIMIT = 0.97, LIMIT_RELEASE_S = 0.12;
 // The acoustic kit's level per piece (each sound is stored with its peak at -1 dBFS), so the kick and snare lead and the
 // cymbals sit under them, near the synthesized kit's balance.
-const KIT_GAIN = [1, 0.85, 0.5, 0.42, 0.6, 0.45, 0.75, 0.7, 0.6];
+export const KIT_GAIN = [1, 0.85, 0.5, 0.42, 0.6, 0.45, 0.75, 0.7, 0.6];
 const mod = (a, n) => ((a % n) + n) % n;
 
 // The mixer: vol (linear, 0 to 2 = +6 dB), pan (-1 left to 1 right, a balance) and solo; a soloed track (or the drums)
