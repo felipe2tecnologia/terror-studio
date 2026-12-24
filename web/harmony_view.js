@@ -16,6 +16,8 @@
 // the progression (a chord note on each beat 1, an approach into the next one; played over the chords) and a practice:
 // the progression goes round and you play the root, the 3rd or the 7th of each chord on its beat 1, heard from the
 // GP-5 like the tuner hears it and timed by the Study page's onset detector. The melody's theory is in melody.js.
+// "What to play over it" (improv_view.js) puts it all in one place for the chord shown: its function, every scale,
+// arpeggio and inversion that fits, from the safest to the most tense, each with the reason.
 // Rhythm: a chord of My sequence lasts half a bar, one bar or two; "Comping" chooses how the chords are played (beats
 // 1 and 3, quarters, 3-3-2, anticipation, bossa…) here and on the Looper; the phrase moves at a rhythm level (quarters
 // up to syncopation and swing). The "Rhythm" view writes the progression as a slash chart and "Sheet music" writes
@@ -28,6 +30,7 @@ import { NoteFollower } from './ear.js?v=1.14.0';
 import { detectPitch, noteOf } from './tuner.js?v=1.14.0';
 import { COMPS, compOf, LEVELS, levelOf, slotsOf, wholeBars, totalBeats, slotAt, compHits, arrange, looperBars, keySignature, TPB, BAR } from './rhythm.js?v=1.14.0';
 import { scoreSvg } from './score.js?v=1.14.0';
+import { ImprovView } from './improv_view.js?v=1.14.0';
 
 const KEY = 'frost.harmony', MINE = 'mine', MAX_SEQ = 16, UNDO = 40;
 const FRETS = 15, MARKS = [3, 5, 7, 9, 15];
@@ -112,7 +115,7 @@ export class HarmonyView {
     this.barShape = {};              // ready progressions: "chart id.bar" → the shape chosen for that bar
     this.shownFrets = null;          // the shape on the neck now: the next chord's shape is the nearest to it
     this.undo = { major: [], minor: [] };
-    this.build(); this.render();
+    this.build(); this.improv = new ImprovView(this); this.render();
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.o)); } catch { /* private mode */ } }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
@@ -539,6 +542,7 @@ export class HarmonyView {
     const scoreShown = melody ? o.mview === 'score' : o.view === 'rhythm';
     const facts = `
       <span class="hmnow" style="--c:${chord.color}" data-i18n-skip>${esc(chord.name)}</span>
+      <button type="button" class="btn primary small hmimpbtn" data-act="improv" title="What this chord does, and every scale, arpeggio and inversion that fits over it, with the reason">What to play over it</button>
       ${melody || scoreShown ? '' : `<span class="hmfact"><span>Degree</span> <b data-i18n-skip>${esc(chord.label)}</b></span>
       <span class="hmfact"><span>Arpeggio</span> <b data-i18n-skip>${chord.tones.map(n => esc(n.name)).join(' ')}</b></span>`}
       ${scoreShown ? (melody ? `<span class="hmfact"><span>Scale</span> <b data-i18n-skip>${esc(chord.root.name)}</b> <span class="hmmode">${esc(chord.scale.mode)}</span></span>` : '') + rhythmFacts
@@ -550,7 +554,8 @@ export class HarmonyView {
       : '<span class="hmhint">Loop it, then play over it: the neck follows the bar.</span>';
     const guide = this.q('guide');
     guide.innerHTML = facts + live;
-    guide.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => this.setShape(cur.k + (b.dataset.act === 'next' ? 1 : -1)); });
+    guide.querySelectorAll('[data-act]').forEach(b => { b.onclick = () => (b.dataset.act === 'improv' ? this.improv.show() : this.setShape(cur.k + (b.dataset.act === 'next' ? 1 : -1))); });
+    this.improv.render();
     this.renderSaved();
   }
   /** Under the progression, by tab: the chords that usually follow the one shown, with the reason; its embellishments,
@@ -674,17 +679,19 @@ export class HarmonyView {
     sound.play([...chordEvents(v, 0, 3, 0.5), ...up.map((midi, i) => ({ at: 0.5 + i * 0.24, midi, dur: i === up.length - 1 ? 1.2 : 0.3, kind: 'lead' }))]).catch(() => {});
   }
   /** The same idea over every chord of the progression (or over the chord shown, on its own), with the comping chosen. */
-  playArpeggio() {
+  playArpeggio() { if (this.playback) this.stopListen(); else this.playOver('arp', (bases, beats) => arpeggioLine(bases, beats, this.o.arp)); }
+  /** The progression with `line(chords, beats)` over it, the bar lit as it sounds; `tag` marks who plays (the button that
+   *  stops it) and `change` may alter each chord (an inversion). */
+  playOver(tag, line, change = c => c) {
     const sound = this.hooks.sound; if (!sound) return;
-    if (this.playback) { this.stopListen(); return; }
     const bars = this.bars(), follow = this.pick.from === 'bar' && bars.length > 0, beats = follow ? this.lengths(bars) : [4];
     const chords = follow ? bars.map(b => b.chord) : [this.current.chord], bases = follow ? bars.map(b => b.base) : [this.current.base];
     this.stopPractice(true); sound.stopAll();
-    const music = arrange({ slots: slotsOf(beats), voicings: voicings(chords), comp: compOf(this.o.comp), melody: arpeggioLine(bases, beats, this.o.arp), bpm: this.hooks.tempo?.() || 100 });
+    const music = arrange({ slots: slotsOf(beats), voicings: voicings(chords.map(change)), comp: compOf(this.o.comp), melody: line(bases, beats), bpm: this.hooks.tempo?.() || 100 });
     const run = sound.sequence(music, {
       onMark: i => { if (this.playback === run && follow) { this.pick = { from: 'bar', i }; this.render(); } },
       onEnd: () => { if (this.playback === run) { this.playback = null; this.render(); } } });
-    run.arp = true; this.playback = run; this.render();
+    run[tag] = true; this.playback = run; this.render();
   }
   playPhrase() {
     const sound = this.hooks.sound; if (!sound) return;

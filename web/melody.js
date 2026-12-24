@@ -155,12 +155,13 @@ export function superArpeggios(chord) {
 export function superArpeggio(chord, id) { const list = superArpeggios(chord); return list.find(a => a.id === id) || list[0] || null; }
 /**
  * The same idea over a progression, to be heard: eighths going up the arpeggio to its octave and back down, each chord
- * starting as near as it can to where the one before started: [{ bar, start, dur (ticks), midi, pc, name, iv }].
+ * starting as near as it can to where the one before started: [{ bar, start, dur (ticks), midi, pc, name, iv }]. pick:
+ * the arpeggio for a chord, when it is not one of superArpeggios.
  */
-export function arpeggioLine(chords, beats, id) {
+export function arpeggioLine(chords, beats, id, pick = c => superArpeggio(c, id)) {
   let near = 60; const out = [];
   for (const { i, start, beats: n } of slotsOf(beats)) {
-    const a = superArpeggio(chords[i], id); if (!a) continue;
+    const a = pick(chords[i]); if (!a) continue;
     let root = near + mod(a.notes[0].pc - near + 6, 12) - 6; if (root < 52) root += 12; if (root > 67) root -= 12;
     near = root;
     const up = a.notes.map(x => ({ ...x, midi: root + mod(x.pc - a.notes[0].pc, 12) })), top = { ...up[0], midi: root + 12 };

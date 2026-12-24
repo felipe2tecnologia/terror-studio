@@ -1741,6 +1741,31 @@ p.tmnone { margin: 0; font-size: 12px; }
 .hmmelfact b { color: #fff; font-weight: 800; font-size: 13px; }
 .hmmelfact small { font-weight: 700; color: var(--muted); }
 .hmgl small { color: var(--f-guide); }
+.hmimpbtn { height: 30px; padding: 0 12px; font-size: 12px; }
+/* "What to play over it": the neck, the reason for the idea chosen, and the lists, all inside the window */
+.lpdialog.imp { max-width: 1240px; height: 100%; max-height: 860px; gap: 8px; }
+.imp .impwhere { font: 700 12.5px var(--head); color: var(--muted); } .imp .impwhere b { color: #fff; }
+.imp .impneck { flex: 1 1 0; min-height: 90px; height: auto; margin: 0; }
+.imp .impneck svg { width: 100%; height: 100%; }
+.impwhy { flex: none; padding: 8px 12px; border-radius: 10px; background: #ffffff0a; border: 1px solid var(--rig-line); }
+.imptitle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; font: 700 13px var(--head); color: var(--muted); } .imptitle > b { font-size: 15px; font-weight: 800; color: #fff; }
+.impfacts { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; margin-left: 10px; font-size: 12px; } .impfacts b { color: #fff; } .impstar { color: var(--f-rest); }
+.impwhy p, .impfn p { margin: 4px 0 0; font-size: 13px; line-height: 1.4; color: #dfe7f0; }
+.impcols { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.impcols section { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.impcols h3 { margin: 0 0 1px; font: 800 11px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); } .impcols h3:not(:first-child) { margin-top: 6px; }
+.impfn { padding: 7px 10px; border-radius: 9px; border-left: 4px solid var(--k); background: #ffffff0a; } .impfn > b { font: 800 14px var(--head); color: var(--k); } .impfn p { font-size: 12px; margin-top: 2px; }
+.impfn.T { --k: var(--f-rest); } .impfn.S { --k: var(--f-guide); } .impfn.D { --k: var(--f-avoid); }
+.improw { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid transparent; background: #ffffff0a; font: 700 12.5px var(--head); color: #dfe7f0; white-space: nowrap; overflow: hidden; }
+.improw i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--l); } .improw > b { color: #fff; font-weight: 800; }
+.improw > span { overflow: hidden; text-overflow: ellipsis; } .improw em { flex: none; font: 700 10px var(--head); color: var(--f-rest); }
+.improw small { flex: none; margin-left: auto; font: 700 10.5px var(--head); color: var(--muted); }
+.improw:hover { background: #ffffff1c; } .improw:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.improw[aria-pressed="true"] { border-color: var(--l); background: color-mix(in srgb, var(--l) 24%, #0b1320); } .improw[aria-pressed="true"] small { color: #fff; }
+.lv1 { --l: var(--f-chord); } .lv2 { --l: var(--f-color); } .lv3 { --l: var(--f-pull); }
+.implv { font: 800 11px var(--head); font-style: normal; padding: 2px 8px; border-radius: 99px; background: var(--l); color: #0b1320; }
+.impkey { margin: auto 0 0; padding-top: 6px; }
+@media (max-width: 1180px) { .impwhy p { font-size: 12.5px; } .improw small { font-size: 9.5px; } }
 .hmarps { display: inline-flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .hmarp { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 9px; border-radius: 8px; border: 1.5px solid var(--f-chord); background: color-mix(in srgb, var(--f-chord) 10%, #0b1320); white-space: nowrap; }
 .hmarp b { font: 800 13px/1.1 var(--head); color: #fff; }

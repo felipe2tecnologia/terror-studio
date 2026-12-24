@@ -637,6 +637,31 @@ inversion:
 On the neck, the added notes are white dots with a ring in the degree's colour,
 in **Shapes** and in the arpeggio of **Scale**.
 
+### What to play over it
+
+**What to play over it**, beside the chord's name under the neck, opens a window about
+the chord shown, from any tab:
+
+- **Function**: tonic, subdominant or dominant, and which notes make it so (over G7
+  in C: B and F are a tritone, B goes up to C and F goes down to E). Borrowed chords,
+  secondary dominants and the I7 and IV7 of the blues have their own reason.
+- **Scales**: every one that fits over the chord, each with its formula and the
+  reason. The list looks at the next chord too: a dominant that resolves gets the
+  altered scale, one that stays gets the Lydian dominant.
+- **Arpeggios**: the chord's own and the ones of other chords, with what the two
+  make together (C#m7(b5) over A7 = A7(9)).
+- **Inversions**: what each one is for and where its bass goes in the next chord;
+  a ★ marks the bass that moves by step.
+
+The dot says how far an idea goes: **Safe** (nothing clashes), **Colour** (a note to
+pass through, or one that changes the mood) and **Tension** (made to resolve). Click
+an idea to hear it over the chord and see it on the neck, the bass or the keyboard,
+each note in the colours of Melody and the idea's own root with a white ring.
+**▶ Over the progression** plays the same idea over every chord, once; an idea a
+chord does not have becomes that chord's own scale, or its own arpeggio. ‹ and › (or
+the arrow keys) change the chord, and while the Looper plays the window follows the
+bar. Esc closes it.
+
 ### Melody
 
 **Melody** is the theory for playing over the chords.
