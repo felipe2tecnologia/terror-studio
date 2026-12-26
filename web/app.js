@@ -27,6 +27,7 @@ import { startWelcome } from './welcome.js?v=1.14.0';
 import { Tone3000View } from './tone3000_view.js?v=1.14.0';
 import { clientId as tone3000Key } from './tone3000.js?v=1.14.0';
 import { SpectrumView } from './spectrum.js?v=1.14.0';
+import { keepOffline, offlinePanel } from './offline.js?v=1.14.0';
 
 export const VERSION = '1.14.0';
 const $ = id => document.getElementById(id);
@@ -273,6 +274,7 @@ const diagnosticHooks = {
   controller: () => controller?.diagnostic?.() ?? null,
   looper: () => ({ mode: looper.mode, running: looper.running, drums: !!looper.state?.drumMode, audio: !!looper.ctx }),
 };
+keepOffline({ toast, note: offlinePanel($('offline-panel')) });
 for (const id of ['diag-open', 'diag-open-controller']) { const b = $(id); if (b) b.onclick = () => openDiagnostic(diagnosticHooks, toast); }
 // The Community page: a loop opens in the Looper to be recorded over; a preset, amp model or cabinet goes through the
 // same import as a file chosen on the Presets or NAMs & IRs page.

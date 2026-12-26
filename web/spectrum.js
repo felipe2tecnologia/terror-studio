@@ -8,8 +8,8 @@ export const FMIN = 20, FMAX = 20000, DB_MIN = -100, DB_MAX = -10, POINTS = 256;
 export const BANDS = [['Lows', 20, 250], ['Mids', 250, 2000], ['Highs', 2000, 6000], ['Air', 6000, 20000]];
 export const GRID = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const GP5 = /GP-5|Open FW|OpenGP5/i;
 import { isEq, responseDb, handlesOf, moveHandle, EQ_TYPES } from './eq_curve.js?v=1.14.0';
+import { openGuitar } from './guitar_input.js?v=1.14.0';
 /** The EQ curve's own scale: 0 dB in the middle of the plot, +/-18 dB near its edges. */
 export const EQ_RANGE = 18;
 export const eqY = (db, h) => h * (0.5 - 0.42 * Math.max(-EQ_RANGE, Math.min(EQ_RANGE, db)) / EQ_RANGE);
@@ -157,12 +157,7 @@ export class SpectrumView {
       else {
         if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot capture audio. Use Chrome or Edge on a computer.');
         const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
-        let stream = await navigator.mediaDevices.getUserMedia({ audio: raw });
-        const gp5 = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && GP5.test(d.label));
-        if (gp5 && stream.getAudioTracks()[0]?.getSettings().deviceId !== gp5.deviceId) {   // the default input was not the GP-5
-          stream.getTracks().forEach(t => t.stop());
-          stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, deviceId: { exact: gp5.deviceId } } });
-        }
+        const stream = await openGuitar('', raw);
         this.stream = stream; this.input = stream.getAudioTracks()[0]?.label || '';
         node = ctx.createMediaStreamSource(stream);
       }

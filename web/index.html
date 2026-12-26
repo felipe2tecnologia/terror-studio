@@ -7,6 +7,8 @@
 <meta name="description" content="Install the Frost firmware on a Valeton GP-5, edit effects live, and load AMP models and cabinet IRs from your browser.">
 <meta name="theme-color" content="#080d16">
 <link rel="icon" href="terror_logo.svg">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="app_icon_192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
@@ -361,6 +363,12 @@
           <div class="paneltitle">Something not working?</div>
           <p class="hint">Send a diagnostic: the website reads what it can from the pedal (firmware, preset, chain and the last MIDI messages it received, also from a controller on its USB HOST port), the controller's setup and the page's errors, shows it to you, and sends it only when you choose Send. You get a code to pass on with your message. No personal data beyond your browser version is sent.</p>
           <button type="button" class="btn primary" id="diag-open">Send a diagnostic</button>
+        </div>
+        <div class="panel pad" id="offline-panel">
+          <div class="paneltitle">Without internet</div>
+          <p class="hint" data-role="state" role="status">Open the published site with internet once and it stays on this device.</p>
+          <p class="hint">Without it, only the Community, TONE3000 and the firmware install stop. Progressions, training and sessions are saved on each device.</p>
+          <button type="button" class="btn primary" data-role="add" hidden>Install on this device</button>
         </div>
       </div>
     </section>

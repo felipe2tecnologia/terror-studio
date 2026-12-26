@@ -1,12 +1,28 @@
 // Stage the public editor and an optional verified GitHub Release firmware.
 // This creates local files only; it never publishes or accesses a pedal.
-import { readFile, writeFile, cp, mkdir, access } from 'node:fs/promises';
+import { readFile, writeFile, cp, mkdir, access, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { webcrypto } from 'node:crypto';
 import { identifyVerified } from '../web/firmware.js';
 globalThis.crypto ??= webcrypto;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Fills in web/sw.js: the files the site keeps on the device to open without internet, each with the start of its SHA-256,
+ *  and a build name made from them. The firmware is left out: it is always read from the network. */
+export async function writeOffline(target) {
+  const line = "const BUILD = 'source', FILES = {};", worker = path.join(target, 'sw.js'), source = await readFile(worker, 'utf8');
+  if (source.split(line).length !== 2) throw new Error('web/sw.js has no place for the list of files');
+  const names = (await readdir(target, { recursive: true, withFileTypes: true })).filter(d => d.isFile())
+    .map(d => path.relative(target, path.join(d.parentPath, d.name)).split(path.sep).join('/'))
+    .filter(n => n !== 'sw.js' && !n.startsWith('firmware/') && !/(^|\/)(\..*|LICENSE[^/]*|[^/]*\.md)$/.test(n)).sort();
+  const files = {}, sha = bytes => createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+  for (const n of names) files[n] = sha(await readFile(path.join(target, n)));
+  const build = sha(source + JSON.stringify(files));
+  await writeFile(worker, source.replace(line, () => `const BUILD = '${build}', FILES = ${JSON.stringify(files)};`));
+  return { build, files: names.length };
+}
 
 export async function preparePages({ out, firmware, checksums, version }) {
   if (!out) throw new Error('--out is required');
@@ -47,7 +63,8 @@ export async function preparePages({ out, firmware, checksums, version }) {
     Object.assign(entry, { version, file: verified.name, sha256: verified.sha });
   } else Object.assign(entry, { file: '', sha256: '' });
   await writeFile(path.join(target, 'firmware/manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  return { output: target, firmware: verified?.name ?? null, sha256: verified?.sha ?? null };
+  const offline = await writeOffline(target);
+  return { output: target, firmware: verified?.name ?? null, sha256: verified?.sha ?? null, offline };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

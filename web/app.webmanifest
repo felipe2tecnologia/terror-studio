@@ -1,0 +1,15 @@
+{
+  "name": "Terror Studio for GP-5",
+  "short_name": "Terror Studio",
+  "description": "Live editor, looper and practice for the Valeton GP-5.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#080d16",
+  "theme_color": "#080d16",
+  "icons": [
+    { "src": "app_icon_192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "app_icon_512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "app_icon_mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

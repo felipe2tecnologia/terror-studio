@@ -24,6 +24,17 @@ export default {
     "The controller is not in its Advanced Custom mode (it may be in Program Change or Custom Control): in those modes it ignores what this page writes. Choose Write to switch it to Advanced Custom and put this setup in it.": "O controlador não está no modo Advanced Custom (pode estar em Program Change ou Custom Control): nesses modos ele ignora o que esta página grava. Clique em Gravar para mudar para Advanced Custom e pôr esta configuração nele.",
     // "Send a diagnostic" (web/diagnostic.js)
     "Send a diagnostic": "Enviar diagnóstico",
+    // The site kept on the device (web/offline.js)
+    "Without internet": "Sem internet",
+    "Open the published site with internet once and it stays on this device.": "Abra o site publicado uma vez com internet e ele fica neste aparelho.",
+    "Saving the site on this device…": "Guardando o site neste aparelho…",
+    "Saved on this device: it opens without internet.": "Guardado neste aparelho: abre sem internet.",
+    "Not saved on this device yet. Open the site again with internet.": "Ainda não foi guardado neste aparelho. Abra o site de novo com internet.",
+    "Without it, only the Community, TONE3000 and the firmware install stop. Progressions, training and sessions are saved on each device.": "Sem ela, só param a Comunidade, o TONE3000 e a instalação do firmware. Progressões, treino e sessões ficam salvos em cada aparelho.",
+    "Install on this device": "Instalar neste aparelho",
+    "Site saved on this device: it now opens without internet.": "Site guardado neste aparelho: agora ele abre sem internet.",
+    "A new version of the site is ready. It opens the next time you load the page.": "Há uma versão nova do site. Ela abre na próxima vez que você carregar a página.",
+    "Choose the USB input: it is the GP-5.": "Escolha a entrada USB: ela é a GP-5.",
     "Say what happened and what you expected. Keep the pedal connected by USB and on: it remembers the last MIDI messages it received (also from a controller on its USB HOST port) until it is switched off. Nothing is sent until you choose Send.": "Conte o que aconteceu e o que você esperava. Deixe o pedal ligado e conectado pelo USB: ele guarda as últimas mensagens MIDI que recebeu (também de um controlador na porta USB HOST) até ser desligado. Nada é enviado antes de você clicar em Enviar.",
     // Stock GP-5 layout comparison (web/stock_view.js)
     "Stock GP-5": "GP-5 original",

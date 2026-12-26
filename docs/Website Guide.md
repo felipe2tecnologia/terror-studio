@@ -890,6 +890,22 @@ operation finishes; the progress log reports section writes and restart.
 The About page describes Frost, credits the project it builds on and provides
 the Ko-fi support link (ko-fi.com/freelender). It does not change pedal data.
 
+### Without internet, and on a tablet
+
+Open the published site once with internet and it is saved on the device: from then on it opens without internet, for
+example on a tablet with the GP-5 when the power is out. About shows **Saved on this device** when it is ready. Only the
+Community, TONE3000 and the firmware install need internet. A new version is downloaded in the background and opens the
+next time you load the page.
+
+**Install on this device**, on the same page (or *Install app* / *Add to home screen* in the browser's menu), puts the
+site on the home screen, where it opens in the whole screen.
+
+Progressions, training and Looper sessions are saved on each device: a tablet does not show the ones made on the
+computer. A Looper session can be taken across as a file (**Save the session…**, then **↓**).
+
+On Android use Chrome. It lists the GP-5 as a USB input, without its name, and the site takes that one. The site has not
+been tried with a GP-5 on an Android device yet. An iPad cannot connect: its browsers have no Web MIDI.
+
 ### Diagnostic report
 
 When something does not work as expected, choose **Send a diagnostic** on the

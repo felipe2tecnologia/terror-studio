@@ -5,6 +5,7 @@
 import { render, chordEvents } from './keys.js?v=1.14.0';
 import { KIT } from './looper_view.js?v=1.14.0';
 import { KIT_GAIN } from './looper_engine.js?v=1.14.0';
+import { openGuitar } from './guitar_input.js?v=1.14.0';
 
 const DEVICE_KEY = 'frost.looper.devices', IDLE_MS = 120000;
 const saved = () => { try { return JSON.parse(localStorage.getItem(DEVICE_KEY) || '{}') || {}; } catch { return {}; } };
@@ -125,7 +126,7 @@ export class Sound {
     }
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser cannot hear the guitar. Use Chrome or Edge on a computer.');
     const id = saved().in, raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, ...(id ? { deviceId: { exact: id } } : {}) } }).catch(() => navigator.mediaDevices.getUserMedia({ audio: raw }));
+    const stream = await openGuitar(id, raw);
     const ctx = await this.ctx(), source = ctx.createMediaStreamSource(stream), release = this.hold();
     return { ctx, source, inLatency: inLatency(stream, ctx), close: () => { try { source.disconnect(); } catch { /* gone */ } stream.getTracks().forEach(t => t.stop()); release(); } };
   }

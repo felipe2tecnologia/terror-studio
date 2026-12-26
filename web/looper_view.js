@@ -10,13 +10,13 @@
 import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.14.0';
 import { detectPitch, noteOf } from './tuner.js?v=1.14.0';
 import { LEGACY, EXT, encodeSession, decodeSession, listSessions, saveSession, loadSession, deleteSession, named } from './looper_sessions.js?v=1.14.0';
+import { GP5, guitarInput, onAndroid } from './guitar_input.js?v=1.14.0';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
 const LED_STATE = { count: 5, arm: 5, rec: 2, dub: 3, play: 4 };
 const TEMPO_KEY = 'frost.looper.tempo';
 const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false, fixedBars: 0, recGain: 12, chords: true, chordGain: 0.6 };   // recGain in dB
-const GP5 = /GP-5|Open FW|OpenGP5/i;
 const OFFSET_KEY = 'frost.looper.offset';
 // The audio, once started on this page, starts again by itself on the next visit ('on'); Stop audio turns that off.
 const AUDIO_KEY = 'frost.looper.audio', DEVICE_KEY = 'frost.looper.devices';
@@ -92,7 +92,7 @@ export class LooperView {
       const p = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null);
       if (p && p.state !== 'granted') return;
       const saved = this.savedDevices(), all = await navigator.mediaDevices.enumerateDevices();
-      if (!all.some(d => d.kind === 'audioinput' && d.deviceId && (d.deviceId === saved.in || GP5.test(d.label)))) return;
+      if (!guitarInput(all) && !all.some(d => d.kind === 'audioinput' && d.deviceId && d.deviceId === saved.in && !(onAndroid() && d.deviceId === 'default'))) return;
       if (!this.ctx) await this.startAudio(true);
     } catch { /* the Start audio button stays */ } finally { this.autoStarting = false; }
   }
@@ -436,7 +436,7 @@ export class LooperView {
     const fill = (sel, kind, chosen) => {
       const list = all.filter(d => d.kind === kind), keep = sel.value || chosen;   // the choice made last visit
       sel.replaceChildren(...list.map(d => new Option(d.label || d.deviceId, d.deviceId)));
-      sel.value = keep && list.some(d => d.deviceId === keep) ? keep : (list.find(d => GP5.test(d.label))?.deviceId || list[0]?.deviceId || '');
+      sel.value = keep && list.some(d => d.deviceId === keep) ? keep : ((kind === 'audioinput' ? guitarInput(list) : list.find(d => GP5.test(d.label)))?.deviceId || list[0]?.deviceId || '');
     };
     fill(this.q('in'), 'audioinput', saved.in); fill(this.q('out'), 'audiooutput', saved.out);
   }
@@ -447,7 +447,7 @@ export class LooperView {
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error('This browser cannot run the looper. Use Chrome or Edge on a computer.');
       const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
       if (!this.q('in').value) { const s = await navigator.mediaDevices.getUserMedia({ audio: raw }); s.getTracks().forEach(t => t.stop()); await this.devices(); }
-      const inId = this.q('in').value, outId = this.q('out').value;
+      const inId = this.q('in').value, outId = this.q('out').value === 'default' ? '' : this.q('out').value;
       this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, deviceId: inId ? { exact: inId } : undefined } });
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 44100, sinkId: outId || '' }); }
@@ -465,7 +465,8 @@ export class LooperView {
       if (!auto && store.get(AUDIO_KEY) !== 'on') { store.set(AUDIO_KEY, 'on'); this.hooks.toast?.('Audio on. From now on it starts by itself when you open the site.', 'ok'); }
       if (DIAG) this.send({ cmd: 'diagStart', seconds: 120 });
       const inLabel = this.q('in').selectedOptions[0]?.textContent || '', outLabel = this.q('out').selectedOptions[0]?.textContent || '';
-      this.warn = GP5.test(inLabel) && GP5.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
+      this.warn = onAndroid() ? (/usb/i.test(inLabel) ? '' : 'Choose the USB input: it is the GP-5.')
+        : GP5.test(inLabel) && GP5.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
       this.send({ cmd: 'tempo', ...this.tempo });
       this.sendLatency(); setTimeout(() => this.sendLatency(), 1000);   // Chrome reports the output latency once it runs
       this.render();
