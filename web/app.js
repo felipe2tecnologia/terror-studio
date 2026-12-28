@@ -250,7 +250,7 @@ const sound = new Sound({ looper: () => (looper.ctx ? { ctx: looper.ctx, stream:
 const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart), loopStatus: () => looper.chartStatus(), loopStop: () => looper.stopLoop(),
   loopResume: () => looper.resumeLoop(), loopChanged: (was, chart) => looper.chartChanged(was, chart), sound, tempo: () => looper.tempo?.bpm });
 study = new StudyView($('study'), {
-  sound, toast: (text, kind) => toast(text, kind), tempo: () => looper.tempo?.bpm, loop: chart => looper.loopChart(chart),
+  sound, toast: (text, kind) => toast(text, kind), tempo: () => looper.tempo?.bpm, loop: chart => looper.loopChart(chart), chart: () => (harmony.bars().length ? harmony.chart() : null),
   openHarmony: (tonic, field) => { harmony.setKey(tonic, field); go('harmony'); },
 });
 study.shown(location.hash.slice(1) === 'study');

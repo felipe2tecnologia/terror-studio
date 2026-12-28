@@ -11,7 +11,7 @@ const TABS = [['timing', 'Timing'], ['drums', 'Drums'], ['ear', 'Ear'], ['circle
 const VIEWS = { timing: TimingView, drums: DrumsView, ear: EarView, circle: CircleView };
 
 export class StudyView {
-  /** hooks: sound, toast(text, kind), tempo(), loop(chart), openHarmony(tonic, field). */
+  /** hooks: sound, toast(text, kind), tempo(), loop(chart), chart() (the Harmony page's bars), openHarmony(tonic, field). */
   constructor(root, hooks) {
     this.root = root; this.hooks = hooks; this.views = {}; this.visible = false;
     let tab = 'timing'; try { tab = localStorage.getItem(KEY) || 'timing'; } catch { /* private mode */ }

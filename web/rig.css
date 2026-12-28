@@ -1903,21 +1903,26 @@ p.tmnone { margin: 0; font-size: 12px; }
 @media (min-width: 761px) and (max-width: 1180px) { .hmprog { column-gap: 6px; } .hmprog > .hmlisten { padding: 0 8px; } .hmprog > .hmloop { padding: 0 10px; } .hmprog .hmstrip { gap: 3px; } .hmprog .hmbarbtn { padding-inline: 0; } .hmprog .hmbarbtn b { font-size: 12px; } }
 /* Study, "Drums": the lanes' names are pads and stand beside their lanes; the tape is a canvas */
 .st-drums:not([hidden]) { display: grid; gap: 10px; grid-template-rows: auto minmax(0, 1fr); }
-.drbar { align-items: center; } .drbar .ctlgap { flex: 1; } .drbar .lpcheck { white-space: nowrap; }
+.drbar { align-items: center; position: relative; } .drbar .btn { white-space: nowrap; } .drbar .ctlgap { flex: 1; } .drbar .lpcheck { white-space: nowrap; }
 .drheard { display: inline-flex; align-items: center; gap: 7px; font: 800 14px var(--head); color: var(--txt); } .drheard i { width: 14px; height: 14px; border-radius: 50%; }
 .drmain { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) 236px; min-height: 0; }
 .drleft, .drright { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; padding: 12px; border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 30%, var(--rig-floor), var(--rig-bg) 75%); }
-.drhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; } .drhead > div:first-child { min-width: 0; } .drhead .hmseg { flex: none; } .drhead h3 { margin: 0; font: 900 21px/1.15 var(--head); color: var(--txt); } .drhead p { margin: 3px 0 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
-.drsteps { display: flex; gap: 6px; flex-wrap: wrap; }
+.drhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; } .drhead > div:first-child { min-width: 0; } .drhead .hmseg { flex: none; } .drhead h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin: 0; font: 900 21px/1.15 var(--head); color: var(--txt); } .drhead h3 small { display: none; font: 800 14px var(--head); color: var(--muted); } .drhead p { margin: 3px 0 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.drlevel { display: inline-flex; gap: 3px; align-self: center; font-style: normal; } .drlevel u { width: 6px; height: 6px; border-radius: 50%; background: #ffffff26; text-decoration: none; } .drlevel u.on { background: #ffcf3f; }
+/* what is chosen once: a panel under the bar */
+.dropts { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; display: grid; gap: 10px 22px; grid-template-columns: repeat(2, max-content); padding: 14px 16px; border-radius: 12px; border: 1px solid var(--stroke2); background: var(--surface2); box-shadow: 0 18px 50px #000b; } .dropts[hidden] { display: none; } .dropts .hmkey { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; } .dropts .hmkey .ctllabel { min-width: 52px; font-size: 13px; } .dropts select { flex: 1; min-width: 0; }
+.drexs { display: flex; align-self: stretch; } .drexs button { flex: 1 1 auto; padding-inline: 6px !important; white-space: nowrap; text-align: center; justify-content: center; }
+.drsteps { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 34px; } .drsteps p { margin: 0; flex: 1; min-width: 0; font-size: 14px; line-height: 1.3; color: var(--txt); } .drsteps > b { font: 800 14px var(--head); color: #3cf0b4; white-space: nowrap; }
 .drsteps button { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px 0 8px; border-radius: 17px; border: 1px solid var(--stroke2); background: #0006; color: var(--muted); font: 800 13px var(--head); }
 .drsteps i, .drlist i { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #ffffff1a; font: 800 12px var(--head); color: var(--txt); font-style: normal; }
 .drsteps button[aria-pressed="true"] { color: var(--txt); background: var(--surface3); border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
 .drsteps .ok i, .drlist .ok i { background: #3cf0b4; color: #06281d; }
 .drstage { flex: 1; min-height: 150px; display: grid; grid-template: minmax(0, 1fr) / 118px minmax(0, 1fr); overflow: hidden; border-radius: 10px; background: #00000045; box-shadow: inset 0 0 0 1px #ffffff12; }
 .drstage canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.drpads > div { display: flex; min-height: 0; min-width: 0; } .drpads > div > button { flex: 1 1 0; min-width: 0; } .drpads > div > button + button { flex: .85 1 0; padding: 0 4px; border-radius: 0; border-left-width: 2px; } .drpads > div > button:not(:only-child) b { font-size: 12px; letter-spacing: -.02em; } .drpads > div > button:not(:only-child):first-child { padding: 0 5px; }
 .drpads { display: grid; grid-auto-rows: minmax(0, 1fr); padding-top: 26px; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
-.drpads button { all: unset; box-sizing: border-box; cursor: pointer; margin: 2px 0 2px 2px; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 10px; border-radius: 8px 0 0 8px; border-left: 5px solid var(--c); background: #ffffff12; color: var(--txt); overflow: hidden; }
-.drpads button { container-type: size; } .drpads b { font: 900 16px/1.15 var(--head); } @container (max-height: 33px) { .drpads small { display: none; } } .drpads small { font: 700 12px/1.2 var(--head); color: var(--muted); }
+.drpads button { all: unset; box-sizing: border-box; cursor: pointer; margin: 2px 0 2px 2px; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 5px 0 9px; border-radius: 8px 0 0 8px; border-left: 5px solid var(--c); background: #ffffff12; color: var(--txt); overflow: hidden; }
+.drpads button { container-type: size; } .drpads b { font: 900 15px/1.15 var(--head); white-space: nowrap; } @container (max-height: 37px) { .drpads small { display: none; } } .drpads small { font: 700 12px/1.2 var(--head); color: var(--muted); }
 .drpads .off { opacity: .5; } .drpads .hit { background: var(--c); color: #0b1320; opacity: 1; } .drpads .hit small { color: #0b1320; }
 .drfoot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 66px; }
 .drsay { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
@@ -1925,24 +1930,49 @@ p.tmnone { margin: 0; font-size: 12px; }
 .drsay .drtip { color: #ffcf3f; }
 .drpct { flex: none; font: 900 40px/1 var(--head); color: #ff9a3c; } .drpct.ok { color: #3cf0b4; } .drpct small { font-size: .5em; }
 .dracts { flex: none; display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
-.st-drums.playing :is(.drbar, .drhead p) { display: none; } .st-drums.playing:not([hidden]) { grid-template-rows: minmax(0, 1fr); } .st-drums.playing .drhead { align-items: center; }
+.st-drums.playing :is(.drbar, .drhead p, .drexs, .drsteps) { display: none; } .st-drums.playing .drhead h3 small { display: inline; } .st-drums.playing:not([hidden]) { grid-template-rows: minmax(0, 1fr); } .st-drums.playing .drhead { align-items: center; }
 /* how long until the next round starts by itself */
 .drsay.waiting::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 3px; border-radius: 2px; background: var(--blue); transform-origin: left; animation: drpause var(--pause) linear forwards; }
 @keyframes drpause { to { transform: scaleX(0); } }
 .drgo { flex: none; display: flex; align-items: center; gap: 8px; } .drgo .btn { height: 46px; min-height: 0; padding-block: 0; } .drgo .primary { min-width: 116px; font-size: 16px; } .drgo .stop { background: #ff5a5f; border-color: #ff5a5f; color: #fff; }
 .drbpm { display: flex; align-items: center; gap: 6px; } .drbpm .btn { width: 42px; padding: 0; font-size: 20px; } .drbpm span { display: grid; justify-items: center; min-width: 44px; } .drbpm b { font: 900 24px/1 var(--head); color: var(--txt); } .drbpm small { font: 700 12px var(--head); color: var(--muted); }
 .drtoday { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 700 12px var(--head); color: var(--muted); } .drtoday b { font: 900 15px var(--head); color: var(--txt); }
-.drlist { flex: 1; min-height: 0; display: grid; gap: 4px; grid-auto-rows: minmax(0, 46px); }
+.drday { all: unset; box-sizing: border-box; cursor: pointer; flex: none; display: grid; gap: 1px; padding: 8px 12px; border-radius: 10px; background: var(--blue); color: #fff; } .drday b { font: 900 15px/1.2 var(--head); } .drday small { font: 700 12px/1.25 var(--head); opacity: .92; } .drday:hover { filter: brightness(1.12); }
+.drtracks { flex: 1; min-height: 0; display: grid; gap: 5px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 72px); }
+.drtracks button { all: unset; box-sizing: border-box; cursor: pointer; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; gap: 1px; min-height: 0; padding: 0 8px; border-radius: 8px; background: #ffffff10; color: var(--txt); font: 800 13px/1.1 var(--head); overflow-wrap: anywhere; } .drtracks button:hover, .drlist button:hover { background: #ffffff1f; }
+.drtracks small { font: 700 12px/1.1 var(--head); color: var(--muted); } .drtracks button::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--far, 0); background: #3cf0b4; } .drtracks .cur { box-shadow: inset 0 0 0 1px var(--blue); } .drtracks .own { background: none; box-shadow: inset 0 0 0 1px var(--stroke2); }
+.drback { flex: none; display: flex; align-items: center; gap: 8px; } .drback b { flex: 1; min-width: 0; font: 900 15px/1.15 var(--head); color: var(--txt); } .drback small { font: 700 12px var(--head); color: var(--muted); }
+:is(.drback, .drpages) button { all: unset; box-sizing: border-box; cursor: pointer; width: 38px; height: 36px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--stroke2); font: 900 20px/1 var(--head); color: var(--txt); } :is(.drback, .drpages) button:hover { background: #ffffff1c; } .drpages { flex: none; display: flex; align-items: center; justify-content: space-between; font: 700 13px var(--head); color: var(--muted); } .drpages button:disabled { opacity: .35; }
+.drright > .btn { flex: none; min-height: 38px; }
+.drlist { flex: 1; min-height: 0; display: grid; gap: 4px; grid-auto-rows: minmax(0, 46px); } .drlist:has(> p) { grid-auto-rows: auto; align-content: start; } .drlist p { margin: 4px 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+.drlist.day { grid-auto-rows: minmax(0, 52px); } .drlist.day span { display: grid; } .drlist.day span b { font: 800 13px/1.15 var(--head); color: var(--txt); } .drlist.day small { margin: 0; font: 700 12px/1.2 var(--head); color: var(--muted); }
 .drlist button { all: unset; box-sizing: border-box; cursor: pointer; position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 0 9px; min-height: 0; border-radius: 8px; background: #ffffff0d; color: var(--muted); font: 700 13px/1.15 var(--head); }
 .drlist button::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--far); background: #3cf0b4; }
-.drlist button[aria-pressed="true"] { color: var(--txt); background: var(--surface3); box-shadow: inset 0 0 0 1px var(--blue); } .drlist small { margin-left: auto; color: #ffcf3f; font: 800 12px var(--head); }
+.drlist button[aria-pressed="true"] { color: var(--txt); background: var(--surface3); box-shadow: inset 0 0 0 1px var(--blue); } .drlist button > span { min-width: 0; } .drlist .drlevel { margin-left: auto; flex: none; } .drlist .drlevel u { width: 5px; height: 5px; } .drlist .drlevel u:not(.on) { display: none; } .drlist small { margin-left: auto; color: #ffcf3f; font: 800 12px var(--head); }
 .drlist .due { box-shadow: inset 0 0 0 1px #ffcf3f80; }
-:is(.drsteps, .drpads, .drlist) button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+:is(.drsteps, .drpads, .drlist, .drtracks, .drback, .drpages, .begrid) button:focus-visible, .drday:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+/* the grid where the player writes a beat (beat_editor.js) */
+.drleft[hidden] { display: none; } .st-drums.editing > .drbar { display: none; } .st-drums.editing:not([hidden]) { grid-template-rows: minmax(0, 1fr); }
+.behead, .befoot { flex: none; display: flex; align-items: center; gap: 8px 10px; } .behead .ctlgap { flex: 1; } .behead input { flex: 1 1 180px; min-width: 0; max-width: 280px; height: 38px; box-sizing: border-box; padding: 0 12px; border-radius: 9px; border: 1px solid var(--stroke2); background: #0006; color: var(--txt); font: 700 15px var(--head); }
+.begrid { flex: 1; min-height: 0; position: relative; display: grid; gap: 3px; grid-template: 20px repeat(9, minmax(0, 52px)) / 86px repeat(var(--n), minmax(0, 1fr)); align-content: start; }
+.begrid i { display: grid; place-items: center; font: 700 12px var(--head); color: var(--muted); font-style: normal; } .begrid i.on { font: 900 15px var(--head); color: var(--txt); } .begrid > b { display: flex; align-items: center; padding-left: 8px; border-radius: 6px; border-left: 4px solid var(--c); background: #ffffff12; font: 800 13px/1.05 var(--head); color: var(--txt); min-height: 0; }
+.begrid button { all: unset; box-sizing: border-box; cursor: pointer; min-height: 0; min-width: 0; display: grid; place-items: center; border-radius: 6px; background: #ffffff0c; container-type: size; } .begrid button.on { background: #ffffff1c; } .begrid button:hover { box-shadow: inset 0 0 0 1px #ffffff40; }
+.begrid button::before { content: ""; box-sizing: border-box; width: min(62cqw, 62cqh); height: min(62cqw, 62cqh); border-radius: 50%; background: var(--c); transform: scale(0); } .begrid button:not([data-v="."])::before { transform: none; }
+.begrid button[data-v="X"]::before { width: min(82cqw, 82cqh); height: min(82cqw, 82cqh); box-shadow: 0 0 0 2px #fff; } .begrid button[data-v="g"]::before { transform: scale(.5); opacity: .75; } .begrid button:is([data-v="o"], [data-v="i"])::before { background: none; border: 4px solid var(--c); }
+.be-c { --c: #ff9ad5; } .be-r { --c: #ffd9b0; } .be-h { --c: #ffcf3f; } .be-t { --c: #c9adff; } .be-m { --c: #a17dff; } .be-f { --c: #8291ff; } .be-s { --c: #3fc7ff; } .be-k { --c: #ff5a5f; } .be-p { --c: #d9a441; }
+.bemark { position: absolute; top: 0; bottom: 0; left: calc(89px + (100% - 89px) * var(--at, 0)); width: 3px; background: #fff; pointer-events: none; } .bemark[hidden] { display: none; }
+.befoot p { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.35; color: var(--muted); } .befoot .btn { flex: none; height: 42px; min-height: 0; padding-block: 0; } .befoot .sure { background: #ff5a5f; border-color: #ff5a5f; color: #fff; }
 /* the lessons take the whole height of the page's right side, up to the tabs' line */
 @media (min-width: 901px) { .st:has(> .st-drums:not([hidden])) { position: relative; } .drright { position: absolute; top: 0; right: 0; bottom: 0; width: 236px; box-sizing: border-box; } .drmain { grid-template-columns: minmax(0, 1fr); } .drmain, .drbar { margin-right: 248px; } }
 @media (min-width: 901px) and (max-width: 1180px) { .drright { width: 210px; } .drmain, .drbar { margin-right: 222px; } .drbar .tmin select { max-width: 130px; } .drheard:has(i) { display: none; } .drgo { gap: 6px; } .drgo .btn { padding-inline: 12px; } .drgo .primary { min-width: 96px; } .drbpm { gap: 3px; } .drbpm .btn { width: 38px; padding: 0; } }
-@media (min-width: 761px) and (max-width: 900px) { .drstage { min-height: clamp(260px, calc(100dvh - 620px), 620px) !important; } }
-@media (max-width: 900px) { .drmain { grid-template-columns: minmax(0, 1fr); } .drlist { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: 42px; } .drstage { min-height: 260px; } }
+@media (min-width: 761px) and (max-width: 900px) { .drstage { min-height: clamp(220px, calc(100dvh - 750px), 620px) !important; } .st-drums.playing .drstage { min-height: clamp(260px, calc(100dvh - 590px), 700px) !important; } }
+@media (min-width: 901px) and (max-width: 1180px) and (pointer: fine) { .drbar { gap: 6px; } .drbar .btn { padding-inline: 9px; } .drexs button { flex: 1 1 0 !important; min-width: 0; padding-inline: 3px !important; white-space: normal; line-height: 1.15 !important; display: inline-flex; align-items: center; } .begrid { grid-template-columns: 76px repeat(var(--n), minmax(0, 1fr)); } .befoot p { font-size: 12px; } }
+/* a short window: the lesson's words go to the foot, and the bar beside the tabs when there is room */
+.drsay .short { display: none; }
+@media (min-width: 901px) and (max-height: 700px) { .drleft, .drright { padding: 9px 12px; gap: 8px; } .drlist { gap: 3px; } }
+@media (min-width: 901px) and (max-height: 700px), (min-width: 901px) and (max-width: 1180px) { .drhead p, .drsay .tall { display: none; } .drsay .short { display: revert; } .drsay strong.short { font-size: 15px; } }
+@media (min-width: 1200px) and (max-height: 700px) { .drbar { position: absolute; top: 0; right: 0; left: 388px; flex-wrap: nowrap; gap: 8px; } .st-drums:not([hidden]) { grid-template-rows: minmax(0, 1fr); } .drbar .drheard { display: none; } }
+@media (max-width: 900px) { .drmain { grid-template-columns: minmax(0, 1fr); } .drlist { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: 42px; } .drlist.day { grid-auto-rows: 46px; } .drtracks { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 50px; } .drstage { min-height: 260px; } }
 @media (max-width: 620px) { .drfoot { flex-direction: column; align-items: stretch; } .drgo { justify-content: space-between; } .drstage { grid-template-columns: 92px minmax(0, 1fr); } }
 /* ---- Tablets and short windows. The browser leaves a 10 inch tablet some 630 px of height: with the menu, the title
  * and the footer around the page, the neck was 100 px wide. Here the menu opens from a button in the top bar (menu.js),
@@ -2005,6 +2035,7 @@ p.tmnone { margin: 0; font-size: 12px; }
 @media (min-width: 761px) and (pointer: coarse) {
   .sidebar .nav a { padding-top: 9px; padding-bottom: 9px; }
   .hmseg button { padding: 8px 11px; font-size: 13px; }
+  .st-drums .hmseg button { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; min-width: 36px; padding-block: 0; }
   .drbar .lpcheck { min-height: 38px; display: inline-flex; align-items: center; font-size: 14px; } .drbar .lpcheck input { width: 20px; height: 20px; } .drsteps button { min-height: 38px; }
   .hmkey select { height: 38px; font-size: 15px; }
   .hmtool { min-width: 38px; height: 38px; font-size: 15px; } .hmshape .hmtool, .hmsavedpages .hmtool { min-width: 38px; height: 36px; }

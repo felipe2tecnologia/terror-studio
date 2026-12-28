@@ -828,38 +828,69 @@ and a bar at its average. **Results** shows, per piece and in total:
 
 ### Drums
 
-Learn to play, one beat after another: from kick and snare alone to rock, pop,
-fills, blues and an easy funk, twelve lessons in all. It works on the computer
-and on an Android tablet with the kit's USB cable in it.
+Learn to play, one beat after another: 145 lessons in 14 tracks. It works on
+the computer and on an Android tablet with the kit's USB cable in it.
 
 - **The kit**: choose **Connect the drums** once and let the site use MIDI.
-  **My pads** asks for each pad in turn and learns which is which; use it if a
-  pad lights the wrong name. Without a kit, tap the names beside the tape, or
-  use the keys F (hi-hat), J (snare), space (kick), K (toms) and D (cymbals).
+  **My pads** asks for each pad in turn (kick, snare, rim, hi-hat closed, open
+  and pedal, three toms, crash and ride) and learns which is which; use it if a
+  pad lights the wrong name, and **Skip** what your kit does not have. Without a
+  kit, tap the names beside the tape, or use the keys F (hi-hat), G (open), J
+  (snare), H (rim), space (kick), A (left foot), K, L and M (toms), D (crash)
+  and S (ride).
+- **The tracks**, on the right: first beats, hands, feet, coordination, rock,
+  pop and ballads, funk and groove, blues and shuffle, jazz, Brazil, reggae and
+  dance, odd meters, fills, and reading. Open one to see its lessons; the dots
+  say how hard each is. **Surprise** picks a lesson and an exercise within your
+  reach.
+- **Today's practice** puts 10 to 15 minutes in a row for you: warm-up, what is
+  due again, coordination or reading, a new beat, a fill, a challenge and the
+  band. It goes from one block to the next by itself, changes every day, and
+  goes on from where you stopped if you come back on the same day.
 - **The tape** has a lane for each piece, with the hand or foot that plays it.
   Hit each stroke as it reaches the white line. It turns green when right,
   orange when too far from its time and red when missed or hit on another pad;
-  a white mark shows where you hit. **Bar** shows the bar standing still, with
-  the line going through it.
-- **The steps** take the beat apart: the hi-hat, then with the snare, then with
-  the kick, then **All together** and **With the band** (piano and bass, no
-  click). The page plays the pieces that are not yours yet, unless you turn off
-  **Play the rest for me**. **Listen** plays the beat for you first.
-- **A round** is one bar of count and 8 bars (12 in the blues lessons). Four
-  strokes on the snare start it, and with **Rounds in a row** the next one
+  a white mark shows where you hit. Big strokes are loud and small ones soft, a
+  circle around the hi-hat's cross is the open hi-hat, and R and L are the
+  hands. **Bar** shows the bar standing still, with the line going through it.
+
+Each beat is practised in several ways, in the row under its name:
+
+- **By parts** takes the beat apart: the hand that keeps the time, then with the
+  snare, then with the kick, then **All together** and **With the band** (piano
+  and bass, no click). The page plays the pieces that are not yours yet.
+- **Variations**: the hi-hat or the kick changes every two bars.
+- **With fills**: three bars of the beat and a fill, another one each time.
+- **Speed**: four bars, faster each time it comes out; it keeps your record.
+- **Click goes away**: two bars with the click, two without.
+- **By heart**: the strokes disappear after two bars.
+- **Hear and repeat**: the page plays a bar and you play it back.
+- **Your own fill**: one bar in four is empty and yours; it is not graded, only
+  whether you are back on 1.
+
+A lesson shows the exercises that suit it, so a hand exercise has fewer.
+
+- **A round** is one bar of count and about 8 bars (12 in the blues lessons).
+  Four strokes on the snare start it, and with **Rounds in a row** the next one
   starts by itself after five seconds, so the sticks stay in your hands. It
-  stops when nothing is played.
+  stops when nothing is played. **Listen** plays the beat for you first.
 - **The grade** weighs every piece the same, and the weakest one more. 80%
-  passes. In All together and With the band the tempo then goes up, until the
-  lesson's own. Below that you play it again, then slower, or only the two
-  beats where it trips (**Hard spot**).
+  passes. The tempo then goes up, until the lesson's own. Below that you play
+  it again, then slower, or only the two beats where it trips (**Hard spot**).
 - **What went wrong** is said in one line: the piece and its place in the bar, a
-  pad hit instead of another, strokes too many, speeding up or slowing down, or
-  a foot that comes after the hands.
+  pad hit instead of another, strokes too many, speeding up or slowing down, a
+  foot that comes after the hands, a hi-hat that stayed closed, or loud and
+  soft strokes that came out alike.
+- **Options**: the click, **Play the rest for me**, **Rounds in a row**,
+  **Left-handed**, and the band: the lesson's own, another progression, or the
+  one that is on the Harmony page, and its key.
+- **My beats**: write a beat on a grid of one to four bars, in sixteenths or
+  triplets, listen to it, save it and practise it as any lesson. **Change beat**
+  starts from a lesson, when it fits the grid.
 - The delay of the kit and of the device is found while you play and taken off:
   nothing to calibrate.
 - A lesson learned asks to be played again on later days, further apart each
-  time (**today** beside its name). Everything is kept in this browser.
+  time. Everything is kept in this browser.
 
 ### Ear
 
