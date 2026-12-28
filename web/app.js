@@ -250,7 +250,7 @@ const looper = new LooperView($('looper'), {
 // The site's own instrument (chords, notes, clicks): on the Looper's audio when it is on, so it reaches the GP-5.
 const sound = new Sound({ looper: () => (looper.ctx ? { ctx: looper.ctx, stream: looper.stream } : null) });
 const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart), loopStatus: () => looper.chartStatus(), loopStop: () => looper.stopLoop(),
-  loopResume: () => looper.resumeLoop(), loopChanged: (was, chart) => looper.chartChanged(was, chart), sound, tempo: () => looper.tempo?.bpm });
+  loopResume: () => looper.resumeLoop(), loopChanged: (was, chart) => looper.chartChanged(was, chart), sound, tempo: () => looper.tempo?.bpm, toast: (text, kind) => toast(text, kind) });
 if (onAndroid()) new SoundCheck($('sound-check'), $('sound-dialog'), { ctx: () => looper.ctx || sound.own, tune: by => looper.tune(by), play: events => sound.play(events), toast: (text, kind) => toast(text, kind) });
 study = new StudyView($('study'), {
   sound, toast: (text, kind) => toast(text, kind), tempo: () => looper.tempo?.bpm, loop: chart => looper.loopChart(chart), chart: () => (harmony.bars().length ? harmony.chart() : null),

@@ -771,6 +771,26 @@ coming back to a passage on another day.
   other notes, grey when it heard nothing. At the end it tells how many notes
   were right, how many on time, and how early or late they came on average.
 
+### Regions
+
+The **Regions** tab, beside Melody, shows one region of the neck at a time: a box of the pentatonic, two notes a string,
+under one hand. **‹** and **›**, or a click on the neck, change the region. When the chord changes (the Looper, **Listen**
+or a click on a bar) the hand stays: the region nearest to the same frets is shown, with that chord's notes.
+
+- **Pentatonic of the chord** or **Of the key**: each chord with its own, or the same one over all of them (the minor one
+  over a blues).
+- **Scale** and **Arpeggio** add, inside the same region, any of the scales and arpeggios that fit over the chord. The
+  pentatonic stays in the chord's colour, the added notes are dark with a white edge, the arpeggio is ringed. A note may
+  be one fret outside the region: the hand stretches for it. A faint note is one the scale chosen leaves out.
+- The arrows show where to slide into the next region: along one string, into a note of the chord when there is one.
+  **Way up** and **Way down** play it over the chord, each note lit as it sounds.
+- **Study**, five steps: only the pentatonic; the chord inside it; the whole scale; two regions; the progression with the
+  Looper, where the dashed rings are the next chord's 3rd.
+- **Listen to me** hears the guitar (GP-5 by USB, one note at a time): the note lights up, the line below says whether it
+  is of the chord, of the scale or outside, and the step counts what is still to be played. A step done is marked for that
+  drawing, in this browser. The same note is on several places of the neck, so the page cannot tell in which region it was
+  played.
+
 ## Study
 
 **Study** is for practice. It has four tabs; the page remembers the one you

@@ -18,6 +18,7 @@ does not provide a supported Web MIDI connection.
 | sw.js, offline.js, app.webmanifest | The published site kept on the device, to open without internet; tools/prepare_pages.mjs writes the list of files |
 | fit.js | The neck and the keyboard drawn to fill their box, whatever the screen |
 | menu.js | The menu behind a button on tablets and short windows (rig.css, "Tablets and short windows") |
+| regions.js, regions_view.js | The neck in regions, the Regions tab of the Harmony page: the boxes of the pentatonic, what fits inside them, the ways between them and the steps of the study; the screen |
 | audio_speed.js | The speed at which the device really plays the sound, measured against its own clock, and the correction of the notes (Android only) |
 | groove_lessons.js, groove.js, drums_view.js, beat_editor.js | The drum lessons of the Study page: the beats by tracks; the exercises, the grading, what comes next and today's practice; the screen; the grid for beats of one's own |
 | kit_input.js | The electronic drum kit over MIDI |
