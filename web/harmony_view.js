@@ -24,7 +24,7 @@
 // up to syncopation and swing). The "Rhythm" view writes the progression as a slash chart and "Sheet music" writes
 // the phrase on a staff with its tablature, a line following the beat. Rhythm is in rhythm.js, the drawing in score.js.
 import { FIELDS, chordOf, fieldChords, PROGRESSIONS, progressionChords, progressionLabel, neck, shapes, nearestShape, nextChords, vary, variations, tensions, TUNING, BASS_TUNING } from './harmony.js?v=1.14.0';
-import { voicing, voicings, chordEvents, midiName } from './keys.js?v=1.14.0';
+import { voicing, voicings, chordEvents, chordNoteName } from './keys.js?v=1.14.0';
 import { pianoSvg } from './piano.js?v=1.14.0';
 import { feelings, guideLines, superArpeggios, superArpeggio, arpeggioLine, phrase, fingering, MODE_INFO, degreeName } from './melody.js?v=1.14.0';
 import { hearGuitar } from './guitar.js?v=1.14.0';
@@ -540,7 +540,7 @@ export class HarmonyView {
 
     // The chord shown: its arpeggio, its shape or its scale and, while the Looper plays it, the bar.
     const shape = cur.list[cur.k];
-    const hands = `<span class="hmfact"><span>Left hand</span> <b data-i18n-skip>${midiName(cur.voicing.bass)}</b> · <span>Right hand</span> <b data-i18n-skip>${cur.voicing.notes.map(midiName).join(' ')}</b></span>`;
+    const spell = m => chordNoteName(m, chord.tones), hands = `<span class="hmfact"><span>Left hand</span> <b data-i18n-skip>${spell(cur.voicing.bass)}</b> · <span>Right hand</span> <b data-i18n-skip>${cur.voicing.notes.map(spell).join(' ')}</b></span>`;
     const how = o.inst === 'keys' && o.view === 'shapes' ? hands : o.inst === 'bass' && o.view === 'shapes' ? '' : o.view === 'shapes'
       ? (shape ? `<span class="hmshape"><button type="button" class="hmtool" data-act="prev" aria-label="Previous shape"${cur.list.length < 2 ? ' disabled' : ''}>‹</button><span><span>Shape</span> <b data-i18n-skip>${cur.k + 1}/${cur.list.length}</b></span> <b class="hmshapename" data-i18n-skip>${esc(shape.name)}</b><button type="button" class="hmtool" data-act="next" aria-label="Next shape"${cur.list.length < 2 ? ' disabled' : ''}>›</button></span>` : '')
       : `<span class="hmfact"><span>Scale</span> <b data-i18n-skip>${esc(chord.root.name)}</b> <span>${esc(chord.scale.mode)}</span> <b class="hmnotes" data-i18n-skip>${chord.scale.notes.map(n => esc(n.name)).join(' ')}</b></span>`;

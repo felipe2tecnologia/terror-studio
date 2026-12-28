@@ -16,6 +16,7 @@ const pcs = list => [...new Set(list.map(m => mod(m, 12)))].sort((a, b) => a - b
 // ---- the instrument
 assert.equal(keys.hz(69), 440); assert.ok(Math.abs(keys.hz(60) - 261.63) < 0.01);
 assert.equal(keys.midiName(60), 'C4'); assert.equal(keys.midiName(42), 'F#2'); assert.equal(keys.midiName(70), 'Bb4');
+assert.equal(keys.chordNoteName(68, [{ pc: 8, name: 'G#' }]), 'G#4'); assert.equal(keys.chordNoteName(59, [{ pc: 11, name: 'Cb' }]), 'Cb4'); assert.equal(keys.chordNoteName(60, [{ pc: 0, name: 'B#' }]), 'B#3'); assert.equal(keys.chordNoteName(70, []), 'Bb4');
 for (let root = 0; root < 12; root++) for (const iv of [[0, 4, 7], [0, 3, 7, 10], [0, 4, 7, 11, 2]]) {
   const want = iv.map(i => mod(root + i, 12)), v = keys.voicing(want, root);
   assert.deepEqual(pcs(v.notes), [...want].sort((a, b) => a - b), `every chord tone is played (root ${root})`);

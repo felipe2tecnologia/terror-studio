@@ -8,6 +8,12 @@ export const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 /** "C4", "F#3": a MIDI note's name with its octave (middle C is C4). */
 export const midiName = m => `${NAMES[mod(m, 12)]}${Math.floor(m / 12) - 1}`;
+/** The same, spelled as the chord spells it (tones: [{ pc, name }]): the 7th of A7M is G#4, not Ab4. */
+export function chordNoteName(m, tones) {
+  const name = tones.find(t => mod(t.pc, 12) === mod(m, 12))?.name; if (!name) return midiName(m);
+  let acc = 0; for (const c of name.slice(1)) acc += c === '#' ? 1 : c === 'b' ? -1 : 0;   // B#3 is the key of C4, Cb4 that of B3
+  return `${name}${Math.floor((m - acc) / 12) - 1}`;
+}
 
 // Each voice: partials as [ratio to the fundamental, level, how long it lasts against the voice's decay].
 const KINDS = {
