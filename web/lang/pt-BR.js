@@ -1390,6 +1390,7 @@ export default {
     'The Looper is playing the progression you sent before.': 'O Looper está tocando a progressão que você mandou antes.',
     'Loop it, then play over it: the neck follows the bar.': 'Toque no looper e improvise por cima: o braço acompanha o compasso.',
     'Every section has a recording: clear one to loop the progression.': 'Todas as seções têm gravação: limpe uma para tocar a progressão.',
+    'The Looper goes on with the chords from before, because you recorded over them. Stop it, then press Loop it to hear these.': 'O Looper continua com os acordes de antes, porque você gravou por cima deles. Pare e toque em Tocar no looper para ouvir estes.',
     // Harmony: shapes, the chords that come next and My sequence
     'Shapes': 'Formas',
     'The ways to play the chord: the chosen one strong, the others faint. Click a faint one to choose it.':

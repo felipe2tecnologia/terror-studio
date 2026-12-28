@@ -452,4 +452,22 @@ LoopEngine.prototype.limit = realLimit;
   await S.deleteSession(kv, 'ultima'); assert.equal(db.has('ultima'), false); assert.equal((await S.listSessions(kv)).length, 1, 'deleted, it does not come back');
 }
 
+// ---- The Harmony page changes key while its progression plays: the sound follows (it stayed in the old key, a half step
+// away after Bm -> Cm), except under a recording.
+{
+  const bars = root => [0, 1].map(i => ({ name: 'x', notes: [root + 24 + i], bass: root + i })), chart = (id, root, beat = 'Pop', b = bars(root)) => ({ id, beat, bars: b });
+  const make = (tracks, extra = {}) => { const sent = [], said = [], v = Object.create(LooperView.prototype); Object.assign(v, { ctx: {}, node: {}, tempo: {}, hooks: { toast: t => said.push(t) }, send: m => sent.push(m), saveTempo() {}, render() {},
+    chart: { ...chart('bm', 35), section: 0 }, chartWanted: null, state: { section: 0, next: -1, count: 0, drum: { play: true }, tracks, sections: [{}, {}, {}] }, ...extra }); return { v, sent, said }; };
+  const none = { layers: 0, state: 'empty' };
+  let t = make([none, none]); t.v.chartChanged('bm', chart('cm', 36));
+  assert.deepEqual(t.sent.map(m => m.cmd), ['chords'], 'another key: only the chords change, the drums go on'); assert.deepEqual(t.sent[0].bars.map(b => b.bass), [36, 37]); assert.equal(t.v.chart.id, 'cm'); assert.equal(t.v.chart.section, 0);
+  t = make([none, none]); t.v.chartChanged('bm', chart('blues', 36, 'Shuffle', [...bars(36), ...bars(40)]));
+  assert.deepEqual(t.sent.map(m => m.cmd), ['clearAll', 'drumStart', 'drumPreset', 'chords'], 'another length or beat: from bar 1'); assert.equal(t.v.chart.id, 'blues');
+  t = make([{ layers: 1, state: 'play' }, none]); t.v.chartChanged('bm', chart('cm', 36));
+  assert.deepEqual([t.sent.length, t.said.length, t.v.chart.id], [0, 1, 'bm'], 'under a recording the chords stay, and it says so');
+  t = make([none, none]); t.v.chartChanged('other', chart('cm', 36)); assert.equal(t.sent.length, 0, 'a progression that is not the one shown is left alone');
+  t = make([none, none], { state: { section: 0, next: -1, count: 0, drum: { play: false }, tracks: [none], sections: [{}] } }); t.v.chartChanged('bm', chart('cm', 36)); assert.equal(t.sent.length, 0, 'stopped: Loop it sends the new one');
+  t = make([none, none], { chart: null, chartWanted: { ...chart('bm', 35), section: -1 } }); t.v.chartChanged('bm', chart('cm', 36)); assert.equal(t.v.chartWanted.id, 'cm', 'changed while the audio was starting'); assert.equal(t.v.chartWanted.section, -1);
+}
+
 console.log('Looper engine: latency, overdub alignment, layers, reverse, tracks, count-in, bars, tap tempo, gestures, bar starts, 2x tracks, half speed, decay, sections, drums, swing, drum mode, export, sessions, community loops, the output limiter, the recorded kit, the mixer, the section editor and saved sessions checked');

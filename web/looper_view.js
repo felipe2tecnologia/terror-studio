@@ -563,10 +563,27 @@ export class LooperView {
     this.send({ cmd: 'clearAll' }); this.send({ cmd: 'drumStart' }); this.send({ cmd: 'drumPreset', rows, swing });
     // The chords of each bar (piano and bass), when the progression brings them: they play with the drums.
     // (with the comping chosen there: when each chord is struck, and where a chord changes on beat 3)
-    if (c.bars.some(b => Array.isArray(b.notes))) this.send({ cmd: 'chords', bars: c.bars.map(b => ({ notes: b.notes || [], bass: b.bass ?? null, ...(b.mid ? { mid: b.mid } : {}), ...(b.hits ? { hits: b.hits, bassHits: b.bassHits || [] } : {}) })) });
-    this.chart = { id: c.id, bars: c.bars, section: target, fresh: true, live: false };
+    this.sendChords(c.bars);
+    this.chart = { id: c.id, beat: c.beat, bars: c.bars, section: target, fresh: true, live: false };
     this.hooks.toast?.(`${c.bars.length} bars with drums on section ${SECTION_NAMES[target]}. In Loop mode, press A to record over them.`, 'ok');
     this.render();
+  }
+  sendChords(bars) {
+    if (bars.some(b => Array.isArray(b.notes))) this.send({ cmd: 'chords', bars: bars.map(b => ({ notes: b.notes || [], bass: b.bass ?? null, ...(b.mid ? { mid: b.mid } : {}), ...(b.hits ? { hits: b.hits, bassHits: b.bassHits || [] } : {}) })) });
+  }
+  /** The Harmony page now shows `chart` where it showed the progression `was` (its id): another key, chord or comping.
+   *  If `was` is what plays here, the sound follows, so the page never shows one key while another is heard: the same
+   *  bars and beat change only their chords, where they are; otherwise it starts again from bar 1. What was recorded
+   *  over the old chords would clash with new ones, so there they stay and a message says so. */
+  chartChanged(was, chart) {
+    if (this.chartWanted?.id === was) { this.chartWanted = { ...chart, section: this.chartWanted.section }; return; }
+    const c = this.chart, s = this.state;
+    if (c?.id !== was || !this.chartStatus()?.playing || s.section !== c.section) return;
+    if (s.tracks.some(k => k.layers || ['count', 'arm', 'rec', 'dub'].includes(k.state))) {
+      this.hooks.toast?.('The Looper goes on with the chords from before, because you recorded over them. Stop it, then press Loop it to hear these.', 'bad'); return;
+    }
+    if (c.beat !== chart.beat || c.bars.length !== chart.bars.length) { this.loopChart(chart); return; }
+    this.sendChords(chart.bars); this.chart = { ...c, id: chart.id, bars: chart.bars }; this.render();
   }
   /** The progression from the Harmony page on the Looper: { id, playing } (playing: its section is heard now), or
    *  null when there is none or the audio is off. The Harmony page's button stops and starts it with this. */

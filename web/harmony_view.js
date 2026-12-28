@@ -190,7 +190,12 @@ export class HarmonyView {
     this.q('big').onclick = () => { this.o.big = !this.isBig(); this.save(); this.renderBig(); };
     globalThis.addEventListener?.('resize', () => this.renderBig()); this.renderBig();
   }
-  changed() { this.stopListen(true); this.stopPractice(true); this.train.stop(true); this.save(); this.render(); }
+  changed() {
+    const was = this.shownId, id = this.loopId();              // on the Looper the progression changes with the page
+    this.stopListen(true); this.stopPractice(true); this.train.stop(true); this.save();
+    if (was && was !== id && this.bars().length) this.hooks.loopChanged?.(was, this.chart());
+    this.render();
+  }
   /** A key chosen elsewhere (the Study page's circle of fifths): shown here with its chords. */
   setKey(tonic, field) {
     this.o.tonic = ((tonic % 12) + 12) % 12; this.o.field = field === 'minor' ? 'minor' : 'major';
@@ -462,6 +467,7 @@ export class HarmonyView {
     if (best !== cur.k) this.setShape(best);
   }
   render() {
+    this.shownId = this.loopId();
     const o = this.o, f = o.field, suffix = f === 'minor' ? 'm' : '', mine = this.mine();
     const tonic = this.q('tonic');
     if (tonic.dataset.field !== f) { tonic.replaceChildren(...FIELDS[f].names.map((n, pc) => new Option(n + suffix, String(pc)))); tonic.dataset.field = f; }

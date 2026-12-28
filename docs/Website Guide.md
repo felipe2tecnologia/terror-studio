@@ -598,6 +598,11 @@ page shows the chord and the next one beside the step. In Loop mode, press A to
 record over it: after the count-in, the first recording closes by itself at the
 end of the progression. Clearing the section takes the chords away with it.
 
+Change the key, a chord or the comping while it plays and the Looper follows, so
+what you hear is always what the page shows; another progression starts from its
+bar 1. If you recorded over the chords, they stay as they were and a message says
+so: stop the Looper and press **Loop it** to hear the new ones.
+
 While the Looper plays the progression, the button says **■ Stop the looper**: it
 stops the drums, the chords and the loops. Stopped, it says **▶ Play it again**:
 the progression plays from bar 1 with whatever you recorded over it (it is not
