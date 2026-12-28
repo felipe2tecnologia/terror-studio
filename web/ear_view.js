@@ -43,6 +43,7 @@ export class EarView {
   build() {
     this.root.innerHTML = `
       <div class="tmbar">
+        <span class="stback" data-role="back"></span>
         <div class="hmseg" role="group" aria-label="Exercise" data-role="ex">${EXERCISES.map(x => `<button type="button" data-v="${x}">${NAMES[x]}</button>`).join('')}</div>
         <div class="hmseg" role="group" aria-label="Level" data-role="level"><span class="ersegl">Level</span>${[1, 2, 3].map(n => `<button type="button" data-v="${n}">${n}</button>`).join('')}</div>
         <div class="hmseg" role="group" aria-label="Direction" data-role="dir">${DIRS.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('')}</div>

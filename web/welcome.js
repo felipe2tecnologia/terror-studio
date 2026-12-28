@@ -2,7 +2,6 @@
 // through every page of the site, opening each one, down to how to install and update the firmware. The tour opens
 // again from Tutorial in the menu. Nothing here touches the pedal.
 import { Tour } from './tour.js?v=1.14.0';
-import { inMenu } from './menu.js?v=1.14.0';
 
 const SEEN = 'terror.welcome';
 const $ = s => document.querySelector(s);
@@ -14,24 +13,30 @@ export function siteSteps(go) {
   return [
     { target: () => null, title: 'A tour of Terror Studio',
       text: 'In a few steps you see every page and what it is for. Use Next and Back (or the arrow keys) and close it at any time with ✕ or Esc. The tour never changes anything on your pedal.' },
-    { target: () => inMenu('.sidebar'), title: 'The pages',
-      text: 'This menu has every page of the studio. Below it are the Firmware page, the credits and Tutorial, which opens this tour again.' },
-    { target: () => $('.topright'), title: 'Connect the GP-5',
+    { target: () => $('.rail'), title: 'Five places',
+      text: 'Learn has the lessons, Play is the looper, Compose makes the chords, Tones is your pedal, and Devices is where everything is connected and set up.' },
+    page('learn', '#learn', 'Learn',
+      'Choose the instrument at the top: the cards are its lessons. Each one takes the whole screen, and the button with the arrow brings you back here.'),
+    page('looper', '#looper .lpstage', 'Play',
+      'Loop with the GP-5 as your audio interface: four tracks in sync, sections A, B and C, drums, the chords of your progression and the tempo at the side. Everything else (count-in, audio, export, saved sessions) is in Options.'),
+    page('harmony', '#harmony .hmstrip', 'Compose',
+      'Choose the key and build a progression, with the chords that follow well and the reason. Then practise over it in Learn or play it on the looper with one button.'),
+    { target: () => $('#top-loop'), title: 'The loop on every page',
+      text: 'This button starts and stops the loop wherever you are, with the chord of the bar and the tempo.' },
+    { enter: () => go('devices'), target: () => shown('#view-devices [data-dev="gp5"]'), title: 'Connect the GP-5',
       text: 'Plug the GP-5 into the computer with a USB data cable and choose Connect GP-5 (Chrome, Edge or Opera on a computer). The light beside it says what is connected. With the original Valeton firmware, install Terror Studio first: the Firmware page shows how.' },
-    { target: () => $('.lang'), title: 'Language and look',
-      text: 'Switch between English and Portuguese here. Next to it, the skin changes the colours of the studio.' },
+    { enter: () => go('devices'), target: () => shown('.dtiles'), title: 'Of the site and the pedal',
+      text: 'The footswitches of the pedalboard, the firmware, the language, the look, the diagnostic and this tutorial are here.' },
     { enter: () => go('live'), target: () => shown('#live-panel') || shown('#live-empty'), title: 'Editor',
       text: 'The effects chain of the preset playing on the pedal, in nine slots. Click a block to change its effect and knobs live: the pedal follows at once. When the sound is right, save it as a preset. Without a pedal, Try the demo shows how it works.' },
     page('models', '#view-models .heading', 'NAMs & IRs',
       'Amp models and cabinets stored on the pedal. Drop a NAM capture to turn it into an amp model, or a .wav impulse response to make a cabinet, then choose it in the Editor. Each one can be renamed, downloaded or shared with the community.'),
-    page('presets', '#view-presets .heading', 'Presets',
+    page('presets', '#view-presets .lib', 'Presets',
       'The sounds saved on the pedal: load, reorder, rename, download or share them. Back up everything to one file here before big changes, such as a firmware update.'),
     page('setlists', '#view-setlists .heading', 'Songs and setlist',
       'Build songs from saved presets, arrange your set and play it with one footswitch. Drafts stay in this browser until you save them to the pedal.'),
-    page('controller', '#view-controller .heading', 'Footswitch controller',
+    page('controller', '#view-controller .ctlstage', 'Footswitch controller',
       'Set up an M-VAVE Chocolate Plus: three actions per footswitch (press, double press, hold for 2 s), B+C together to switch between Effects and Loop, and the colours of the GP-5 light. This page has its own step-by-step tutorial.'),
-    page('looper', '#view-looper .heading', 'Looper',
-      'Loop with the GP-5 as your audio interface: four tracks in sync, sections A, B and C, count-in, a drum machine with blues and shuffle swing, and WAV export. Choose Start audio with the pedal on USB; B+C on the controller enter Loop mode.'),
     page('community', '#view-community .heading', 'Community',
       "Loops, presets, amp models and cabinets shared by other players, with the name of who made them. Choose a nickname (no account), share yours, or record over someone's loop: your take becomes a reply. Every loop has a link that plays in any browser."),
     page('firmware', '#view-firmware .banner', 'Firmware: before installing or updating',
@@ -42,7 +47,7 @@ export function siteSteps(go) {
       'Got a newer .bin from a Terror Studio or Frost release? Drop it here: the page checks what it is and tells you before anything is installed. Valeton\'s official firmware also goes here, to go back to stock.'),
     page('firmware', '#view-firmware .help', 'If an install stops halfway',
       'It can always be repeated: unplug the pedal, hold the footswitch and the PARA knob, plug it back in (update mode) and install again. The factory loader is never overwritten.'),
-    { target: () => inMenu('#site-tour'), title: 'That is it',
+    { enter: () => go('devices'), target: () => shown('#site-tour'), title: 'That is it',
       text: 'The site updates itself: reloading the page brings the newest version, and new firmware arrives on the Firmware page. Credits and licences are on About & credits. To see this tour again, choose Tutorial here. Have fun playing!' },
   ];
 }

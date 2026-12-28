@@ -51,7 +51,7 @@ export class TimingView {
   build() {
     this.root.innerHTML = `
       <div class="tmbar">
-        <div class="hmseg" role="group" aria-label="What you play" data-role="source"><button type="button" data-v="drums">Drums (MIDI)</button><button type="button" data-v="guitar">Guitar (GP-5)</button></div>
+        <span class="stback" data-role="back"></span>
         <label class="hmkey tmin" data-role="inwrap"><span class="ctllabel">Drum kit</span><select data-role="input"></select></label>
         <button type="button" class="btn ghost small" data-role="connect">Connect the drums</button>
         <label class="hmkey tmsens" data-role="senswrap"><span class="ctllabel">Sensitivity</span><input type="range" min="0" max="4" step="1" data-role="sens"></label>
@@ -81,8 +81,8 @@ export class TimingView {
           <p class="tmtips"><span>Tendency: minus is early (rushing), plus is late (dragging). Spread: how steady you are; under 10 ms is very good. Practise slow and clean first, then go up 5 bpm.</span></p>
         </div>
       </div>`;
-    const seg = (role, key) => this.q(role).querySelectorAll('button').forEach(b => { b.onclick = () => { if (this.run) return; this.o[key] = b.dataset.v; this.review = false; this.save(); this.render(); if (key === 'source') this.attach(); }; });
-    seg('source', 'source'); seg('click', 'click');
+    const seg = (role, key) => this.q(role).querySelectorAll('button').forEach(b => { b.onclick = () => { if (this.run) return; this.o[key] = b.dataset.v; this.review = false; this.save(); this.render(); }; });
+    seg('click', 'click');
     const field = (role, read) => { const f = this.q(role); f.onchange = () => { this.o[role] = read(f.value); this.review = false; this.save(); this.render(); }; };
     field('bpm', v => Math.max(40, Math.min(220, Math.round(Number(v) || 80)))); field('sub', v => (SUBDIVS[v] ? v : '1/8')); field('bars', v => Number(v) || 8);
     field('sens', v => Math.max(0, Math.min(4, Number(v) | 0)));
@@ -259,7 +259,12 @@ export class TimingView {
     download(wav([left, right, clicks, ticks], rate, JSON.stringify(info)), `terror-precisao-caixa-preta-${stamp}.wav`);
     this.hooks.toast?.('Black box saved in Downloads.', 'ok');
   }
-  /** The tab is shown or hidden: the kit is listened to only while it is shown; a run stops when it is hidden. */
+  /** The kit or the guitar: the instrument chosen at the top of the site. */
+  enter(lesson, inst) {
+    const source = inst === 'drums' ? 'drums' : 'guitar'; if (source === this.o.source) return;
+    if (this.run) this.finish(true); this.o.source = source; this.review = false; this.save(); this.render(); this.attach();
+  }
+  /** Shown or left: the kit is listened to only while it is shown; a run stops when it is left. */
   setShown(on) {
     this.shown = on;
     if (on) { if (!this.access) this.connect(false); else this.attach(); }
@@ -269,7 +274,7 @@ export class TimingView {
   render() {
     const o = this.o, running = !!this.run, drums = o.source === 'drums';
     const press = (role, v) => this.q(role).querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.v === v)); b.disabled = running; });
-    press('source', o.source); press('click', o.click);
+    press('click', o.click);
     this.q('inwrap').hidden = !drums || !this.access; this.q('connect').hidden = !drums || !!this.access; this.q('senswrap').hidden = drums;
     this.q('bpm').value = o.bpm; this.q('sub').value = o.sub; this.q('bars').value = String(o.bars); this.q('sens').value = String(o.sens);
     for (const r of ['bpm', 'sub', 'bars', 'input', 'sens']) this.q(r).disabled = running;

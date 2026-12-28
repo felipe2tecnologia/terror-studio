@@ -57,7 +57,7 @@ export class CommunityView {
       <form class="ctlpanel cmpublish" data-role="publish" hidden novalidate><legend>Share with the community</legend>
         <div class="cmfile"><button class="btn ghost small" type="button" data-role="pick">Choose a file</button><span class="cmfacts" data-role="fileName"></span></div>
         <label class="cmfrom" data-role="fromRow" hidden><span class="ctllabel">Or straight from the GP-5</span><select data-role="from"></select></label>
-        <p class="ctlnote" data-role="fileHint">A preset (.frostpreset, from Presets → Download), an amp model (.nam or .fcm) or a cabinet (.wav). Loops are shared from the Looper page.</p>
+        <p class="ctlnote" data-role="fileHint">A preset (.frostpreset, from Presets → Download), an amp model (.nam or .fcm) or a cabinet (.wav). Loops are shared from Play, in Options.</p>
         <p class="ctlnote" data-role="replyNote" hidden></p>
         <div class="cmform">
           <label><span class="ctllabel">Title</span><input data-role="title" maxlength="60" autocomplete="off"></label>

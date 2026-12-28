@@ -20,7 +20,9 @@ export class RegionsView {
     const o = host.o.reg && typeof host.o.reg === 'object' ? host.o.reg : {};
     host.o.reg = { at: Number.isFinite(o.at) ? o.at : 5, base: o.base === 'key' ? 'key' : 'chord', step: STEPS[o.step] ? o.step : o.step === -1 ? -1 : 0, sc: typeof o.sc === 'string' ? o.sc : '', arp: typeof o.arp === 'string' ? o.arp : '' };
   }
-  get on() { return this.host.o.tab === 'regions'; }
+  get on() { return this.host.tab === 'regions'; }
+  /** Keys, the first time: the chord's own scale and arpeggio, not the pentatonic alone. */
+  start() { const s = this.host.o.reg; if (!s.sc && !s.arp && !this.host.o.keysSeen) { this.host.o.keysSeen = true; Object.assign(s, { sc: 'mode', arp: 'own', step: -1 }); } }
   /** Everything about the chord shown: its regions, the one under the hand, the ones beside it, and what is shown inside. */
   now(cur = this.host.current) {
     const h = this.host, o = h.o, s = o.reg, chord = cur.base, field = o.field, next = h.nextChord(cur), open = o.inst === 'bass' ? BASS : GUITAR;
@@ -29,19 +31,27 @@ export class RegionsView {
     const r = list[i], up = list[i + 1] || null, down = list[i - 1] || null, step = STEPS[s.step] && o.inst !== 'keys' ? s.step : -1, other = up || down;
     return { chord, next, open, pent, list, i, r, up, down, other, ...ch, shown, kinds, step, waysUp: ways(r, up, kinds, 1), waysDown: ways(r, down, kinds, -1), goal: goal(step, r, other, shown, open), id: `${chord.name}|${pent.id}|${r.lo}|${s.step}|${s.sc}|${s.arp}|${open.length}` };
   }
-  // ---- the page's pieces: the row under the progression, the notes on the neck, the line under it
-  body(cur) {
-    const N = this.now(cur), s = this.host.o.reg, keys = this.host.o.inst === 'keys', sound = this.host.hooks.sound ? '' : ' disabled';
+  // ---- the page's pieces: the steps at the top, the hand's tools under the neck, the notes on it, the line that says what
+  steps(cur) {
+    if (this.host.o.inst === 'keys') return '';
+    const N = this.now(cur);
+    return `<div class="hmseg rgsteps" role="group" aria-label="Steps of the study">${STEPS.map((x, i) => { const ok = this.done[doneKey(N.pent, N.r, i)] !== undefined, on = N.step === i; return `<button type="button" data-rgstep="${i}" aria-pressed="${on}" class="${ok ? 'ok' : ''}" title="${esc(x.name)}"><span data-i18n-skip>${i + 1}${ok ? ' ✓' : ''}</span>${on ? ` · <span>${esc(x.name)}</span>` : ''}</button>`; }).join('')}</div>`;
+  }
+  /** In the options: which pentatonic the regions are made of. */
+  options() {
+    const s = this.host.o.reg;
+    return `<span class="ctllabel">Pentatonic</span><div class="hmseg" role="group" aria-label="Pentatonic"><button type="button" data-rgbase="chord" aria-pressed="${s.base === 'chord'}" title="Each chord with its own pentatonic: the drawing changes with the chord, close to the hand">Pentatonic of the chord</button><button type="button" data-rgbase="key" aria-pressed="${s.base === 'key'}" title="The same pentatonic over every chord: the drawing stays and the notes to land on change">Of the key</button></div>`;
+  }
+  tools(cur) {
+    const N = this.now(cur), keys = this.host.o.inst === 'keys', sound = this.host.hooks.sound ? '' : ' disabled';
     const opt = (list, id, name) => [1, 2, 3].map(lv => { const l = list.filter(x => x.lv === lv); return l.length ? `<optgroup label="${LEVEL_NAMES[lv]}">${l.map(x => `<option value="${x.id}"${x.id === id ? ' selected' : ''} data-i18n-skip>${esc(name(x))}</option>`).join('')}</optgroup>` : ''; }).join('');
     const say = t => translate(t) ?? t, pick = (what, label, none, list, on, name) => `<label class="hmrlevel rgpick"><span class="hmnextlabel"><span>${label}</span></span><select data-rgpick="${what}" aria-label="${label}"><option value="">${none}</option>${opt(list, on?.id, name)}</select></label>`;
     const where = keys ? '' : `<span class="hmshape rgat" role="group" aria-label="Region of the neck"><button type="button" class="hmtool" data-rg="down" title="The region below"${N.down ? '' : ' disabled'}>‹</button><span><span>Frets</span> <b data-i18n-skip>${N.r.lo}–${N.r.hi}</b></span><button type="button" class="hmtool" data-rg="up" title="The region above"${N.up ? '' : ' disabled'}>›</button></span>`;
-    const base = `<div class="hmseg" role="group" aria-label="Pentatonic"><button type="button" data-rgbase="chord" aria-pressed="${s.base === 'chord'}" title="Each chord with its own pentatonic: the drawing changes with the chord, close to the hand">Pentatonic of the chord</button><button type="button" data-rgbase="key" aria-pressed="${s.base === 'key'}" title="The same pentatonic over every chord: the drawing stays and the notes to land on change">Of the key</button></div>`;
-    const steps = keys ? '' : `<div class="hmseg rgsteps" role="group" aria-label="Steps of the study">${STEPS.map((x, i) => { const ok = this.done[doneKey(N.pent, N.r, i)] !== undefined; return `<button type="button" data-rgstep="${i}" aria-pressed="${N.step === i}" class="${ok ? 'ok' : ''}" title="${esc(x.name)}"><span data-i18n-skip>${i + 1}${ok ? ' ✓' : ''}</span></button>`; }).join('')}</div>`;
     const path = keys ? '' : `<button type="button" class="hmtool hmmelbtn" data-rg="playdown" aria-pressed="${this.run?.dir === -1}" title="Hear the way into the region below"${N.down ? sound : ' disabled'}>↓ <span>Way down</span></button><button type="button" class="hmtool hmmelbtn" data-rg="playup" aria-pressed="${this.run?.dir === 1}" title="Hear the way into the region above"${N.up ? sound : ' disabled'}>↑ <span>Way up</span></button>`;
-    const hear = keys ? '' : `<button type="button" class="hmtool hmmelbtn rgear" data-rg="ear" aria-pressed="${!!this.ear}" title="The guitar by USB, one note at a time: each note lights up on the neck and the step counts it"${sound}>${this.ear ? 'Stop listening' : 'Listen to me'}</button>`;
-    return `${where}${base}<span class="hmbreak"></span>${steps && '<span class="hmnextlabel rgword"><span>Study</span></span>'}${steps}`
+    const hear = keys ? '' : `<button type="button" class="btn rgear" data-rg="ear" aria-pressed="${!!this.ear}" title="The guitar by USB, one note at a time: each note lights up on the neck and the step counts it"${sound}>${this.ear ? 'Stop listening' : 'Listen to me'}</button>`;
+    return where
       + pick('sc', 'Scale', 'Only the pentatonic', N.scales.filter(x => x.id !== N.pent.id), N.scale, x => `${x.root} ${say(x.name)}`)
-      + pick('arp', 'Arpeggio', 'No arpeggio', N.arps, N.arp, x => x.name) + path + hear + (this.ear ? this.tally(N) : '');
+      + pick('arp', 'Arpeggio', 'No arpeggio', N.arps, N.arp, x => x.name) + path + (this.ear ? this.tally(N) : '') + hear;
   }
   /** What the guitar has played of the step: "7/12", or the bars of the progression with a note of their chord. */
   tally(N) {

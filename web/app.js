@@ -11,7 +11,7 @@ import { SetlistView } from './setlist_view.js?v=1.14.0';
 import { simulatedPedal } from './sim.js?v=1.14.0';
 import { DemoStore, readPresetRecord } from './demo_store.js?v=1.14.0';
 import { storedValuesToHuman } from './stored_units.js?v=1.14.0';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.0';
+import { fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.0';
 import { startI18n, keepName } from './i18n.js?v=1.14.0';
 import { startSkins } from './skin.js?v=1.14.0';
 import { StockView } from './stock_view.js?v=1.14.0';
@@ -28,7 +28,10 @@ import { Tone3000View } from './tone3000_view.js?v=1.14.0';
 import { clientId as tone3000Key } from './tone3000.js?v=1.14.0';
 import { SpectrumView } from './spectrum.js?v=1.14.0';
 import { keepOffline, offlinePanel } from './offline.js?v=1.14.0';
-import { menuDrawer } from './menu.js?v=1.14.0';
+import { Frame } from './frame.js?v=1.14.0';
+import { LESSONS, CARDS, placeOf, hasLesson } from './places.js?v=1.14.0';
+import { LearnView } from './learn_view.js?v=1.14.0';
+import { KitInput, pickKit } from './kit_input.js?v=1.14.0';
 import { SoundCheck } from './audio_speed.js?v=1.14.0';
 import { onAndroid } from './guitar_input.js?v=1.14.0';
 
@@ -52,7 +55,7 @@ startSkins();
 function status(kind, text) { $('status').dataset.kind = kind; $('status-text').textContent = text; }
 function showStatus() {
   studioDevice();
-  dispatchEvent(new Event('frost:status'));   // pages that follow the connection (the Controller's light picker)
+  dispatchEvent(new Event('frost:status'));   // pages that follow the connection (the Controller's light picker, the lights at the top)
   if (state.op) return status('busy', state.op === 'firmware' ? 'Installing firmware…' : state.op + '…');
   if (state.mode === 'connecting') return status('busy', 'Connecting…');
   if (state.mode === 'frost') return status('ok', 'Connected · Terror Studio');
@@ -117,15 +120,19 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', harmony: 'HARMONY', study: 'STUDY', community: 'COMMUNITY', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let libraryKind = 'amps';
 let community = null;   // the Community page reads its list the first time it is shown
 let hideSpectrum = null;   // leaving the Editor closes the spectrum's audio
-let study = null;          // the Study page: what it plays or hears stops when it is left
-const menu = menuDrawer(); // tablets: the menu opens from a button that says the page's name
-function show(view, focus = false) {
-  const route = libraryRoute(view); view = route.view;
-  if (!TITLES[view]) view = 'live';
+let study = null, harmony = null;   // the pages that have the lessons: what they play or hear stops when they are left
+let here = placeOf(''), before = '';   // where the page is (places.js) and the address it came from
+const frame = new Frame({
+  inst: inst => { if (here.lesson && !hasLesson(inst, here.lesson)) go('learn'); else enterPlace(); },
+  loop: () => loopButton(),
+  leave: () => { if (['learn', 'harmony'].includes(before)) history.back(); else go('learn'); },
+});
+const learn = new LearnView($('learn'));
+function show(route, focus = false) {
+  const at = placeOf(route), view = at.view;
   if (view !== 'live' && state.compare) {   // leaving the Editor: the page goes back to the edits
     if (state.op || isBusy()) {   // endCompare can't run now: stay on the Editor rather than leave the board inert on the saved version
       if (location.hash !== '#live') history.replaceState(null, '', '#live');
@@ -134,21 +141,29 @@ function show(view, focus = false) {
     }
     endCompare(true);
   }
-  if (route.kind) libraryKind = route.kind;
+  if (at.kind) libraryKind = at.kind;
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + view;
   for (const a of document.querySelectorAll('[data-view]')) { const on = a.dataset.view === view; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   for (const kind of ['amps', 'cabs']) {
     $('models-' + kind).hidden = libraryKind !== kind;
     $('models-tab-' + kind).setAttribute('aria-pressed', libraryKind === kind);
   }
-  $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view]; menu.page(view);
+  here = at;
+  if (at.lesson && !hasLesson(frame.inst, at.lesson)) frame.setInst(Object.keys(CARDS).find(i => hasLesson(i, at.lesson)), false);   // a link to a lesson of another instrument
+  frame.page(at); enterPlace();
   if (view === 'community') community?.shown();
   if (view !== 'live') hideSpectrum?.();
-  study?.shown(view === 'study');
   if (focus) $('content').focus({ preventScroll: true });
 }
+/** The page shown takes the instrument and the lesson; the ones left stop. */
+function enterPlace() {
+  if (here.view === 'learn') learn.render(frame.inst);
+  if (here.view === 'harmony') harmony?.enter(here.lesson || 'compose', frame.neck); else harmony?.leave();
+  study?.enter(here.view === 'study' ? here.lesson : null, frame.inst);
+  if (here.view === 'looper' && study) looper.render();   // (the first page is shown before the looper is made)
+}
 const go = view => { if (location.hash !== '#' + view) location.hash = view; else show(view); };
-addEventListener('hashchange', () => { show(location.hash.slice(1), true); scrollTo({ top: 0 }); });
+addEventListener('hashchange', e => { before = String(e.oldURL || '').split('#')[1] || ''; show(location.hash.slice(1), true); scrollTo({ top: 0 }); });
 show(location.hash.slice(1));
 
 // ---------- connection ----------
@@ -245,18 +260,20 @@ const looper = new LooperView($('looper'), {
   controllerReady: () => !!controller?.records,
   feet: () => controller?.feet() || null,
   share: (blob, meta) => { go('community'); community.startPublish(blob, meta); },
-  chart: now => harmony.follow(now),   // the bar of a progression from the Harmony page
+  chart: now => harmony?.follow(now),   // the bar of a progression from Compose
+  shown: () => paintTop(),
+  progressions: () => harmony?.progressions(), playProgression: id => harmony?.playProgression(id),
 });
 // The site's own instrument (chords, notes, clicks): on the Looper's audio when it is on, so it reaches the GP-5.
 const sound = new Sound({ looper: () => (looper.ctx ? { ctx: looper.ctx, stream: looper.stream } : null) });
-const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart), loopStatus: () => looper.chartStatus(), loopStop: () => looper.stopLoop(),
-  loopResume: () => looper.resumeLoop(), loopChanged: (was, chart) => looper.chartChanged(was, chart), sound, tempo: () => looper.tempo?.bpm, toast: (text, kind) => toast(text, kind) });
+harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart), loopStatus: () => looper.chartStatus(), loopStop: () => looper.stopLoop(),
+  loopResume: () => looper.resumeLoop(), loopChanged: (was, chart) => looper.chartChanged(was, chart), sound, tempo: () => looper.tempo?.bpm, toast: (text, kind) => toast(text, kind),
+  go: route => go(route), shown: () => paintTop() });
 if (onAndroid()) new SoundCheck($('sound-check'), $('sound-dialog'), { ctx: () => looper.ctx || sound.own, tune: by => looper.tune(by), play: events => sound.play(events), toast: (text, kind) => toast(text, kind) });
 study = new StudyView($('study'), {
   sound, toast: (text, kind) => toast(text, kind), tempo: () => looper.tempo?.bpm, loop: chart => looper.loopChart(chart), chart: () => (harmony.bars().length ? harmony.chart() : null),
-  openHarmony: (tonic, field) => { harmony.setKey(tonic, field); go('harmony'); },
+  openHarmony: (tonic, field) => { harmony.setKey(tonic, field); go('harmony'); }, go: route => go(route),
 });
-study.shown(location.hash.slice(1) === 'study');
 controller = new ControllerView($('controller'), {
   loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,
@@ -264,7 +281,7 @@ controller = new ControllerView($('controller'), {
   gp5Out: () => state.mode === 'frost' ? state.pedal?.out : null,
   toast: (text, kind) => toast(text, kind),
   ask: (title, text, ok) => ask(title, text, ok),
-  changed: () => looper.render(),   // one connection: found or lost here, the Looper page shows it at once
+  changed: () => { looper.render(); paintDevices(); },   // one connection: found or lost here, every page shows it at once
   // The GP-5 footswitch light, as GLOBAL SETTINGS -> DISPLAY stores it (bytes 24/25 of glb-0: choice + 1, 0 = default).
   ledColours: async () => {
     if (state.mode !== 'frost' || !state.store) return null;
@@ -273,14 +290,52 @@ controller = new ControllerView($('controller'), {
     return ok ? { on: group?.[24] ? group[24] - 1 : 0, off: group?.[25] ? group[25] - 1 : 0 } : null;
   },
 });
-// "Send a diagnostic" (About page, Controller page): the pedal, the controller and the looper as the page knows them.
+// ---------- the top of the page: the Loop button and what is connected ----------
+/** Playing: it stops. Stopped: what is on the Looper plays again (the same progression, or the recorded tracks); with
+ *  nothing there, the progression of Compose goes to it. */
+function loopButton() {
+  const now = looper.loopNow();
+  if (now.on) return looper.stopLoop();
+  const st = looper.chartStatus();
+  if (st && st.id === harmony.loopId()) return looper.resumeLoop();
+  if (now.recorded) return looper.playAll();
+  if (!harmony.bars().length) { toast('Choose a progression first.'); return go('harmony'); }
+  looper.loopChart(harmony.chart());
+}
+function paintTop() {
+  if (!harmony) return;
+  const now = looper.loopNow(); frame.loop({ on: now.on, chord: now.chord || harmony.loopChord(), bpm: now.bpm }); paintDevices();
+}
+const kit = new KitInput({ onHit() { /* only to know that it is there */ }, onChange: () => paintDevices() });
+function paintDevices() {
+  if (!controller) return;
+  const audio = looper.audioNow(), drums = pickKit(kit.list(), ''), pedal = controllerNow();
+  frame.devices({ gp5: state.mode === 'frost' || state.mode === 'demo', sound: audio.on, drums: !!drums, pedal: !!pedal });
+  frame.say('audio-state', audio.on ? (audio.asleep ? 'Ready: touch the page to start' : `On · ${audio.name}`) : 'Off: it starts with the loop');
+  frame.say('audio-go', audio.on ? 'Turn off' : 'Turn on');
+  frame.say('kit-state', drums ? `Connected · ${drums.name}` : kit.access ? 'Plug the kit in by USB' : 'Not connected');
+  frame.say('pedal-state', pedal ? `Connected · ${pedal}` : 'Not connected');
+  $('kit-go').hidden = !!drums; $('pedal-go').hidden = !!pedal;
+}
+const controllerNow = () => (controller.records ? 'Chocolate' : '');
+$('audio-go').onclick = () => looper.toggleAudio();
+$('kit-go').onclick = async () => {
+  const r = await kit.connect(true); paintDevices();
+  if (r === 'none') toast('This browser has no MIDI. Use Chrome or Edge on a computer.', 'bad');
+  else if (r === 'denied') toast('The browser did not allow MIDI. Allow it in the address bar and try again.', 'bad');
+  else if (!pickKit(kit.list(), '')) toast('No drum kit was found. Plug it in by USB and switch it on.', 'bad');
+};
+$('pedal-go').onclick = async () => { await controller.find(); looper.render(); paintDevices(); };
+kit.connect(false).then(() => paintDevices()).catch(() => {});
+enterPlace(); paintTop(); paintDevices();
+// "Send a diagnostic" (Devices, About page, Controller page): the pedal, the controller and the looper as the page knows them.
 const diagnosticHooks = {
   pedal: () => state.mode === 'frost' ? state.pedal : null, mode: () => state.mode,
   controller: () => controller?.diagnostic?.() ?? null,
   looper: () => ({ mode: looper.mode, running: looper.running, drums: !!looper.state?.drumMode, audio: !!looper.ctx }),
 };
 keepOffline({ toast, note: offlinePanel($('offline-panel')) });
-for (const id of ['diag-open', 'diag-open-controller']) { const b = $(id); if (b) b.onclick = () => openDiagnostic(diagnosticHooks, toast); }
+for (const id of ['diag-open', 'diag-open-controller', 'diag-devices']) { const b = $(id); if (b) b.onclick = () => openDiagnostic(diagnosticHooks, toast); }
 // The Community page: a loop opens in the Looper to be recorded over; a preset, amp model or cabinet goes through the
 // same import as a file chosen on the Presets or NAMs & IRs page.
 community = new CommunityView($('community'), {
@@ -305,10 +360,11 @@ for (const [id, kind] of [['amp-t3k', 'amps'], ['amp-t3k-more', 'amps'], ['cab-t
 }
 startWelcome(go);   // first visit: what Terror Studio, Frost and OpenGP5 are, and the tour of the site
 const gp5Lock = new DeviceLock('terror-studio-gp5');
+let byHand = false;   // disconnected with the button: it stays so until Connect GP-5 is pressed
 async function connect() {
   if (state.checking || state.mode === 'connecting') return;
   if (state.op || isBusy()) { toast('Wait until the running operation finishes.', 'bad'); return; }
-  disconnect(); notice(''); state.mode = 'connecting'; showStatus(); updateButtons();
+  byHand = false; disconnect(); notice(''); state.mode = 'connecting'; showStatus(); updateButtons();
   try {
     const pedal = await MidiPedal.connect(), files = new PedalFiles(p => pedal.ask(p));
     const who = await files.who();
@@ -360,6 +416,8 @@ async function demo(open = true) {
   toast('Demo: a simulated pedal. Presets stay in this page only; nothing is sent to a real GP-5.');
 }
 $('connect').onclick = connect;
+$('disconnect').onclick = () => { if (state.op || isBusy()) { toast('Wait until the running operation finishes.', 'bad'); return; } byHand = true; disconnect(); showStatus(); };
+addEventListener('frost:status', () => paintDevices());
 document.querySelector('[data-connect]').onclick = connect;
 $('demo').onclick = () => demo();
 
@@ -1284,7 +1342,7 @@ $('restore-file').onchange = async e => {
 // ---------- enable/disable with reasons ----------
 async function detectInstalledFrost() {
   const idle = () => state.mode === 'off' && !state.op && !isBusy();
-  if (state.checking || !idle()) return;
+  if (byHand || state.checking || !idle()) return;
   state.checking = true; updateButtons();
   try {
     const found = await detectFrost(navigator, idle);
@@ -1309,7 +1367,7 @@ async function watchGp5() {
       if (!isGp5(port)) return;
       if (port.state !== 'connected') { seen.delete(port.id); return; }
       if (seen.has(port.id)) return;
-      seen.add(port.id); clearTimeout(timer); timer = setTimeout(() => detectInstalledFrost(), 1500);
+      seen.add(port.id); byHand = false; clearTimeout(timer); timer = setTimeout(() => detectInstalledFrost(), 1500);
     });
   } catch { /* no permission API: Connect GP-5, as before */ }
 }
@@ -1321,7 +1379,8 @@ function updateButtons() {
   $('connect').disabled = !!op || state.checking || state.mode === 'connecting';
   $('connect').textContent = state.mode === 'frost' ? 'Reconnect' : 'Connect GP-5';
   $('connect').className = 'btn ' + (returning ? 'primary' : 'ghost');
-  $('install-start').hidden = returning;
+  $('disconnect').hidden = !['frost', 'demo'].includes(state.mode);
+  $('install-start').hidden = returning || state.mode === 'demo';
   $('onboarding-title').textContent = returning ? 'Frost detected on your GP-5' : 'Start by installing Terror Studio';
   $('onboarding-install').hidden = $('onboarding-install-note').hidden = returning;
   $('onboarding-intro').hidden = returning;
@@ -1384,7 +1443,7 @@ function placePresetNav() {
 /** Color skins title bar: the preset name takes the room left between the switcher's start and the right-hand buttons
  *  (a 24px gap kept), so the name is cut only when the window really is too narrow. */
 function fitPresetNav() {
-  const nav = $('preset-nav'), right = document.querySelector('.topright');
+  const nav = $('preset-nav'), right = $('studio-search');
   if (!isColorSkin() || !right || nav.hidden) { nav.style.removeProperty('--namew'); return; }
   const name = $('preset-nav-open'), rest = nav.getBoundingClientRect().width - name.getBoundingClientRect().width;
   const room = right.getBoundingClientRect().left - 24 - nav.getBoundingClientRect().left - rest;
@@ -1392,7 +1451,7 @@ function fitPresetNav() {
 }
 new MutationObserver(() => { placePresetNav(); fitPresetNav(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-skin'] });
 addEventListener('resize', fitPresetNav);
-if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fitPresetNav); const tr = document.querySelector('.topright'); if (tr) ro.observe(tr); }
+if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fitPresetNav); const tr = document.querySelector('.top'); if (tr) ro.observe(tr); }
 placePresetNav(); studioTitle(); studioDevice(); fitPresetNav();
 $('studio-search').onclick = () => {
   const nav = $('preset-nav');

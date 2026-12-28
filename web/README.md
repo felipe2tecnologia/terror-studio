@@ -17,10 +17,13 @@ does not provide a supported Web MIDI connection.
 | firmware.js, flasher/ | Image recognition and USB firmware installation |
 | sw.js, offline.js, app.webmanifest | The published site kept on the device, to open without internet; tools/prepare_pages.mjs writes the list of files |
 | fit.js | The neck and the keyboard drawn to fill their box, whatever the screen |
-| menu.js | The menu behind a button on tablets and short windows (rig.css, "Tablets and short windows") |
-| regions.js, regions_view.js | The neck in regions, the Regions tab of the Harmony page: the boxes of the pentatonic, what fits inside them, the ways between them and the steps of the study; the screen |
+| places.js | The five places of the menu, which page belongs to each, the lessons and the cards of each instrument |
+| frame.js, frame.css | What stays around every page: the menu, the instrument, the Loop button, the lights of what is connected; the layout of the pages |
+| learn_view.js | The cards of Learn |
+| study_view.js | The lessons that are not on the neck: Timing, Drums, Ear, Circle of fifths |
+| regions.js, regions_view.js | The neck in regions, a lesson of Learn: the boxes of the pentatonic, what fits inside them, the ways between them and the steps of the study; the screen |
 | audio_speed.js | The speed at which the device really plays the sound, measured against its own clock, and the correction of the notes (Android only) |
-| groove_lessons.js, groove.js, drums_view.js, beat_editor.js | The drum lessons of the Study page: the beats by tracks; the exercises, the grading, what comes next and today's practice; the screen; the grid for beats of one's own |
+| groove_lessons.js, groove.js, drums_view.js, beat_editor.js | The drum lessons: the beats by tracks; the exercises, the grading, what comes next and today's practice; the screen; the grid for beats of one's own |
 | kit_input.js | The electronic drum kit over MIDI |
 | guitar_input.js | Which audio input is the guitar, on a computer and on Android |
 | sim.js | Demo pedal; no real device writes |

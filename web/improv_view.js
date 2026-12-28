@@ -1,4 +1,4 @@
-// "What to play over it", the Harmony page's improvisation panel: for the chord shown, what it does in the key and why,
+// "What to play over the chord", a lesson of Learn drawn over the Harmony page's own rows: for the chord shown, what it does in the key and why,
 // every scale and arpeggio that fits over it from the safest to the most tense, and its inversions. Each idea is drawn
 // on the neck (or the keyboard) with what each note becomes over the chord, explained, and heard over the chord or over
 // the whole progression. It follows the bar while the Looper plays, so you can play along looking only at it.
@@ -9,6 +9,7 @@ import { shapes, nearestShape, vary, chordOf, TUNING, BASS_TUNING } from './harm
 import { voicing, chordEvents } from './keys.js?v=1.14.0';
 import { pianoSvg } from './piano.js?v=1.14.0';
 import { neckWidth, keysHeight, settle, onResize } from './fit.js?v=1.14.0';
+import { lessonBack } from './frame.js?v=1.14.0';
 
 const mod = (n, m) => ((n % m) + m) % m;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -51,23 +52,24 @@ export class ImprovView {
   constructor(host) {
     this.host = host; this.open = false;
     const box = this.box = document.createElement('div');
-    box.className = 'lpmodal impmodal'; box.hidden = true;
-    box.innerHTML = '<div class="lpdialog imp" role="dialog" aria-modal="true" aria-label="What to play over this chord"></div>';
+    box.className = 'hmpage'; box.hidden = true;
+    box.innerHTML = '<div class="imp" role="region" aria-label="What to play over this chord"></div>';
     host.root.append(box);
-    box.onpointerdown = e => { if (e.target === box) this.close(); };
     box.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) this.click(b.dataset); };
     document.addEventListener('keydown', e => {
       if (!this.open || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Escape') this.close();
+      if (e.key === 'Escape') { if (!this.host.pop) box.querySelector('[data-leave-lesson]')?.click(); }
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); this.go(e.key === 'ArrowLeft' ? -1 : 1); }
     });
   }
-  show() { this.open = true; this.box.hidden = false; this.render(); this.box.querySelector('[data-do="close"]').focus(); }
-  close() { this.open = false; this.box.hidden = true; if (this.host.playback?.imp) this.host.stopListen(); this.host.root.querySelector('[data-act="improv"]')?.focus(); }
+  /** The lesson is opened or left (the host's enter and leave). */
+  shown(on) {
+    if (on === this.open) return; this.open = on; this.box.hidden = !on;
+    if (!on && this.host.playback?.imp) this.host.stopListen(true);
+  }
   click(d) {
     const h = this.host;
-    if (d.do === 'close') this.close();
-    else if (d.do === 'prev' || d.do === 'next') this.go(d.do === 'prev' ? -1 : 1);
+    if (d.do === 'prev' || d.do === 'next') this.go(d.do === 'prev' ? -1 : 1);
     else if (d.do === 'hear') { h.stopListen(true); this.hear(); this.render(); }
     else if (d.do === 'all') this.playAll();
     else if (d.do === 'labels') { h.o.show = h.o.show === 'name' ? 'iv' : 'name'; h.save(); h.render(); }
@@ -96,16 +98,17 @@ export class ImprovView {
       : k === 'arp' ? `<span><span>Notes</span> <b data-i18n-skip>${on.notes.map(n => esc(n.name)).join(' ')}</b></span>${on.id === 'own' ? '' : `<span><span>sounds like</span> <b data-i18n-skip>${esc(on.sound)}</b></span>`}`
       : on.move ? `<span><span>The bass into the next chord</span> <b data-i18n-skip>${esc(on.bass.name)} → ${esc(on.move.to.name)} ${move(on.move.st)}</b></span>${on.smooth ? '<span class="impstar">★ <span>the bass moves by step</span></span>' : ''}` : '';
     this.box.firstChild.innerHTML = `
-      <div class="lpdhead">
+      <div class="hmtop">
+        ${lessonBack('improv')}
         <button type="button" class="hmtool" data-do="prev" aria-label="Previous chord" title="Previous chord (←)">‹</button>
         <span class="hmnow" style="--c:${base.color}" data-i18n-skip>${esc(base.name)}</span>
         <button type="button" class="hmtool" data-do="next" aria-label="Next chord" title="Next chord (→)">›</button>
         <span class="impwhere"><b data-i18n-skip>${esc(base.label)}</b> <span>${inBars ? esc(`Bar ${h.pick.i + 1} of ${bars.length}`) : 'Chord of the key'}</span>${next ? ` · <span>next</span> <b data-i18n-skip>${esc(next.name)}</b>` : ''}</span>
         <span class="ctlgap"></span>
-        <button type="button" class="btn ghost small" data-do="labels" title="What each dot says: the interval over the chord or the note">${o.show === 'name' ? 'Intervals' : 'Notes'}</button>
-        <button type="button" class="btn ghost small" data-do="hear" title="The idea chosen, over this chord"${sound}>▶ Over the chord</button>
-        <button type="button" class="btn primary small" data-do="all" aria-pressed="${playing}" title="The same idea over every chord of the progression, once, at the Looper's tempo"${inBars ? sound : ' disabled'}>${playing ? 'Stop' : '▶ Over the progression'}</button>
-        <button type="button" class="btn ghost small lpicon" data-do="close" title="Close (Esc)" aria-label="Close">✕</button>
+        <button type="button" class="btn hmpick" data-pop="prog" aria-haspopup="true" title="Progressions and saved sequences"><b>Progression</b> <i aria-hidden="true">▾</i></button>
+        <button type="button" class="btn" data-do="labels" title="What each dot says: the interval over the chord or the note">${o.show === 'name' ? 'Intervals' : 'Notes'}</button>
+        <button type="button" class="btn" data-do="hear" title="The idea chosen, over this chord"${sound}>▶ Over the chord</button>
+        <button type="button" class="btn primary" data-do="all" aria-pressed="${playing}" title="The same idea over every chord of the progression, once, at the Looper's tempo"${inBars ? sound : ' disabled'}>${playing ? 'Stop' : '▶ Over the progression'}</button>
       </div>
       <div class="hmneck impneck${o.inst === 'keys' ? ' keys' : ''}">${this.neck(N)}</div>
       <div class="impwhy"><div class="imptitle"><i class="implv lv${on.lv}">${LEVEL_NAMES[on.lv]}</i> ${title}${k === 'inv' ? '' : ` <span>over</span> <b data-i18n-skip>${esc(base.name)}</b>`}${facts ? `<span class="impfacts">${facts}</span>` : ''}</div><p>${esc(on.text)}</p></div>

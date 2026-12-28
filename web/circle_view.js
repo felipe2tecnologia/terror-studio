@@ -58,6 +58,7 @@ export class CircleView {
   build() {
     this.root.innerHTML = `
       <div class="cfleft">
+        <span class="stback" data-role="back"></span>
         <div class="hmseg cflens" role="group" aria-label="Look at" data-role="lens">${LENSES.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('')}</div>
         <div class="cfwheel" role="group" aria-label="Circle of fifths" data-role="wheel"></div>
       </div>
@@ -199,7 +200,7 @@ export class CircleView {
       <div class="cfchords">${chords.map(c => `<button type="button" class="hmchordbtn cfchord" style="--c:${c.color}" data-chord="${c.d}"><span class="hmdeg" data-i18n-skip>${esc(c.label)}</span><b data-i18n-skip>${esc(c.name)}</b></button>`).join('')}</div>
       <p class="cfnote">${lensNote}</p>
       <div class="cfprogs">${progs.map(p => `<div class="cfprog"><button type="button" class="btn ghost small" data-listen="${p.id}" aria-pressed="${this.run?.id === p.id}">${this.run?.id === p.id ? '■' : '▶'} <span>${esc(p.name)}</span></button><button type="button" class="hmtool" data-loop="${p.id}" title="Drums, piano and bass on the Looper: play over it">↻</button></div>`).join('')}</div>
-      <div class="cfacts"><button type="button" class="btn primary small" data-role="harmony">Open in Harmony</button></div>`;
+      <div class="cfacts"><button type="button" class="btn primary small" data-role="harmony">Open in Compose</button></div>`;
     body.querySelectorAll('[data-chord]').forEach(b => { b.onclick = () => this.hearChord(chords[Number(b.dataset.chord)]); });
     this.q('harmony').onclick = () => { this.stop(); this.hooks.openHarmony?.(k.tonic, k.field); };
     this.wire(body);

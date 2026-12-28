@@ -55,28 +55,17 @@ export class DrumsView {
     const check = (role, text, title) => `<label class="lpcheck" title="${title}"><input type="checkbox" data-role="${role}"> ${text}</label>`;
     this.root.innerHTML = `
       <div class="tmbar drbar">
-        <label class="hmkey tmin" data-role="inwrap"><select data-role="input" aria-label="Drum kit"></select></label>
-        <button type="button" class="btn ghost small" data-role="connect">Connect the drums</button>
-        <button type="button" class="btn ghost small" data-role="teachgo" title="Hit each pad when asked, and the page learns which is which">My pads</button>
-        <button type="button" class="btn ghost small" data-role="optgo" aria-expanded="false">Options</button>
-        <span class="drheard" data-role="heard"></span>
+        <span class="stback" data-role="back"></span>
+        <h3 class="drwhere"><span data-role="name"></span><small data-role="where"></small></h3>
+        <button type="button" class="btn hmpick" data-role="exgo" aria-haspopup="true" aria-expanded="false" title="Ways of practising"><b data-role="what"></b> <i aria-hidden="true">▾</i></button>
+        <button type="button" class="btn" data-role="sidego" aria-haspopup="true" aria-expanded="false"></button>
         <span class="ctlgap"></span>
-        <button type="button" class="btn ghost small" data-role="copy" title="Opens this beat on the grid, to change it and keep it as yours"></button>
-        <div class="hmseg" role="group" aria-label="How the beat is shown" data-role="view"><button type="button" data-v="tape" title="The strokes come to the line">Tape</button><button type="button" data-v="bar" title="The bar stands still and the line goes through it">Bar</button></div>
-        <div class="dropts" data-role="opts" hidden>
-          ${check('click', 'Click', 'The metronome during the round; the count before it always plays')}
-          ${check('rest', 'Play the rest for me', 'The page plays the pieces that are not asked of you, so you hear the whole beat')}
-          ${check('auto', 'Rounds in a row', 'The next round starts by itself, so you never put the sticks down')}
-          ${check('lefty', 'Left-handed', 'Right and left change places in what the page says and writes')}
-          <label class="hmkey"><span class="ctllabel">Band</span><select data-role="band"><option value="">The lesson's own</option><option value="harmony">The progression on the Harmony page</option>${PROGRESSIONS.major.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></label>
-          <label class="hmkey"><span class="ctllabel">Key</span><select data-role="key"><option value="">The lesson's own</option>${NOTE_NAMES.map((n, i) => `<option value="${i}" data-i18n-skip>${n}</option>`).join('')}</select></label>
-        </div>
+        <span class="drheard" data-role="heard"></span>
+        <button type="button" class="btn" data-role="connect">Connect the drums</button>
+        <button type="button" class="btn" data-role="optgo" aria-haspopup="true" aria-expanded="false">Options</button>
       </div>
       <div class="drmain">
         <div class="drleft" data-role="left">
-          <div class="drhead"><div><h3><span data-role="name"></span><i class="drlevel" data-role="level"></i><small data-role="what"></small></h3><p data-role="tip"></p></div></div>
-          <div class="drexs hmseg" role="group" aria-label="Ways of practising" data-role="exs"></div>
-          <div class="drsteps" data-role="steps"></div>
           <div class="drstage" data-role="stage"><div class="drpads" data-role="pads"></div><canvas data-role="tape"></canvas></div>
           <div class="drfoot">
             <div class="drsay" data-role="say" aria-live="polite"></div>
@@ -88,30 +77,62 @@ export class DrumsView {
           </div>
         </div>
         <div class="drleft beedit" data-role="edit" hidden></div>
-        <aside class="drright" data-role="side"></aside>
+      </div>
+      <div class="drpop drexpop" data-role="ex" role="dialog" aria-label="Ways of practising" hidden>
+        <div class="drexs" role="group" aria-label="Ways of practising" data-role="exs"></div>
+        <div class="drexmore"><b data-role="exname"></b><p data-role="tip"></p><div class="drsteps" data-role="steps"></div></div>
+      </div>
+      <aside class="drpop drright" data-role="side" aria-label="Lessons" hidden></aside>
+      <div class="drpop dropts" data-role="opts" role="dialog" aria-label="Options" hidden>
+        <div class="droptrow"><label class="hmkey tmin" data-role="inwrap"><span class="ctllabel">Drum kit</span><select data-role="input" aria-label="Drum kit"></select></label>
+          <button type="button" class="btn" data-role="teachgo" title="Hit each pad when asked, and the page learns which is which">My pads</button>
+          <button type="button" class="btn" data-role="copy" title="Opens this beat on the grid, to change it and keep it as yours"></button>
+          <div class="hmseg" role="group" aria-label="How the beat is shown" data-role="view"><button type="button" data-v="tape" title="The strokes come to the line">Tape</button><button type="button" data-v="bar" title="The bar stands still and the line goes through it">Bar</button></div></div>
+        ${check('click', 'Click', 'The metronome during the round; the count before it always plays')}
+        ${check('rest', 'Play the rest for me', 'The page plays the pieces that are not asked of you, so you hear the whole beat')}
+        ${check('auto', 'Rounds in a row', 'The next round starts by itself, so you never put the sticks down')}
+        ${check('lefty', 'Left-handed', 'Right and left change places in what the page says and writes')}
+        <label class="hmkey"><span class="ctllabel">Band</span><select data-role="band"><option value="">The lesson's own</option><option value="harmony">The progression of Compose</option>${PROGRESSIONS.major.map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</select></label>
+        <label class="hmkey"><span class="ctllabel">Key</span><select data-role="key"><option value="">The lesson's own</option>${NOTE_NAMES.map((n, i) => `<option value="${i}" data-i18n-skip>${n}</option>`).join('')}</select></label>
       </div>`;
     this.editor = new BeatEditor(this.q('edit'), { listen: b => (this.run ? this.stop() : this.play(true, b)), save: b => this.keepBeat(b), remove: id => this.dropBeat(id), close: () => this.closeEditor() });
     this.q('input').onchange = () => { this.o.input = this.q('input').value; this.kit.use(this.o.input); this.save(); };
     this.q('connect').onclick = () => this.connect(true);
-    this.q('teachgo').onclick = () => (this.teach ? this.endTeach() : this.startTeach());
-    const opts = on => { this.q('opts').hidden = !on; this.q('optgo').setAttribute('aria-expanded', String(on)); };
-    this.q('optgo').onclick = () => opts(this.q('opts').hidden);
-    document.addEventListener('pointerdown', e => { if (!this.q('opts').hidden && !e.target.closest?.('[data-role="opts"], [data-role="optgo"]')) opts(false); });
-    this.q('opts').onkeydown = e => { if (e.key === 'Escape') { opts(false); this.q('optgo').focus(); } };
+    this.q('teachgo').onclick = () => { this.openPop(null); if (this.teach) this.endTeach(); else this.startTeach(); };
+    for (const [role, go] of Object.entries(POPS)) this.q(go).onclick = () => this.openPop(this.pop === role ? null : role);
+    document.addEventListener('pointerdown', e => { if (this.pop && !e.target.closest?.('.drpop') && !this.q(POPS[this.pop]).contains(e.target)) this.openPop(null); });
+    document.addEventListener('keydown', e => { if (this.pop && e.key === 'Escape') { const go = this.q(POPS[this.pop]); this.openPop(null); go.focus(); } });
     for (const role of ['click', 'rest', 'auto', 'lefty']) this.q(role).onchange = e => { this.o[role] = e.target.checked; this.save(); if (role === 'auto' && !e.target.checked) this.dropWait(); if (role === 'lefty') this.render(); };
     for (const role of ['band', 'key']) this.q(role).onchange = e => { this.o[role] = e.target.value; this.choose(() => {}, true); };
-    this.q('copy').onclick = () => this.openEditor(this.lesson);
+    this.q('copy').onclick = () => { this.openPop(null); this.openEditor(this.lesson); };
     this.q('view').querySelectorAll('button').forEach(b => { b.onclick = () => { this.o.view = b.dataset.v; this.save(); this.render(); }; });
     const tempo = d => { const s = this.now, again = this.run?.kind === 'round'; s.bpm = Math.max(SLOWEST, Math.min(FASTEST, s.bpm + d)); s.fails = 0; this.save(); this.result = null; if (again) this.play(); else { this.stop(); this.render(); } };
     this.q('slower').onclick = () => tempo(-UP); this.q('faster').onclick = () => tempo(UP);
     this.q('hear').onclick = () => (this.run?.kind === 'demo' ? this.stop() : this.play(true));
     this.q('go').onclick = () => (this.run?.kind === 'round' || this.wait ? this.stop() : this.play());
-    this.q('exs').onclick = e => { const b = e.target.closest('[data-ex]'); if (b) this.choose(() => { this.s.ex = b.dataset.ex; }); };
-    this.q('steps').onclick = e => { const b = e.target.closest('[data-step]'); if (b) this.choose(() => { Object.assign(this.st, { step: b.dataset.step, fails: 0, ...(b.dataset.step === 'spot' ? {} : { spot: null }) }); }); };
+    this.q('exs').onclick = e => { const b = e.target.closest('[data-ex]'); if (!b) return; const steps = b.dataset.ex === 'parts'; this.choose(() => { this.s.ex = b.dataset.ex; }); if (!steps) this.openPop(null); };
+    this.q('steps').onclick = e => { const b = e.target.closest('[data-step]'); if (b) this.choose(() => { Object.assign(this.st, { step: b.dataset.step, fails: 0, ...(b.dataset.step === 'spot' ? {} : { spot: null }) }); }); if (b) this.openPop(null); };
     this.q('side').onclick = e => this.side(e);
     this.q('say').onclick = e => { const b = e.target.closest('[data-act]'); if (!b) return; ({ skip: () => this.teachNext(), end: () => this.endTeach(), forget: () => { this.s.map = {}; this.save(); this.endTeach(); }, next: () => this.choose(() => this.goTo(b.dataset.lesson)) })[b.dataset.act]?.(); };
     this.q('pads').addEventListener('pointerdown', e => { const b = e.target.closest('[data-piece]'); if (!b) return; e.preventDefault(); this.touch(b.dataset.piece, e.timeStamp); });
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.draw()).observe(this.q('stage'));
+  }
+  /** One small window at a time: the exercises ('ex'), the lessons ('side') or the options ('opts'); null closes it. */
+  openPop(role) {
+    this.pop = role; for (const [r, go] of Object.entries(POPS)) { this.q(r).hidden = r !== role; this.q(go).setAttribute('aria-expanded', String(r === role)); }
+    if (role === 'ex') { const box = this.q('ex'), at = this.q('exgo').offsetLeft; box.style.left = `${Math.max(0, Math.min(at, this.root.clientWidth - box.offsetWidth))}px`; }
+  }
+  /** Opened as today's practice, the lessons or the player's own beats (places.js). */
+  enter(lesson, inst, fresh) {
+    if (!fresh) return; this.mode = lesson; this.openPop(null);
+    if (lesson === 'today') { this.startDay(); return; }
+    const own = !!this.lesson.own, mine = this.s.mine;
+    this.choose(() => {
+      if (lesson === 'drums' && own) this.goTo((LESSONS.find(l => !this.s.lessons[l.id]?.done) || LESSONS[0]).id);
+      if (lesson === 'beats' && !own && mine.length) this.goTo(mine[0].id);
+      this.track = lesson === 'beats' ? 'mine' : trackOf(this.s.lesson); this.page = 0;
+    });
+    if (lesson === 'beats' && !mine.length) this.openPop('side');
   }
   goTo(id, ex = 'parts') { this.s.lesson = id; this.s.ex = ex; this.track = trackOf(id); }
   /** Another lesson, step or exercise by hand: today's practice is left where it was. */
@@ -119,7 +140,7 @@ export class DrumsView {
   /** The tab is shown or left. */
   setShown(on) {
     this.shown = on; this.kit.listen(on);
-    if (on) { document.addEventListener('keydown', this.onKey); this.connect(false); this.render(); } else { document.removeEventListener('keydown', this.onKey); this.stop(); this.teach = null; }
+    if (on) { document.addEventListener('keydown', this.onKey); this.connect(false); this.render(); } else { document.removeEventListener('keydown', this.onKey); this.stop(); this.teach = null; this.openPop(null); }
   }
 
   // ---- what is played: the kit over MIDI, the pads on the screen or the keys
@@ -278,12 +299,12 @@ export class DrumsView {
     this.sc = score; this.idle = roundOf(score, s.bpm); this.asked = new Set(this.idle.mine.map(n => n.p)); const has = new Set([...this.idle.mine, ...this.idle.rest].map(n => n.p)); if (ex === 'solo') for (const p of ['crash', 'tom1', 'tom2', 'floor', 'snare', 'kick']) has.add(p);
     this.lanes = PIECES.filter(p => laneOf(p) === p && PIECES.some(q => laneOf(q) === p && has.has(q)));
     this.q('left').hidden = editing; this.q('edit').hidden = !editing;
-    const name = this.q('name'); name.textContent = l.name; name.toggleAttribute('data-i18n-skip', !!l.own); this.q('tip').textContent = l.tip || x.tip; this.q('bpm').textContent = s.bpm; this.q('level').innerHTML = l.own ? '' : dots(l.level); this.q('level').title = `Difficulty ${l.level} of 5`;
-    this.q('what').textContent = ex === 'parts' ? this.step.name : x.name;
+    const name = this.q('name'); name.textContent = l.name; name.toggleAttribute('data-i18n-skip', !!l.own); this.q('tip').textContent = l.tip || x.tip; this.q('bpm').textContent = s.bpm; this.renderWhere();
+    this.q('what').textContent = ex === 'parts' ? this.step.name : x.name; this.q('exname').textContent = x.name;
     for (const role of ['click', 'rest', 'auto', 'lefty']) this.q(role).checked = !!o[role]; for (const role of ['band', 'key']) this.q(role).value = o[role];
     this.q('copy').hidden = editing || !gridOf(l); this.q('copy').textContent = l.own ? 'Edit' : 'Change beat';
     this.q('view').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === o.view)));
-    this.q('exs').innerHTML = exercisesOf(l).map(e => `<button type="button" data-ex="${e.id}" aria-pressed="${e.id === ex}" title="${e.tip}">${e.name}</button>`).join('');
+    this.q('exs').hidden = exercisesOf(l).length < 2; this.q('exs').innerHTML = exercisesOf(l).map(e => `<button type="button" data-ex="${e.id}" aria-pressed="${e.id === ex}" title="${e.tip}">${e.name}</button>`).join('');
     if (ex === 'parts') {
       const steps = [...stepsOf(l)]; if (s.step === 'spot') steps.splice(-1, 0, this.step);
       this.q('steps').innerHTML = steps.map((t, i) => `<button type="button" data-step="${t.id}" class="${s.passed.includes(t.id) ? 'ok' : ''}" aria-pressed="${t.id === s.step}"><i data-i18n-skip>${s.passed.includes(t.id) ? '✓' : i + 1}</i><span>${t.name}</span></button>`).join('');
@@ -295,6 +316,12 @@ export class DrumsView {
     this.q('hear').textContent = run?.kind === 'demo' ? 'Stop' : 'Listen'; this.q('teachgo').setAttribute('aria-pressed', String(!!this.teach));
     this.root.classList.toggle('editing', editing); this.root.classList.toggle('playing', !editing && (!!run || !!this.wait));   // while playing the tape takes the room of what is not used (rig.css)
     this.renderKit(); this.renderSay(); this.renderSide(); this.draw();
+  }
+  /** Where the lesson is: "3 of 10" of its subject, or the block of today's practice; and what the button beside it opens. */
+  renderWhere() {
+    const l = this.lesson, d = this.daily ? this.s.day : null, tk = TRACKS.find(x => x.id === trackOf(l.id)), n = tk ? tk.lessons.findIndex(x => x.id === l.id) + 1 : 0;
+    this.q('where').innerHTML = d ? `<span>${d.plan[d.i].why}</span> · <span>${`block ${d.i + 1} of ${d.plan.length}`}</span>` : tk ? `<span>${tk.name}</span> · <span>${`lesson ${n} of ${tk.lessons.length}`}</span>` : '<span>My beats</span>';
+    this.q('sidego').textContent = this.mode === 'today' ? "Today's blocks" : this.mode === 'beats' ? 'List' : 'All lessons';
   }
   renderKit() {
     const list = this.kit.list().filter(i => !NOT_DRUMS.test(i.name)), port = this.kit.port, sel = this.q('input');
@@ -317,7 +344,7 @@ export class DrumsView {
     const l = this.lesson, block = this.daily ? this.s.day.plan[this.s.day.i] : null, hint = this.kit.port ? 'Four strokes on the snare start the round.' : 'Plug the kit into the USB and connect it; without a kit, tap the pads beside the tape.';
     if (!r) {
       box.innerHTML = this.wait && block ? `<div><strong>${block.why}</strong><p>${l.tip}</p></div>`
-        : `<div><strong class="tall">${this.sc.band ? 'With the band' : 'Listen first, then play'}</strong><p class="tall">${hint}</p><strong class="short">${hint}</strong><p class="short">${l.tip || exerciseOf(l, this.ex).tip}</p></div>`;   // in a short window the lesson's words are here (rig.css)
+        : `<div><strong>${this.sc.band ? 'With the band' : hint}</strong><p>${l.tip || exerciseOf(l, this.ex).tip}</p></div>`;
       return;
     }
     const { g, say, tip } = r, s = this.now, next = nextLesson(l.id), pct = g.hits ? `<b class="drpct ${g.pct >= PASS ? 'ok' : ''}" data-i18n-skip>${Math.round(g.pct * 100)}<small>%</small></b>` : '';
@@ -341,9 +368,9 @@ export class DrumsView {
   // ---- the right side: the tracks, a track's lessons, today's practice or the player's own beats
   side(e) {
     const b = e.target.closest('button'), d = b?.dataset; if (!b) return;
-    if (d.track) { this.track = d.track; this.page = 0; this.renderSide(); } else if ('back' in d) { this.track = null; this.closeEditor(false); this.render(); } else if (d.lesson) this.choose(() => this.goTo(d.lesson)); else if ('day' in d) this.startDay(); else if ('fresh' in d) this.openEditor();
-    else if (d.page) { this.page += Number(d.page); this.renderSide(); } else if ('leave' in d) this.choose(() => { this.track = null; }); else if (d.block) { this.stop(false); this.result = null; this.daily = true; this.block(Number(d.block)); }
-    else if ('surprise' in d) { const x = surprise(this.s, Math.random); this.choose(() => { this.goTo(x.lesson, x.ex); this.track = null; }); }
+    if (d.track) { this.track = d.track; this.page = 0; this.renderSide(); } else if ('back' in d) { this.track = null; this.closeEditor(false); this.render(); } else if (d.lesson) { this.openPop(null); this.choose(() => this.goTo(d.lesson)); } else if ('day' in d) this.hooks.go?.('learn/today'); else if ('fresh' in d) { this.openPop(null); this.openEditor(); }
+    else if (d.page) { this.page += Number(d.page); this.renderSide(); } else if ('leave' in d) this.hooks.go?.('learn/drums'); else if (d.block) { this.stop(false); this.result = null; this.daily = true; this.openPop(null); this.block(Number(d.block)); }
+    else if ('surprise' in d) { const x = surprise(this.s, Math.random); this.openPop(null); this.choose(() => { this.goTo(x.lesson, x.ex); this.track = null; }); }
   }
   renderSide() {
     const today = dayOf(), s = this.s, box = this.q('side'), min = Math.round((s.days[today] || 0) / 60), row = streak(s.days, today), done = ls => ls.filter(l => s.lessons[l.id]?.done).length, t = this.track;
@@ -426,5 +453,7 @@ export class DrumsView {
     c.globalAlpha = 1;
   }
 }
+/** The small windows, each with the button that opens it. */
+const POPS = { ex: 'exgo', side: 'sidego', opts: 'optgo' };
 /** The difficulty, 1 to 5, as dots. */
 const dots = n => Array.from({ length: 5 }, (_, i) => `<u class="${i < n ? 'on' : ''}"></u>`).join('');

@@ -61,19 +61,40 @@ stream phone audio.
 
 ## Find your way around
 
-The main navigation has **Editor**, **NAMs & IRs**, **Presets** and
-**Setlists**. Firmware and About are grouped below these everyday tools.
-NAMs & IRs combines captures and cabinets in one library; use its
-**Amp models / Cabinet IRs** switch to choose which list to manage.
+The menu has five places, on the left or, on a phone and on an upright tablet, at the bottom:
 
-The **language** menu beside the status (🌐) chooses the interface language:
+- **Learn**: the lessons of the instrument chosen at the top, one card each. A card opens its lesson over the whole
+  screen, and the button with the arrow and the lesson's name goes back to the cards.
+  - Guitar and bass: Regions of the neck, What to play over the chord, Phrases, Progression training, Ear, Circle of
+    fifths; the guitar also has Timing.
+  - Keys: Chords and inversions, Scales and arpeggios, What to play over the chord, Phrases, Progression training, Ear,
+    Circle of fifths.
+  - Drums: Today's practice, Lessons, My beats, Timing.
+- **Play**: the [looper](#looper).
+- **Compose**: the chords, the progressions and the saved sequences ([Harmony](#harmony) below).
+- **Tones**: **Editor**, **NAMs & IRs**, **Presets**, **Setlists** and **Community**, chosen at the top. NAMs & IRs
+  combines captures and cabinets in one library; its **Amp models / Cabinet IRs** switch chooses which list to manage.
+- **Devices**: one card for each thing that connects (the GP-5, the sound, the drum kit, the pedalboard), with its state and
+  its button; below them the pedalboard's footswitches, Firmware, the language, the look, the diagnostic report, the tour
+  and About.
+
+At the top of every page:
+
+- the **instrument** (Guitar, Bass, Keys, Drums), in Learn and Compose. It is chosen once and holds for both;
+- **▶ Loop** starts the progression of Compose with drums, or the loops you recorded, and **■ Stop** stops them; beside it,
+  the chord of the bar and the tempo;
+- four lights say whether the GP-5, the sound, the drum kit and the pedalboard are connected; a click opens Devices.
+
+Addresses of before (`#harmony`, `#looper`, `#study`, `#presets`…) still open their pages.
+
+The **Language** tile in Devices chooses the interface language:
 English, the default, or Brazilian Portuguese. It starts in your browser's
 language when the site has it, and your choice is remembered in this browser.
 Effect and knob names, the pedal's menu words and the names you store (songs,
 presets, models, cabinets) stay as the pedal shows them. Each language is one
 file in `web/lang/`; [its README](../web/lang/README.md) shows how to add one.
 
-The **Skin** picker beside it changes the look of the Editor's drawn gear and
+The **Look** tile beside it changes the look of the Editor's drawn gear and
 panels: **Frost** (the default), **Vintage**, **Noir**, **Color** or **Color Dark**. It only changes the
 website, never the pedal.
 
@@ -377,15 +398,21 @@ setlist on the pedal; exported JSON files can keep alternatives.
 brings your finished tone (after Frost's effects) and the pedal mixes what the page
 plays into its outputs, so loops keep your sound and you play over them through
 the same amp. Choose **Start audio** with the GP-5 on USB (Chrome, Edge or Opera)
-and pick the GP-5 for input and output.
+and pick the GP-5 for input and output, in **Options → Audio**.
+
+It is the place **Play**. The four tracks are cards: a click chooses one, and the chosen card has its buttons (Record, Play,
+Undo, Redo, Mute, Solo, Reverse, Half speed, Clear, volume and filter); the others have one button, to play or stop. At the
+side are the **Drums** (▶ and the beat), the **Chords** (▶ and the progression) and the **Tempo** (− + and TAP); at the
+bottom, what each footswitch does now, and **Edit and mix**. **Options** has the rest: the tuner, the controller, clearing
+the section, and the tabs Tempo, Drums (the grid), Audio and Footswitches.
 
 Once started, the audio starts again by itself whenever you open the site, with
 the same input and output, or as soon as the GP-5 is plugged in; **Stop audio**
 turns that off. Chrome lets the sound out only after a first click on the page,
 so until then the page says **Audio ready**: click anywhere. The Chocolate Plus
-connects by itself in the same way, once you have chosen **Find controller** one
-time and let the site use MIDI. It is one connection: the Controller and the Looper
-pages both show it, and plugging it back in reconnects it.
+connects by itself in the same way, once you have chosen **Find controller** (in Devices) one
+time and let the site use MIDI. It is one connection: Pedalboard buttons and Play
+both show it, and plugging it back in reconnects it.
 
 - Four tracks in sync, with unlimited undo and redo per track, click-free joins
   and correction of the USB delay (adjust it under Timing correction).
@@ -402,9 +429,9 @@ pages both show it, and plugging it back in reconnects it.
   synthesized drums play instead. The page's output has a limiter, so the drums
   and loops never clip. In **drum mode** the footswitches play the pieces and
   record the pattern.
-- **Chords of the progression**: a progression sent from the Harmony page or
+- **Chords of the progression**: a progression from Compose or
   the circle of fifths plays its chords with the drums, on a piano and a bass
-  made by the page (in the comping chosen on the Harmony page, beats 1 and 3
+  made by the page (in the comping chosen in Compose, beats 1 and 3
   when none was; the root in the bass), so you
   can practise over a band. Turn it off, or set **Chord volume**, in the drums
   panel. The chords are saved with the section.
@@ -439,19 +466,19 @@ pages both show it, and plugging it back in reconnects it.
   **Saved before**, untouched. Each track's volume, pan and solo are saved with
   it.
 
-With the M-VAVE Chocolate Plus set up on the Controller page, **B+C** pressed
+With the M-VAVE Chocolate Plus set up in Devices → Pedalboard buttons, **B+C** pressed
 together switch between Effects mode (presses go to the GP-5) and Loop mode (they
 play the looper; loops keep running in Effects mode). Give B+C an action on the
-Controller page first: that makes B and C report themselves as a pair. While the
+that page first: that makes B and C report themselves as a pair. While the
 looper's audio is on, B+C only switch the mode and the GP-5 does not run that
 action; a B or C press on its own reaches the GP-5 0.1 s later than usual. With
 the audio off, B+C run their action on the GP-5. The GP-5 shows the looper on its
 footswitch light and screen (CC 42 to 44 on channel 16, see
 [MIDI commands](Midi%20Command.md)).
 
-The three buttons at the top of the Looper page choose the mode too:
+The three buttons at the top of Play choose the mode too:
 
-- **Effects**: the footswitches do what the Controller page set; loops keep
+- **Effects**: the footswitches do what Pedalboard buttons set; loops keep
   playing.
 - **Loop**: the footswitches play the looper.
 - **Drums**: A, B and C play the drums of the set shown, D changes the set and
@@ -470,7 +497,7 @@ about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 
 ## Harmony
 
-**Harmony** is a composition helper. Choose a **key** and a **field**: **Major**,
+**Compose** is this page. Choose a **key** (the button at the top left) and a **field**: **Major**,
 or **Minor** (the natural minor). It shows the seven chords of the key, as
 **Triads** or **Tetrads**, in Brazilian chord notation (C7M, Dm7, Bm7(b5), B°).
 Each chord has its degree (I7M, IIm7, bVII7), its function (tonic,
@@ -479,7 +506,7 @@ Lydian, Mixolydian, Aeolian, Locrian; the V7 of a minor key, Phrygian dominant).
 The bars of a progression show the mode too. Each degree keeps one colour in
 every key, so the I is always gold and the V always red.
 
-Below the chords are ready progressions:
+The button under the key, with the name of the progression, has the ready ones, the comping and the saved sequences:
 
 - Major: Pop, Pop from the VIm, Rock classic, II–V–I, Rock with borrowed
   chords, and a 12-bar blues.
@@ -537,16 +564,17 @@ the line under the neck in the Rhythm view says what each one is:
 - **Shuffle**: eighths played long-short.
 
 A chord change in the middle of a pattern always gets a chord on it.
-**Listen**, beside Loop it, plays the progression once at the Looper's tempo in
+**Listen**, at the bottom left, plays the progression once at the Looper's tempo in
 that comping, lighting each bar as it sounds (in the Rhythm view a line moves
 over the chart); press it again to stop. The sound goes out through the GP-5
 when the Looper's audio is on, otherwise through the output chosen on the
-Looper page (or the computer's own).
+looper (or the computer's own).
 
 ### What comes next, and My sequence
 
-Under the progression are four tabs: **Next chords**, **Embellish**,
-**Inversions** and **Melody** (the last three are described below). In **Next chords**, **After**
+**+**, at the end of the progression, adds the chord that usually comes next (a ready progression becomes My sequence with
+it). Under the progression are three tabs: **Next chords**, **Embellish** and **Inversions** (the last two are described
+below; the melody and the regions are lessons, in Learn). In **Next chords**, **After**
 lists the chords that usually follow the one shown, each with the reason: the V resolves home, the IIm prepares the V, the
 VIm is the deceptive cadence, and so on. The classic moves have a star and a
 solid outline. Click one to build **My sequence**:
@@ -569,18 +597,15 @@ with the key.
 
 My sequence is a working copy: starting a new one from a chord of the key or a
 ready progression replaces it. To keep one, press **Save** and give it a name
-(empty, it takes the chords' names). **Saved**, beside My sequence, lists the
+(empty, it takes the chords' names). **Saved sequences**, in the window of the progressions, lists the
 saved ones, newest first, each with its key and chords; the one My sequence is
 now is outlined. Click one to open it in My sequence, in its key and with its
 chords as triads or tetrads (↶ brings back the sequence it replaced). Saving
 with a name that exists asks to **Replace** it, so after opening a saved
 sequence and changing it, Save updates it. ✕ asks **Delete?** and a second
 click deletes it. Up to 100 are kept, in this browser only, apart from My
-sequence: clearing or replacing My sequence leaves them as they are. Between
-901 and 1180 pixels wide, the Saved button shows only the number (its name is
-in the tooltip).
-
-**Loop it** puts the progression on the Looper. It starts the audio if it is
+sequence: clearing or replacing My sequence leaves them as they are.
+**Study this sequence** opens it in Learn, in the regions of the neck. **Play on the looper** puts the progression on the Looper. It starts the audio if it is
 off and sets the loop length to the progression's bars (4 or 12, or the
 length of My sequence). The drums play a beat that suits it, such as a shuffle
 for the blues or a bossa for the II–V–I; My sequence takes Pop in major and
@@ -592,16 +617,16 @@ of the progression, under Looper); a bar with two chords shows both, as
 - if something is, the first empty section, which starts at the end of the
   loop that is playing.
 
-While it plays, the bar's chord lights up on the Harmony page and the neck
-follows it, bar by bar. The next bar is outlined with a dashed line. The Looper
-page shows the chord and the next one beside the step. In Loop mode, press A to
+While it plays, the bar's chord lights up in Compose and in the lessons, and the neck
+follows it, bar by bar. The next bar is outlined with a dashed line. Play
+shows the chord and the next one beside the step. In Loop mode, press A to
 record over it: after the count-in, the first recording closes by itself at the
 end of the progression. Clearing the section takes the chords away with it.
 
 Change the key, a chord or the comping while it plays and the Looper follows, so
 what you hear is always what the page shows; another progression starts from its
 bar 1. If you recorded over the chords, they stay as they were and a message says
-so: stop the Looper and press **Loop it** to hear the new ones.
+so: stop the Looper and press **Play on the looper** to hear the new ones.
 
 While the Looper plays the progression, the button says **■ Stop the looper**: it
 stops the drums, the chords and the loops. Stopped, it says **▶ Play it again**:
@@ -644,8 +669,8 @@ in **Shapes** and in the arpeggio of **Scale**.
 
 ### What to play over it
 
-**What to play over it**, beside the chord's name under the neck, opens a window about
-the chord shown, from any tab:
+**What to play over the chord**, a lesson in Learn (and the button beside the chord's name under the neck), tells about
+the chord shown:
 
 - **Function**: tonic, subdominant or dominant, and which notes make it so (over G7
   in C: B and F are a tritone, B goes up to C and F goes down to E). Borrowed chords,
@@ -669,7 +694,7 @@ bar. Esc closes it.
 
 ### Training
 
-**Training**, beside Listen, teaches improvising over the progression shown, any of
+**Progression training**, in Learn, teaches improvising over the progression shown, any of
 them or My sequence, one idea at a time:
 
 - **Language**: Jazz (the chords rule: 3rd and 7th, arpeggios, approach notes,
@@ -764,8 +789,8 @@ coming back to a passage on another day.
 - **Practise**: choose **Root**, **3rd** or **7th** and press **Practise**. The
   progression goes round four times (twice if it is long); play that note over
   each chord, on its beat 1, on the guitar through the GP-5, one note at a time.
-  The page hears both the note and when it starts, with the timing calibration
-  of the Study page. It says the note to play, rings it on the neck and marks
+  The page hears both the note and when it starts, with the calibration of the
+  Timing lesson. It says the note to play, rings it on the neck and marks
   each chord: green for the right note within 70 ms of the beat, blue when it
   came early and orange when late (point at it for the milliseconds), red when it heard only
   other notes, grey when it heard nothing. At the end it tells how many notes
@@ -773,7 +798,7 @@ coming back to a passage on another day.
 
 ### Regions
 
-The **Regions** tab, beside Melody, shows one region of the neck at a time: a box of the pentatonic, two notes a string,
+**Regions of the neck**, in Learn, shows one region of the neck at a time: a box of the pentatonic, two notes a string,
 under one hand. **‹** and **›**, or a click on the neck, change the region. When the chord changes (the Looper, **Listen**
 or a click on a bar) the hand stays: the region nearest to the same frets is shown, with that chord's notes.
 
@@ -791,23 +816,22 @@ or a click on a bar) the hand stays: the region nearest to the same frets is sho
   drawing, in this browser. The same note is on several places of the neck, so the page cannot tell in which region it was
   played.
 
-## Study
+## Practice
 
-**Study** is for practice. It has four tabs; the page remembers the one you
-were on.
+These lessons are cards in **Learn**.
 
 ### Timing
 
 Play with a click and see, hit by hit, how many milliseconds early or late you
 are.
 
-- **What you play**: **Drums (MIDI)** reads an electronic drum kit plugged in
+- **What you play** follows the instrument at the top. With **Drums** it reads an electronic drum kit plugged in
   by USB. Choose **Connect the drums** once and let the site use MIDI; the kit
   is found by its name (such as DDRUM or TDX), or choose it under **Drum kit**.
   Each pad is told apart: kick, snare, hi-hat, toms, cymbals and other pads,
-  and the last pad hit is named, so you know the kit is heard. **Guitar
-  (GP-5)** listens to the guitar through the GP-5's USB input (the Looper's
-  audio, or the input chosen on the Looper page) and finds the start of each
+  and the last pad hit is named, so you know the kit is heard. With **Guitar**
+  it listens to the guitar through the GP-5's USB input (the Looper's
+  audio, or the input chosen in Play → Options) and finds the start of each
   note. Use a clean or palm-muted sound: distortion hides the attack. Raise
   **Sensitivity** if notes are missed.
 - **BPM**, **Subdivision** (quarters, eighths, triplets or sixteenths) and
@@ -858,7 +882,7 @@ the computer and on an Android tablet with the kit's USB cable in it.
   kit, tap the names beside the tape, or use the keys F (hi-hat), G (open), J
   (snare), H (rim), space (kick), A (left foot), K, L and M (toms), D (crash)
   and S (ride).
-- **The tracks**, on the right: first beats, hands, feet, coordination, rock,
+- **The tracks**, in **All lessons**: first beats, hands, feet, coordination, rock,
   pop and ballads, funk and groove, blues and shuffle, jazz, Brazil, reggae and
   dance, odd meters, fills, and reading. Open one to see its lessons; the dots
   say how hard each is. **Surprise** picks a lesson and an exercise within your
@@ -903,7 +927,7 @@ A lesson shows the exercises that suit it, so a hand exercise has fewer.
   soft strokes that came out alike.
 - **Options**: the click, **Play the rest for me**, **Rounds in a row**,
   **Left-handed**, and the band: the lesson's own, another progression, or the
-  one that is on the Harmony page, and its key.
+  one that is in Compose, and its key.
 - **My beats**: write a beat on a grid of one to four bars, in sixteenths or
   triplets, listen to it, save it and practise it as any lesson. **Change beat**
   starts from a lesson, when it fits the grid.
@@ -957,7 +981,7 @@ Three tabs explain it:
   to hear one), and three progressions to hear (▶) or loop on the Looper (↻)
   with drums, piano and bass: I–IV–V–I, VIm–IIm–V–I and a walk around the
   circle (in minor: Im–IVm–V–Im, IIm7(b5)–V7–Im and the minor walk). **Open in
-  Harmony** opens the key on the Harmony page.
+  Harmony** opens the key in Compose.
 - **Theory**: why the circle works, in six short points.
 - **Use it**: nine uses, such as finding a song's chords, transposing,
   secondary dominants, changing key and the pentatonic of the relative minor.
@@ -991,15 +1015,13 @@ next time you load the page.
 **Install on this device**, on the same page (or *Install app* / *Add to home screen* in the browser's menu), puts the
 site on the home screen, where it opens in the whole screen.
 
-On a tablet, and in a window under 700 px tall, the menu opens from the button at the top left, which says the page you
-are on, and the page takes the whole screen. On the Harmony page **Big neck** leaves only the bars and the neck, as large
-as the screen lets it, and **Show everything** brings the rest back; a screen too short for both starts with the big
-neck. In Training the ideas and rungs step aside while a round plays.
+On a tablet every page fits the screen, lying down or upright. **Only the bars and the neck**, in the Options of a lesson
+with a neck, draws it as large as the screen lets it. In Progression training the ideas and rungs step aside while a round plays.
 
 Progressions, training and Looper sessions are saved on each device: a tablet does not show the ones made on the
 computer. A Looper session can be taken across as a file (**Save the session…**, then **↓**).
 
-**♪ Tune the sound**, in the header on Android only, is for a device that plays the page's sound at the wrong speed, so the
+**♪ Tune the sound**, in the Sound card of Devices, on Android only, is for a device that plays the page's sound at the wrong speed, so the
 chords come out lower than the screen says. While the page plays, it compares the clock of the sound with the clock of the
 device; at the speed of a 44.1 kHz output fed at 48 kHz (91.9%, about one and a half half steps low), or the opposite, it
 corrects the notes by itself after some ten seconds, says so and remembers it. The button shows what was measured, plays an
@@ -1012,7 +1034,7 @@ been tried with a GP-5 on an Android device yet. An iPad cannot connect: its bro
 ### Diagnostic report
 
 When something does not work as expected, choose **Send a diagnostic** on the
-About page (the Controller page links to it too). The website reads what it can:
+About page (Devices and Pedalboard buttons link to it too). The website reads what it can:
 its own version and your browser, the pedal's firmware, status and chain, the
 last MIDI messages the pedal received (also from a controller on its USB HOST
 port, and what came before the website connected), the controller's setup and

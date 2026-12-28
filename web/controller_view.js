@@ -7,7 +7,6 @@ import { CHOC, SWITCH_NAMES, SINGLE, ALTERNATE, HOLD, REPEAT, SHORT_LONG, KINDS,
 import { loadCatalog, formatValue } from './live.js?v=1.14.0';
 import { DeviceLock } from './pedal.js?v=1.14.0';
 import { Tour } from './tour.js?v=1.14.0';
-import { inMenu } from './menu.js?v=1.14.0';
 import { keepName } from './i18n.js?v=1.14.0';
 
 // Pairs offered on this page (p: footswitches p and p+1 together). The Chocolate Plus keeps A+B and C+D for itself (its
@@ -408,7 +407,7 @@ export class ControllerView {
         text: 'A footswitch with only a press acts at once. With a double press, the pedal waits 0.4 s for a second press; with a hold, the press acts when you lift your foot. Tap tempo always acts on the press, so its double press stays off.' },
       { target: at('.ctlpairs'), title: 'B and C together', action: demo,
         text: 'Pressing B and C at the same time is one more action. Click B+C to choose what it does. Pressed alone, each footswitch keeps its own actions. A+B and C+D belong to the controller itself, which uses them to change its group.' },
-      { target: () => inMenu('a[data-view="live"]'), title: 'CTL: a different job in each preset',
+      { target: () => document.querySelector('.rail [data-place="tones"]'), title: 'CTL: a different job in each preset',
         text: 'With CTL effects of the preset, the footswitch switches the effects each preset marks as CTL: the drive in one preset, the delay in another. To mark one, open the Editor, select the effect, turn on its CTL line and save the preset on the pedal.' },
       { target: at('.ctlgesture[data-gesture="tap"] button'), title: 'Try it before writing', action: demo, enter: footswitch,
         text: 'Try it plays the action on the GP-5 at once, while both are on this computer and Send presses to the GP-5 is on. Pressing the real footswitch also lights it here.' },

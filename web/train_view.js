@@ -1,4 +1,4 @@
-// "Training", the Harmony page's window to learn to improvise over the progression shown: a language (jazz, blues, rock
+// "Progression training", the lesson of Learn (drawn over the Harmony page's own rows) to learn to improvise over the progression shown: a language (jazz, blues, rock
 // and pop, modal), one idea of it at a time, and four rungs to climb with it, from one chord alone to the whole
 // progression getting shorter (train.js). The band goes round (piano, bass and the drums of the language) and the neck
 // shows only the notes of the idea over the chord sounding, the ones to land on ringed. With the guitar heard from the
@@ -12,6 +12,7 @@ import { BEATS } from './looper_view.js?v=1.14.0';
 import { hearGuitar } from './guitar.js?v=1.14.0';
 import { neckSvg } from './improv_view.js?v=1.14.0';
 import { settle, onResize } from './fit.js?v=1.14.0';
+import { lessonBack } from './frame.js?v=1.14.0';
 import { LANGS, langOf, IDEAS, MORE_BEATS, ideasFor, isForm, stepsOf, round, spansOf, drumHits, hearNote, score, ideaLine, record, stateOf, dueIn, cleanLog, dayOf, PASS } from './train.js?v=1.14.0';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -26,16 +27,16 @@ export class TrainView {
     const was = host.o.train && typeof host.o.train === 'object' ? host.o.train : {}, obj = v => (v && typeof v === 'object' ? v : {});
     this.t = host.o.train = { lang: langOf(was.lang).id, idea: { ...obj(was.idea) }, step: typeof was.step === 'string' ? was.step : '', bpm: { ...obj(was.bpm) }, drums: { ...obj(was.drums) }, ear: was.ear !== false, go: was.go !== false };
     const box = this.box = document.createElement('div');
-    box.className = 'lpmodal trnmodal'; box.hidden = true;
-    box.innerHTML = `<div class="lpdialog trn" role="dialog" aria-modal="true" aria-label="Training">
-      <div class="lpdhead">
+    box.className = 'hmpage trnpage'; box.hidden = true;
+    box.innerHTML = `<div class="trn" role="region" aria-label="Training">
+      <div class="hmtop">
+        ${lessonBack('training')}
         <select data-set="prog" aria-label="Progression"></select>
         <select data-set="key" aria-label="Key" data-i18n-skip></select>
         <div class="hmseg" role="group" aria-label="Language" data-part="langs"></div>
         <span class="ctlgap"></span>
         <span data-part="due"></span>
-        <button type="button" class="btn ghost small" data-do="labels" title="What each dot says: the interval over the chord or the note"><span data-part="labels"></span></button>
-        <button type="button" class="btn ghost small lpicon" data-do="close" title="Close (Esc)" aria-label="Close">✕</button>
+        <button type="button" class="btn" data-do="labels" title="What each dot says: the interval over the chord or the note"><span data-part="labels"></span></button>
       </div>
       <div class="trnideas" role="group" aria-label="Ideas" data-part="ideas"></div>
       <div class="trnsteps" data-part="steps"></div>
@@ -54,10 +55,9 @@ export class TrainView {
         <span data-part="end"></span>
       </div></div>`;
     host.root.append(box); onResize(this.part('neck'), () => this.render());
-    box.onpointerdown = e => { if (e.target === box) this.close(); };
     box.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) this.click(b.dataset); };
     box.onchange = e => this.change(e.target);
-    document.addEventListener('keydown', e => { if (this.open && e.key === 'Escape') this.close(); });
+    document.addEventListener('keydown', e => { if (this.open && e.key === 'Escape') box.querySelector('[data-leave-lesson]')?.click(); });
   }
   part(name) { return this.box.querySelector(`[data-part="${name}"]`); }
   /** A part drawn again only when it changes, the focus staying on the same button. */
@@ -66,11 +66,11 @@ export class TrainView {
     const el = this.part(name), held = el.contains(document.activeElement) ? document.activeElement : null, key = held && Object.entries(held.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('');
     el.innerHTML = html; if (key) el.querySelector(key)?.focus();
   }
-  show() {
-    this.host.stopListen(true); this.host.stopPractice(true);
-    this.open = true; this.box.hidden = false; this.said = null; this.host.render(); this.box.querySelector('[data-do="train"]').focus();
+  /** The lesson is opened or left (the host's enter and leave). */
+  shown(on) {
+    if (on === this.open) return; this.open = on; this.box.hidden = !on;
+    if (on) { this.said = null; this.html = {}; } else this.stop(true);
   }
-  close() { this.stop(true); this.open = false; this.box.hidden = true; this.host.root.querySelector('[data-role="train"]')?.focus(); }
   // ---- what is being trained
   key() { const o = this.host.o; return { tonic: o.tonic, field: o.field }; }
   /** Which progression, for what is remembered: the same in every key. */
@@ -100,7 +100,6 @@ export class TrainView {
   // ---- choices
   click(d) {
     const h = this.host, t = this.t;
-    if (d.do === 'close') return this.close();
     if (d.do === 'labels') { h.o.show = h.o.show === 'name' ? 'iv' : 'name'; h.save(); return h.render(); }
     if (d.do === 'train' || d.do === 'hear') { const on = this.play?.kind === d.do; this.stop(); return on ? undefined : this.start(d.do); }
     if (d.do === 'slower' || d.do === 'faster') { const N = this.now(), lang = langOf(t.lang), b = this.bpm(lang) + (d.do === 'faster' ? 5 : -5), again = this.play?.kind; t.bpm[lang.id] = Math.max(BPM[0], Math.min(BPM[1], b)); this.stop(true); h.save(); this.render(); return again && N ? this.start(again) : undefined; }
@@ -180,7 +179,7 @@ export class TrainView {
       P.ear = ear;
     }
     P.run = sound.sequence(music, {
-      onMark: i => { if (this.play !== P) return; if (!h.root.isConnected || h.root.offsetParent === null) { this.close(); return; } P.at = i; this.render(); },   // (the page was left)
+      onMark: i => { if (this.play !== P) return; if (!h.root.isConnected || h.root.offsetParent === null) { this.stop(true); return; } P.at = i; this.render(); },   // (the page was left)
       onEnd: () => { if (this.play === P) this.ended(N, P); } });
     this.render();
   }

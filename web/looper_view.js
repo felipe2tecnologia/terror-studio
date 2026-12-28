@@ -104,18 +104,18 @@ export class LooperView {
     this.root.innerHTML = `
       <div class="lpbar">
         <div class="lpmodes" role="group" aria-label="Looper mode" data-role="modes">
-          <button type="button" data-set="effects" title="The footswitches go to the GP-5, as the Controller page set them. Loops keep playing.">Effects</button>
+          <button type="button" data-set="effects" title="The footswitches go to the GP-5, as set in Pedalboard buttons. Loops keep playing.">Effects</button>
           <button type="button" data-set="loop" title="The footswitches play the looper.">Loop</button>
           <button type="button" data-set="drums" title="A, B and C play drums; D changes the drums.">Drums</button>
         </div>
-        <span class="lpstatus" data-role="status" role="status"></span>
+        <div class="lpsections" role="group" aria-label="Sections" data-role="sections"></div>
+        <div class="lpmaster"><span data-role="length">—</span><span class="lpchord" data-role="chord" hidden><b data-role="chordnow" data-i18n-skip></b><small><span>next</span> <b data-role="chordnext" data-i18n-skip></b></small></span><span class="lpcount" data-role="count" aria-live="assertive"></span><div class="lpbeat"><div data-role="pos"></div></div></div>
         <span class="lpjam" data-role="jam" hidden></span>
-        <span class="ctlgap"></span>
-        <button class="btn ghost small" type="button" data-role="tuner" aria-pressed="false" title="The note of the guitar that comes in from the GP-5 by USB, on this screen">Tuner</button>
-        <button class="btn ghost small" type="button" data-role="find">Find controller</button>
-        <button class="btn primary small" type="button" data-role="audio">Start audio</button>
+        <button class="btn lpicon" type="button" data-all data-cmd="playAll" title="Play all" aria-label="Play all">▶</button>
+        <button class="btn lpicon" type="button" data-all data-cmd="stopAll" title="Stop all" aria-label="Stop all">■</button>
+        <button class="btn primary" type="button" data-role="audio">Start audio</button>
+        <button class="btn" type="button" data-role="optgo" aria-haspopup="true" aria-expanded="false">Options</button>
       </div>
-      <div class="lpfeet2" role="group" aria-label="What each footswitch does now" data-role="feet"></div>
       <div class="lpstage">
         <div class="lptuner" data-role="tunerbox" hidden aria-live="polite">
           <div class="lptnote"><span data-role="tnote">—</span><small data-role="toct"></small></div>
@@ -123,18 +123,26 @@ export class LooperView {
           <div class="lptinfo"><span data-role="tcents"></span><span data-role="thz">Play a string</span></div>
           <button class="btn ghost small" type="button" data-role="tclose">Close the tuner</button>
         </div>
-        <div class="lpsections" role="group" aria-label="Sections" data-role="sections"></div>
-        <div class="lpmaster"><span data-role="length">—</span><span class="lpchord" data-role="chord" hidden><b data-role="chordnow" data-i18n-skip></b><small><span>next</span> <b data-role="chordnext" data-i18n-skip></b></small></span><span class="lpcount" data-role="count" aria-live="assertive"></span><div class="lpbeat"><div data-role="pos"></div></div></div>
         <div class="lptracks" data-role="tracks"></div>
-        <div class="lpall">
-          <button class="btn ghost small" type="button" data-cmd="playAll">Play all</button>
-          <button class="btn ghost small" type="button" data-cmd="stopAll">Stop all</button>
-          <button class="btn ghost small" type="button" data-cmd="clearAll">Clear the section</button>
-          <button class="btn ghost small" type="button" data-role="editOpen" title="Cut the section's loop, move where it starts, and mix its tracks: volume, pan, mute and solo">Edit and mix</button>
-          <button class="btn ghost small" type="button" data-role="diag" hidden title="Saves the last 2 minutes in Downloads: the guitar that came in, what the computer played and every press, to measure what went wrong">Black box</button>
-        </div>
+        <span class="lpstatus" data-role="status" role="status"></span>
       </div>
-      <div class="lpside">
+      <div class="lpquick">
+        <div class="lpmini"><b>Drums</b><button class="btn lpicon" type="button" data-role="qdrum" title="Play drums" aria-label="Play drums">▶</button><select data-role="qbeat" aria-label="Beat"><option value="">Choose a beat</option></select></div>
+        <div class="lpmini"><b>Chords</b><button class="btn lpicon" type="button" data-role="qchord" title="Play the chords" aria-label="Play the chords">▶</button><select data-role="qprog" aria-label="Progression"></select></div>
+        <div class="lpmini"><b>Tempo</b><div class="lpstepper"><button class="btn lpicon" type="button" data-role="qslow" aria-label="Slower">−</button><output data-role="qbpm" data-i18n-skip></output><button class="btn lpicon" type="button" data-role="qfast" aria-label="Faster">+</button></div><button class="btn" type="button" data-role="qtap">TAP</button></div>
+      </div>
+      <div class="lpbottom">
+        <div class="lpfeet2" role="group" aria-label="What each footswitch does now" data-role="feet"></div>
+        <button class="btn lpedit" type="button" data-role="editOpen" title="Cut the section's loop, move where it starts, and mix its tracks: volume, pan, mute and solo">Edit and mix</button>
+      </div>
+      <div class="lpside" data-role="side" role="dialog" aria-label="Options" hidden>
+        <div class="lpsidebar">
+          <button class="btn" type="button" data-role="tuner" aria-pressed="false" title="The note of the guitar that comes in from the GP-5 by USB, on this screen">Tuner</button>
+          <button class="btn" type="button" data-role="find">Find controller</button>
+          <button class="btn" type="button" data-all data-cmd="clearAll">Clear the section</button>
+          <button class="btn" type="button" data-role="stopAudio">Stop audio</button>
+          <button class="btn" type="button" data-role="diag" hidden title="Saves the last 2 minutes in Downloads: the guitar that came in, what the computer played and every press, to measure what went wrong">Black box</button>
+        </div>
         <div class="lptabs" role="tablist" aria-label="Looper settings">
           <button type="button" role="tab" data-tab="tempo">Tempo</button><button type="button" role="tab" data-tab="drums">Drums</button><button type="button" role="tab" data-tab="audio">Audio</button><button type="button" role="tab" data-tab="feet">Footswitches</button>
         </div>
@@ -164,7 +172,7 @@ export class LooperView {
           </div>
           <div class="lptwo"><label><span class="ctllabel">Drum volume</span><input type="range" min="0" max="1" step="0.05" data-role="drumVol"></label>
           <label><span class="ctllabel">Swing</span><input type="range" min="0.5" max="0.75" step="0.01" value="0.5" data-role="drumSwing" title="Straight on the left; the triplet shuffle of a blues at two thirds"></label></div>
-          <div class="lptwo lpchordset"><label class="lpcheck" title="A progression sent from the Harmony page plays its chords (piano and bass) with the drums"><input type="checkbox" data-role="chords"> Chords of the progression</label>
+          <div class="lptwo lpchordset"><label class="lpcheck" title="A progression from Compose plays its chords (piano and bass) with the drums"><input type="checkbox" data-role="chords"> Chords of the progression</label>
           <label><span class="ctllabel">Chord volume</span><input type="range" min="0" max="1" step="0.05" data-role="chordGain"></label></div>
           <div class="lpgrid" data-role="grid"></div>
           <p class="ctlnote lpgridpages" data-role="gridPages" hidden></p>
@@ -191,7 +199,7 @@ export class LooperView {
           <p class="ctlnote">Keep DIRECT MONITORING on (GLOBAL SETTINGS → AUDIO) so the guitar is heard while loops play. If overdubs land late, move the correction to the right. Sessions are saved in this browser, each with its name.</p>
         </fieldset>
         <fieldset class="ctlpanel lpfeet" data-panel="feet"><legend>Footswitches</legend><div data-role="map"></div>
-          <p class="ctlnote">B+C pressed together switch between Effects and Loop. In Effects mode the footswitches do what the Controller page set; loops keep playing. In Loop mode, hold D for drum mode.</p>
+          <p class="ctlnote">B+C pressed together switch between Effects and Loop. In Effects mode the footswitches do what Pedalboard buttons set; loops keep playing. In Loop mode, hold D for drum mode.</p>
         </fieldset>
       </div>
       <div class="lpmodal" data-role="edModal" hidden>
@@ -243,27 +251,32 @@ export class LooperView {
       const t = el('div', 'lptrack'); t.dataset.track = i;
       t.innerHTML = `<svg viewBox="0 0 100 100" class="lpring" aria-hidden="true"><circle cx="50" cy="50" r="42" class="lpringbg"/><circle cx="50" cy="50" r="42" class="lpringfg" data-ring/><text x="50" y="47" class="lpnum">${i + 1}</text><text x="50" y="64" class="lplayers" data-layers></text></svg>
         <div class="lptstate" data-tstate></div><div class="lpmeter"><div data-meter></div></div>
-        <div class="lpbtns">
-          <button class="btn small lprec" type="button" data-cmd="record">Rec / Dub</button>
-          <button class="btn ghost small lpicon" type="button" data-cmd="stop" title="Stop" aria-label="Stop">■</button>
-          <button class="btn ghost small lpicon" type="button" data-cmd="play" title="Play" aria-label="Play">▶</button>
-          <button class="btn ghost small lpicon" type="button" data-cmd="undo" title="Undo" aria-label="Undo">↶</button>
-          <button class="btn ghost small lpicon" type="button" data-cmd="redo" title="Redo" aria-label="Redo">↷</button>
-          <button class="btn ghost small lpicon" type="button" data-cmd="reverse" title="Reverse" aria-label="Reverse">⇄</button>
-          <button class="btn ghost small lpicon" type="button" data-cmd="half" title="Half speed (an octave down)" aria-label="Half speed (an octave down)">½</button>
-          <button class="btn ghost small lpicon" type="button" data-cmd="mute" title="Mute" aria-label="Mute">🔇</button>
-          <button class="btn ghost small lpicon" type="button" data-cmd="clear" title="Clear" aria-label="Clear">✕</button>
-        </div>
-        <input class="lpcut" type="range" min="0" max="1" step="0.02" value="1" data-cut title="Filter (left: darker)" aria-label="Filter (left: darker)">`;
+        <button class="btn lpquickbtn" type="button" data-quick></button>
+        <div class="lptools">
+          <button class="btn lprec" type="button" data-cmd="record">● Record</button>
+          <button class="btn lpplay" type="button" data-play></button>
+          <button class="btn" type="button" data-cmd="undo">Undo</button>
+          <button class="btn" type="button" data-cmd="redo">Redo</button>
+          <button class="btn" type="button" data-cmd="mute">Mute</button>
+          <button class="btn" type="button" data-cmd="solo">Solo</button>
+          <button class="btn" type="button" data-cmd="reverse">Reverse</button>
+          <button class="btn" type="button" data-cmd="half" title="Half speed (an octave down)">Half speed</button>
+          <button class="btn" type="button" data-cmd="clear">Clear</button>
+          <label class="lpslide"><span>Volume</span><input type="range" min="${DB_MIN}" max="6" step="0.5" value="0" data-vol aria-label="Volume"></label>
+          <label class="lpslide"><span>Filter</span><input type="range" min="0" max="1" step="0.02" value="1" data-cut title="Filter (left: darker)" aria-label="Filter (left: darker)"></label>
+        </div>`;
       t.onclick = e => {
-        if (e.target.closest('[data-cut]')) return;
-        const b = e.target.closest('[data-cmd]');
-        this.send({ cmd: 'select', track: i }); if (b) this.send({ cmd: b.dataset.cmd, track: i });
+        if (e.target.closest('.lpslide')) return;
+        const b = e.target.closest('[data-cmd], [data-play], [data-quick]'), st = this.state?.tracks[i]?.state || 'empty';
+        const cmd = !b ? '' : b.dataset.cmd || (st === 'empty' ? '' : st === 'stop' ? 'play' : 'stop');   // the one button of the others: it stops or plays the track
+        if (!b || b.dataset.quick === undefined || !cmd) this.send({ cmd: 'select', track: i });
+        if (cmd) this.send({ cmd, track: i });
       };
+      t.querySelector('[data-vol]').oninput = e => this.mixInput(i, 'vol', Number(e.target.value));
       t.querySelector('[data-cut]').oninput = e => this.send({ cmd: 'cut', track: i, v: Number(e.target.value) });
       tracks.append(t);
     }
-    this.root.querySelectorAll('.lpall [data-cmd]').forEach(b => { b.onclick = () => this.send({ cmd: b.dataset.cmd }); });
+    this.root.querySelectorAll('[data-all]').forEach(b => { b.onclick = () => this.send({ cmd: b.dataset.cmd }); });
     const table = (title, rows) => {
       const map = el('table', 'lpmap'), cap = el('caption', '', title), head = el('tr');
       map.append(cap); for (const h of ['', 'Press', 'Double press', 'Hold 2 s']) head.append(el('th', '', h)); map.append(head);
@@ -271,12 +284,20 @@ export class LooperView {
       return map;
     };
     this.q('map').append(table('Loop mode', FOOT_MAP), table('Drum mode', DRUM_MAP));
-    const beat = this.q('beat'); for (const name of Object.keys(BEATS)) beat.add(new Option(name, name));
-    beat.onchange = () => {
-      if (!beat.value) return;
-      const b = BEATS[beat.value], rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
-      this.send({ cmd: 'drumPreset', rows, swing }); this.send({ cmd: 'drumStart' }); beat.value = '';
+    const beat = this.q('beat'), quick = this.q('qbeat'); for (const name of Object.keys(BEATS)) { beat.add(new Option(name, name)); quick.add(new Option(name, name)); }
+    beat.onchange = quick.onchange = e => {
+      const name = e.target.value; if (!name) return;
+      const b = BEATS[name], rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
+      this.beatName = name; this.send({ cmd: 'drumPreset', rows, swing }); this.send({ cmd: 'drumStart' }); beat.value = ''; quick.value = name;
     };
+    this.q('qdrum').onclick = () => { if (this.ctx) this.q('drumPlay').onclick(); else this.startAudio(); };
+    // The chords: the progression of Compose, or another ready one of its key; they play with the drums.
+    this.q('qprog').onchange = e => { this.tempo.chords = true; this.saveTempo(); this.hooks.playProgression?.(e.target.value); };
+    this.q('qchord').onclick = () => { const on = this.chordsOn(); this.tempo.chords = !on; this.saveTempo(); if (!on && !this.chartStatus()?.playing) { if (this.chart && this.chartStatus()) this.resumeLoop(); else this.hooks.playProgression?.(); } this.render(); };
+    const speed = by => { this.tempo.bpm = Math.max(40, Math.min(240, this.tempo.bpm + by)); this.saveTempo(); };
+    this.q('qslow').onclick = () => speed(-2); this.q('qfast').onclick = () => speed(2); this.q('qtap').onclick = () => this.tapTempo();
+    this.q('optgo').onclick = () => this.openSide(this.q('side').hidden);
+    document.addEventListener('pointerdown', e => { if (!this.q('side').hidden && !e.target.closest?.('.lpside, [data-role="optgo"], .lpmodal, dialog')) this.openSide(false); });
     this.q('drumSwing').oninput = e => this.send({ cmd: 'drumSwing', v: Number(e.target.value) });
     this.q('drumPlay').onclick = () => this.send({ cmd: this.state?.drum.play ? 'drumStop' : 'drumStart' });
     this.q('drumMode').onclick = () => this.send({ cmd: 'drumMode' });
@@ -289,7 +310,7 @@ export class LooperView {
     this.q('save').onclick = () => this.openSessions(true);
     this.q('open').onclick = () => this.openSessions(false);
     this.buildEditor(); this.buildSessions();
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!this.q('edModal').hidden) this.closeEditor(); else if (!this.q('ssModal').hidden) this.closeSessions(); } });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!this.q('edModal').hidden) this.closeEditor(); else if (!this.q('ssModal').hidden) this.closeSessions(); else if (!this.q('side').hidden) { this.openSide(false); this.q('optgo').focus(); } } });
     this.q('modes').querySelectorAll('[data-set]').forEach(b => { b.onclick = () => this.choose(b.dataset.set); });
     // The controller drawn on the page: what each footswitch does in the mode shown, lit while pressed. In Loop and
     // drum mode a click plays it like a footswitch (hold the mouse 2 s for a hold).
@@ -304,16 +325,16 @@ export class LooperView {
         knob.onpointerup = up; knob.onpointercancel = up; knob.onlostpointercapture = up;
       }
       card.append(knob);
-      (sw === 4 ? ['Together'] : ['Press', 'Double press', 'Hold 2 s']).forEach((g, k) => {
+      (sw === 4 ? ['Together'] : ['Press', '2x', 'hold']).forEach((g, k) => {
         const r = el('span', 'lpfsrow' + (k === 0 ? ' lpfsmain' : '')); r.append(el('b', '', g), el('span', '', '—')); r.lastChild.dataset.do = k; card.append(r);
       });
       if (sw === 4) this.q('modes').after(card); else feet.append(card);   // B+C sits beside the modes it switches
     });
     this.q('find').onclick = () => this.hooks.findController?.();
     this.q('diag').hidden = !DIAG; this.q('diag').onclick = () => this.saveDiag();
-    this.q('tuner').onclick = () => this.toggleTuner(); this.q('tclose').onclick = () => this.toggleTuner(false);
+    this.q('tuner').onclick = () => { this.openSide(false); this.toggleTuner(); }; this.q('tclose').onclick = () => this.toggleTuner(false);
     // Started by itself and waiting for a click: this click starts the sound (Stop audio comes after).
-    this.q('audio').onclick = () => (this.asleep ? this.wake() : this.ctx ? (store.set(AUDIO_KEY, 'off'), this.stopAudio()) : this.startAudio());
+    this.q('audio').onclick = this.q('stopAudio').onclick = () => this.toggleAudio();
     for (const type of ['click', 'keydown']) document.addEventListener(type, () => this.wake());
     const off = this.q('offset'); off.value = this.offset;
     off.oninput = () => { this.offset = Number(off.value); localStorage.setItem(OFFSET_KEY, String(this.offset)); this.sendLatency(); this.render(); };
@@ -334,6 +355,19 @@ export class LooperView {
     this.showTab(); this.showTempo();
   }
 
+  /** The options (tempo, drums, audio, footswitches) come over the page from the side. */
+  openSide(on) { this.q('side').hidden = !on; this.q('optgo').setAttribute('aria-expanded', String(on)); if (on) this.renderGrid(); }
+  chordsOn() { return !!this.tempo.chords && !!this.chartStatus()?.playing; }
+  /** The three small cards beside the tracks: drums, chords and tempo. */
+  renderQuick() {
+    const d = this.state?.drum, on = !!d?.play, chords = this.chordsOn(), t = this.tempo;
+    const set = (role, playing, what) => { const b = this.q(role), was = String(playing); if (b.dataset.on === was) return; b.dataset.on = was; b.textContent = playing ? '■' : '▶'; b.title = playing ? `Stop ${what}` : `Play ${what}`; b.setAttribute('aria-label', b.title); };
+    set('qdrum', on, 'drums'); set('qchord', chords, 'the chords');
+    const beat = this.q('qbeat'), prog = this.q('qprog'), out = this.q('qbpm'), bpm = String(Math.round(t.bpm)); if (document.activeElement !== beat) beat.value = this.beatName || '';
+    beat.disabled = !this.ctx; if (out.textContent !== bpm) out.textContent = bpm;
+    const list = this.hooks.progressions?.() || { now: '', items: [] }, sig = JSON.stringify(list);
+    if (prog.dataset.sig !== sig && document.activeElement !== prog) { prog.dataset.sig = sig; prog.replaceChildren(...list.items.map(x => new Option(x.name, x.id))); prog.value = list.now; }
+  }
   /** The side panel shows one of its parts at a time, so the page fits the window. */
   showTab() {
     this.root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === this.tab)));
@@ -376,7 +410,7 @@ export class LooperView {
           : (bars ? `It records ${bars} bars from the press and closes by itself.` : 'It records from the press. At the end, press A again.');
       }
     }
-    else if (st === 'play') { step = s?.playBar ? `Playing: bar ${s.playBar} of ${s.loopBars}` : 'Playing'; hint = s?.drum?.play ? 'Press A to record over it.' : 'Press A to record over it; drums: Drums tab.'; }
+    else if (st === 'play') { step = s?.playBar ? `Playing: bar ${s.playBar} of ${s.loopBars}` : 'Playing'; hint = s?.drum?.play ? 'Press A to record over it.' : 'Press A to record over it. The drums are at the side.'; }
     else if (st === 'stop') { step = 'Stopped'; hint = 'Press A to play it again.'; }
     else { step = `Track ${sel + 1} is empty`; hint = 'Press A to record a new track over the loop.'; }
     const put = (role, text) => { const e = this.q(role); if (e.dataset.en !== text) { e.dataset.en = text; e.textContent = text; } };
@@ -409,7 +443,7 @@ export class LooperView {
   foot(sw, down) { this.lit = this.lit || [false, false, false, false]; this.lit[sw] = down; this.renderFeet(); }
   // ms and ct: when the page sent it (the black box measures how late a press reaches the audio clock).
   press(sw) {
-    if (!this.node) { this.hooks.toast?.('Start the audio on the Looper page first.', 'bad'); return; }
+    if (!this.node) { this.hooks.toast?.('Turn the sound on first, in Play or in Devices.', 'bad'); return; }
     if (this.asleep) { this.hooks.toast?.('Click anywhere on the page once: the browser starts the sound only after a click.', 'bad'); return; }
     this.send({ cmd: 'press', sw, ms: performance.now(), ct: this.ctx?.currentTime });
   }
@@ -508,7 +542,7 @@ export class LooperView {
     for (const key of Object.keys(this.waiting)) if (key in data) { const f = this.waiting[key]; delete this.waiting[key]; f(data[key]); }
   }
   /** A command whose answer comes back as data[key]. */
-  ask(m, key, then) { if (!this.node) { this.hooks.toast?.('Start the audio on the Looper page first.', 'bad'); return; } this.waiting[key] = then; this.send(m); }
+  ask(m, key, then) { if (!this.node) { this.hooks.toast?.('Turn the sound on first, in Play or in Devices.', 'bad'); return; } this.waiting[key] = then; this.send(m); }
   /** The tracks of the section summed (muted ones left out), as long as the longest one; null when nothing is recorded. */
   static mixOf(x) {
     const tracks = x.tracks.filter(t => t && !t.muted);
@@ -563,7 +597,7 @@ export class LooperView {
     this.send({ cmd: 'clearAll' }); this.send({ cmd: 'drumStart' }); this.send({ cmd: 'drumPreset', rows, swing });
     // The chords of each bar (piano and bass), when the progression brings them: they play with the drums.
     // (with the comping chosen there: when each chord is struck, and where a chord changes on beat 3)
-    this.sendChords(c.bars);
+    this.sendChords(c.bars); this.beatName = BEATS[c.beat] ? c.beat : 'Pop';
     this.chart = { id: c.id, beat: c.beat, bars: c.bars, section: target, fresh: true, live: false };
     this.hooks.toast?.(`${c.bars.length} bars with drums on section ${SECTION_NAMES[target]}. In Loop mode, press A to record over them.`, 'ok');
     this.render();
@@ -594,6 +628,16 @@ export class LooperView {
     const here = s.section === c.section || s.next === c.section;
     return { id: c.id, playing: here && !!(s.count || s.drum?.play || s.tracks.some(k => ['play', 'rec', 'dub', 'arm'].includes(k.state))) };
   }
+  // ---- what the frame around every page shows and does (frame.js): the Loop button and the sound
+  /** { on: something plays, chord: the one of the bar (or the first of the progression there), bpm, recorded: a track has a take }. */
+  loopNow() {
+    const s = this.ctx ? this.state : null, c = this.chartNow(), chart = s && s.section === this.chart?.section ? this.chart : null;
+    return { on: !!(s && (s.count || s.drum?.play || s.tracks.some(k => ['play', 'rec', 'dub', 'arm'].includes(k.state)))), chord: c?.now?.name || chart?.bars[0]?.name || '',
+      bpm: s?.bpm || this.tempo.bpm, recorded: !!s?.tracks.some(k => k.layers) };
+  }
+  playAll() { this.send({ cmd: 'playAll' }); }
+  audioNow() { const o = this.q('out')?.selectedOptions?.[0]; return { on: !!this.ctx, asleep: !!this.asleep, name: (o?.textContent || '').replace(/ *\([^)]*\)$/, '') || 'GP-5' }; }
+  toggleAudio() { return this.asleep ? this.wake() : this.ctx ? (store.set(AUDIO_KEY, 'off'), this.stopAudio()) : this.startAudio(); }
   /** Stops everything on the Looper (loops, drums and so the chords), from the Harmony page. */
   stopLoop() { this.send({ cmd: 'stopAll' }); }
   /** The progression plays again from its bar 1, with whatever was recorded over it. */
@@ -761,7 +805,7 @@ export class LooperView {
     if (globalThis.ResizeObserver) new ResizeObserver(() => { if (this.ed.open) this.drawLanes(); }).observe(body);
   }
   openEditor() {
-    if (!this.node) { this.hooks.toast?.('Start the audio on the Looper page first.', 'bad'); return; }
+    if (!this.node) { this.hooks.toast?.('Turn the sound on first, in Play or in Devices.', 'bad'); return; }
     if (!this.state?.lenFrames) { this.hooks.toast?.('Record a loop (or play the drums) in this section first.', 'bad'); return; }
     this.closeSessions();
     Object.assign(this.ed, { open: true, sig: '', drumSig: '', len: 0, peaks: null });
@@ -1088,7 +1132,7 @@ export class LooperView {
     } else {
       const set = this.hooks.feet?.();
       map = set ? set.map(r => r.map(x => x || '—')) : [0, 1, 2, 3].map(() => ['—', '—', '—']);
-      pair = 'Loop mode'; note = set ? 'As the Controller page set them.' : 'Find the controller to see what each footswitch does here.';
+      pair = 'Loop mode'; note = set ? 'As set in Pedalboard buttons.' : 'Find the controller to see what each footswitch does here.';
     }
     // Only when the English changes: the page's translator rewrites these texts, so comparing with them would set them again every frame.
     const put = (x, text) => { if (x && x.dataset.en !== text) { x.dataset.en = text; x.textContent = text; } };
@@ -1141,8 +1185,7 @@ export class LooperView {
     this.q('modes').querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === shown)));
     this.root.classList.toggle('lploop', shown === 'loop'); this.root.classList.toggle('lpdrums', shown === 'drums');
     this.renderFeet();
-    this.q('audio').textContent = this.ctx && !this.asleep ? 'Stop audio' : 'Start audio';
-    this.q('audio').className = 'btn small ' + (this.ctx && !this.asleep ? 'ghost' : 'primary');
+    const on = !!this.ctx && !this.asleep; this.q('audio').hidden = on; this.q('stopAudio').hidden = !this.ctx;
     const ready = this.hooks.controllerReady?.();
     this.q('find').hidden = !!ready;
     const jam = this.q('jam'), j = this.jamWanted?.it || this.jam;
@@ -1167,12 +1210,15 @@ export class LooperView {
       t.querySelector('[data-layers]').textContent = k.layers ? `${k.layers} ${k.layers === 1 ? 'layer' : 'layers'}${k.mult > 1 ? ` · ×${k.mult}` : ''}` : '';
       t.querySelector('[data-tstate]').textContent = STATE_LABEL[k.state] + (k.muted ? ' · muted' : '') + (k.solo ? ' · solo' : '') + (k.reversed ? ' · reverse' : '') + (k.half ? ' · ½' : '');
       t.querySelector('[data-meter]').style.width = `${Math.min(100, k.peak * 100).toFixed(0)}%`;
-      const cut = t.querySelector('[data-cut]'); if (document.activeElement !== cut) cut.value = k.cut;
-      t.querySelectorAll('[data-cmd], [data-cut]').forEach(b => { b.disabled = !this.ctx; });
+      const cut = t.querySelector('[data-cut]'), vol = t.querySelector('[data-vol]'); if (document.activeElement !== cut) cut.value = k.cut;
+      if (document.activeElement !== vol) vol.value = dbOf(k.vol ?? 1);
+      const word = k.state === 'empty' ? 'Choose' : k.state === 'stop' ? '▶ Play' : '■ Stop';
+      for (const b of t.querySelectorAll('[data-quick], [data-play]')) { const w = b.dataset.play !== undefined && k.state === 'empty' ? '▶ Play' : word; if (b.dataset.en !== w) { b.dataset.en = w; b.textContent = w; } }
+      t.querySelectorAll('[data-cmd], [data-cut], [data-vol], [data-play]').forEach(b => { b.disabled = !this.ctx; }); if (k.state === 'empty') t.querySelector('[data-play]').disabled = true;
       t.classList.toggle('soloed', !!k.solo); t.classList.toggle('soloout', !!(s?.solo && !k.solo && k.layers));
     });
     this.q('editOpen').disabled = !this.ctx;
-    this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button').forEach(b => { b.disabled = !this.ctx; });
-    this.renderGrid(); this.renderGuide(); this.renderEditor();
+    this.root.querySelectorAll('[data-all], .lpdrums button, .lpdrums select, .lpaudio button').forEach(b => { b.disabled = !this.ctx; });
+    this.renderGrid(); this.renderQuick(); this.renderGuide(); this.renderEditor(); this.hooks.shown?.();
   }
 }

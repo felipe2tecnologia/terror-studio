@@ -19,56 +19,31 @@
 <link rel="stylesheet" href="color.css?v=1.14.0">
 <link rel="stylesheet" href="color-ui.css?v=1.14.0">
 <link rel="stylesheet" href="color-dark.css?v=1.14.0">
+<link rel="stylesheet" href="frame.css?v=1.14.0">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <div class="app">
 
-<aside class="sidebar">
-  <div class="brand">
-    <img src="terror_logo.svg" alt="" width="64" height="32">
-    <div><div class="brandname">TERROR</div><div class="brandsub">STUDIO · GP-5</div></div>
-  </div>
-  <div class="navlabel" id="navlabel">WORKSPACE</div>
-  <nav class="nav" id="nav" aria-labelledby="navlabel">
-    <a href="#live" data-view="live"><span class="navicon" aria-hidden="true">◉</span>Editor</a>
-    <a href="#models" data-view="models"><span class="navicon" aria-hidden="true">▥</span>NAMs &amp; IRs</a>
-    <a href="#presets" data-view="presets"><span class="navicon" aria-hidden="true">♬</span>Presets</a>
-    <a href="#setlists" data-view="setlists"><span class="navicon" aria-hidden="true">≡</span>Setlists</a>
-    <a href="#controller" data-view="controller"><span class="navicon" aria-hidden="true">⊞</span>Controller</a>
-    <a href="#looper" data-view="looper"><span class="navicon" aria-hidden="true">↻</span>Looper</a>
-    <a href="#harmony" data-view="harmony"><span class="navicon" aria-hidden="true">♯</span>Harmony</a>
-    <a href="#study" data-view="study"><span class="navicon" aria-hidden="true">◎</span>Study</a>
-    <a href="#community" data-view="community"><span class="navicon" aria-hidden="true">✦</span>Community</a>
-  </nav>
-  <nav class="nav utilitynav" aria-label="Tools and information">
-    <a href="#firmware" data-view="firmware"><span class="navicon" aria-hidden="true">⬡</span>Firmware</a>
-    <a href="#about" data-view="about"><span class="navicon" aria-hidden="true">ⓘ</span>About &amp; credits</a>
-    <a href="#tutorial" id="site-tour" role="button"><span class="navicon" aria-hidden="true">?</span>Tutorial</a>
-  </nav>
-  <div class="sidebarfoot">
-    <a class="btn donate" href="https://ko-fi.com/freelender" target="_blank" rel="noopener">♥ Support Frost (aLeX)</a>
-    <div>Built on Frost, by the community</div>
-    <span class="version">WEB <span id="version"></span></span>
-  </div>
-</aside>
+<nav class="rail" aria-label="Menu"><span id="rail"></span><a class="raillogo" href="#about" aria-label="About &amp; credits" title="About &amp; credits"><img src="terror_logo.svg" alt="" width="56" height="28"></a></nav>
 
-<div class="menuback" id="menu-back" aria-hidden="true"></div>
 <div class="main">
-  <header class="topbar">
-    <button class="menubtn" id="menu" type="button" aria-expanded="false" aria-label="Menu"><span aria-hidden="true">☰</span><b id="menu-name">Editor</b></button>
-    <div class="studiobrand"><img src="frost_logo_clear.png" alt="Frost Studio" width="61" height="40"></div>
+  <header class="top">
+    <a class="topback" id="place-back" href="#devices" hidden><span aria-hidden="true">‹</span> <span>Devices</span></a>
+    <b class="placename" id="place-name">Tones</b>
+    <div class="tseg" id="inst" role="group" aria-label="Instrument" hidden></div>
+    <nav class="tseg" id="tones" aria-label="Tones" hidden>
+      <a href="#live" data-view="live">Editor</a>
+      <a href="#models" data-view="models">NAMs &amp; IRs</a>
+      <a href="#presets" data-view="presets">Presets</a>
+      <a href="#setlists" data-view="setlists">Setlists</a>
+      <a href="#community" data-view="community">Community</a>
+    </nav>
     <div class="studiopreset" id="studio-preset-slot"></div>
-    <div class="breadcrumb" id="breadcrumb">STUDIO / LIVE EDITOR</div>
-    <div class="topright">
-      <button class="studiosearch" id="studio-search" type="button" title="Search presets (Ctrl+K)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
-      <button class="btn ghost" id="sound-check" title="Is the sound in tune on this device?" aria-label="Tune the sound" hidden>♪ <span>Tune the sound</span></button>
-      <select class="skinpick" id="skin" aria-label="Skin"><option value="terror">Skin · Terror</option><option value="frost">Skin · Frost</option><option value="vintage">Skin · Vintage</option><option value="noir">Skin · Noir</option><option value="color">Skin · Color</option><option value="colordark">Skin · Color Dark</option></select>
-      <label class="lang"><span class="langicon" aria-hidden="true">🌐</span><select data-lang-select aria-label="Language"><option value="en">English</option></select></label>
-      <div class="status" id="status" data-kind="off" role="status" aria-live="polite"><span class="dot"></span><b class="statusdev">GP-5</b><span id="status-text">Not connected</span></div>
-      <a class="btn primary" id="install-start" href="#firmware">Install Terror Studio</a>
-      <button class="btn ghost" id="connect">Connect GP-5</button>
-    </div>
+    <span class="toppush"></span>
+    <button class="studiosearch" id="studio-search" type="button" title="Search presets (Ctrl+K)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+    <button type="button" class="toploop" id="top-loop" aria-pressed="false" title="Starts and stops what the looper plays, on any page"><b aria-hidden="true">▶</b><span class="long" data-role="word">Loop</span><span data-role="now" data-i18n-skip></span></button>
+    <a class="devs" id="devs" href="#devices" aria-label="Devices" title="Devices"><span data-dev="gp5"><i></i><em>GP-5</em></span><span data-dev="sound"><i></i><em>Sound</em></span><span data-dev="drums"><i></i><em>Drums</em></span><span data-dev="pedal"><i></i><em>Pedalboard</em></span></a>
   </header>
 
   <main class="container" id="content" tabindex="-1">
@@ -179,19 +154,19 @@
       <div id="setlist-editor"></div>
     </section>
 
-    <section id="view-controller" class="view" aria-labelledby="h-controller" hidden>
+    <section id="view-controller" class="view fit" aria-labelledby="h-controller" hidden>
       <div class="heading"><div><div class="eyebrow">Footswitch controller</div><h1 id="h-controller">Controller.</h1><p>Set what each footswitch of an M-VAVE Chocolate Plus does on Frost, see every press and pass it to the GP-5.</p></div></div>
       <div class="ctl" id="controller"></div>
     </section>
-    <section id="view-looper" class="view" aria-labelledby="h-looper" hidden>
+    <section id="view-looper" class="view fit" aria-labelledby="h-looper" hidden>
       <div class="heading"><div><div class="eyebrow">Live looping</div><h1 id="h-looper">Looper.</h1><p>Loop with the GP-5 as your audio interface: four tracks in sync, unlimited undo, and the footswitch controller in Loop mode.</p></div></div>
       <div class="lp" id="looper"></div>
     </section>
-    <section id="view-harmony" class="view" aria-labelledby="h-harmony" hidden>
+    <section id="view-harmony" class="view fit" aria-labelledby="h-harmony" hidden>
       <div class="heading"><div><div class="eyebrow">Composition helper</div><h1 id="h-harmony">Harmony.</h1><p>Choose a key: its chords, ready progressions and where each chord falls on the neck. Loop a progression and play over it: the neck follows the bar.</p></div></div>
       <div class="hm" id="harmony"></div>
     </section>
-    <section id="view-study" class="view" aria-labelledby="h-study" hidden>
+    <section id="view-study" class="view fit" aria-labelledby="h-study" hidden>
       <div class="heading"><div><div class="eyebrow">Practice</div><h1 id="h-study">Study.</h1><p>Timing with the drum kit or the guitar against a click, drum lessons from the first strokes, ear training, and the circle of fifths with its theory and uses.</p></div></div>
       <div class="st" id="study"></div>
     </section>
@@ -274,7 +249,7 @@
     </section>
 
     <!-- Presets (Library) -->
-    <section id="view-presets" class="view" aria-labelledby="h-presets" hidden>
+    <section id="view-presets" class="view fit" aria-labelledby="h-presets" hidden>
       <div class="libhead">
         <h1 id="h-presets">Presets<span class="libstop">.</span></h1>
         <div class="libbackup">
@@ -374,6 +349,39 @@
           <button type="button" class="btn primary" data-role="add" hidden>Install on this device</button>
         </div>
       </div>
+    </section>
+
+    <!-- Learn: the lessons of the instrument chosen at the top (learn_view.js) -->
+    <section id="view-learn" class="view fit" aria-labelledby="h-learn" hidden>
+      <h1 id="h-learn" class="sr">Learn</h1>
+      <div class="cards" id="learn"></div>
+    </section>
+
+    <!-- Devices: everything that is connected or set up, in one place -->
+    <section id="view-devices" class="view fit" aria-labelledby="h-devices" hidden>
+      <h1 id="h-devices" class="sr">Devices</h1>
+      <div class="devgrid">
+        <div class="devcard" data-dev="gp5"><b>GP-5</b><div class="devstate" id="status" data-kind="off" role="status" aria-live="polite"><i></i><span id="status-text">Not connected</span></div>
+          <div class="devgo"><button class="btn ghost" id="connect">Connect GP-5</button><button class="btn ghost" id="disconnect" hidden>Disconnect</button><a class="btn primary" id="install-start" href="#firmware">Install Terror Studio</a></div></div>
+        <div class="devcard" data-dev="sound"><b>Sound</b><div class="devstate" role="status"><i></i><span id="audio-state">Off: it starts with the loop</span></div>
+          <div class="devgo"><button class="btn ghost" id="audio-go">Turn on</button><button class="btn ghost" id="sound-check" title="Is the sound in tune on this device?" hidden>Tune the sound</button></div></div>
+        <div class="devcard" data-dev="drums"><b>Drums</b><div class="devstate" role="status"><i></i><span id="kit-state">Not connected</span></div>
+          <div class="devgo"><button class="btn ghost" id="kit-go">Connect the drums</button></div></div>
+        <div class="devcard" data-dev="pedal"><b>Pedalboard</b><div class="devstate" role="status"><i></i><span id="pedal-state">Not connected</span></div>
+          <div class="devgo"><button class="btn ghost" id="pedal-go">Find controller</button></div></div>
+      </div>
+      <h2 class="devhead">Of the site and the pedal</h2>
+      <div class="dtiles">
+        <a class="dtile" href="#controller">Pedalboard buttons</a>
+        <a class="dtile" href="#firmware">Firmware</a>
+        <label class="dtile"><span>Language</span><select data-lang-select aria-label="Language"><option value="en">English</option></select></label>
+        <label class="dtile"><span>Look</span><select id="skin" aria-label="Skin"><option value="terror">Terror</option><option value="frost">Frost</option><option value="vintage">Vintage</option><option value="noir">Noir</option><option value="color">Color</option><option value="colordark">Color Dark</option></select></label>
+        <button type="button" class="dtile" id="diag-devices">Send a diagnostic</button>
+        <a class="dtile" href="#tutorial" id="site-tour" role="button">Tutorial</a>
+        <a class="dtile" href="#about">About &amp; credits</a>
+        <a class="dtile" href="https://ko-fi.com/freelender" target="_blank" rel="noopener">♥ Support Frost (aLeX)</a>
+      </div>
+      <p class="devfoot"><span>Built on Frost, by the community</span> · <span data-i18n-skip>WEB <span id="version"></span></span></p>
     </section>
 
     <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI)."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI).</span><span class="credit">Terror Studio is built on <a href="https://github.com/freelender/frost-gp5" target="_blank" rel="noopener">Frost</a> by aLeX (freelender) and <a href="https://github.com/OpenGP5/OpenGP5" target="_blank" rel="noopener">OpenGP5</a>, under the MIT license.</span><span class="stline"><span id="studio-live-text">Live: every change plays on the pedal, nothing is stored until you save</span><i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
