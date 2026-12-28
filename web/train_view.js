@@ -11,6 +11,7 @@ import { compOf, arrange, TPB } from './rhythm.js?v=1.14.0';
 import { BEATS } from './looper_view.js?v=1.14.0';
 import { hearGuitar } from './guitar.js?v=1.14.0';
 import { neckSvg } from './improv_view.js?v=1.14.0';
+import { settle, onResize } from './fit.js?v=1.14.0';
 import { LANGS, langOf, IDEAS, MORE_BEATS, ideasFor, isForm, stepsOf, round, spansOf, drumHits, hearNote, score, ideaLine, record, stateOf, dueIn, cleanLog, dayOf, PASS } from './train.js?v=1.14.0';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -52,7 +53,7 @@ export class TrainView {
         <span class="ctlgap"></span>
         <span data-part="end"></span>
       </div></div>`;
-    host.root.append(box);
+    host.root.append(box); onResize(this.part('neck'), () => this.render());
     box.onpointerdown = e => { if (e.target === box) this.close(); };
     box.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) this.click(b.dataset); };
     box.onchange = e => this.change(e.target);
@@ -216,7 +217,8 @@ export class TrainView {
   }
   render() {
     if (!this.open) return;
-    const h = this.host, o = h.o, t = this.t, N = this.now(), P = this.play, seqs = f => (o.seq[f].length ? [[`${f}.${MINE}`, 'My sequence']] : []);
+    const h = this.host, o = h.o, t = this.t, N = this.now(), P = this.play; this.box.classList.toggle('playing', !!P);   // tablets: the neck takes the ideas' room while a round plays
+    const seqs = f => (o.seq[f].length ? [[`${f}.${MINE}`, 'My sequence']] : []);
     // the progression and the key
     const prog = this.box.querySelector('[data-set="prog"]'), key = this.box.querySelector('[data-set="key"]'), groups = ['major', 'minor'].map(f => [f, [...seqs(f), ...PROGRESSIONS[f].map(p => [`${f}.${p.id}`, p.name])]]), sig = JSON.stringify(groups);
     if (prog.dataset.sig !== sig) { prog.dataset.sig = sig; prog.innerHTML = groups.map(([f, list]) => `<optgroup label="${f === 'major' ? 'Major' : 'Minor'}">${list.map(([v, n]) => `<option value="${v}">${esc(n)}</option>`).join('')}</optgroup>`).join(''); }
@@ -262,9 +264,9 @@ export class TrainView {
     const ahead = land && next && next.aim.length <= 2 ? next.aim : [], ti = cur.title;
     this.put('over', `<span class="hmnow" style="--c:${cur.chord.color}" data-i18n-skip>${esc(cur.chord.name)}</span> ${ti.chord === cur.chord.name ? '' : `<span>${ti.chord ? `<b data-i18n-skip>${esc(ti.chord)}</b>` : `<b data-i18n-skip>${esc(ti.root)}</b> <b>${esc(ti.name)}</b>`}</span>`} ${few || !land ? `<span class="trnkey"><span>Notes</span> <b data-i18n-skip>${cur.notes.map(n => esc(n.name)).join(' ')}</b></span>` : ''}
       ${land ? `<span class="trnkey"><i class="aim"></i><span>Land on</span> <b data-i18n-skip>${cur.aim.map(n => esc(n.name)).join(' ')}</b></span>` : ''}${ahead.length ? `<span class="trnkey"><i class="ahead"></i><span>then, over</span> <b data-i18n-skip>${esc(cur.next.name)}: ${ahead.map(n => esc(n.name)).join(' ')}</b></span>` : ''}`);
-    this.put('neck', neckSvg(o, cur.chord, cur.notes, { first: ti.root ? cur.notes.find(n => n.name === ti.root)?.pc ?? null : cur.notes.some(n => n.pc === cur.chord.root.pc) ? cur.chord.root.pc : null, aims: few ? new Set(cur.aim.map(n => n.pc)) : null, ahead }));
+    this.put('neck', neckSvg(o, cur.chord, cur.notes, { box: this.part('neck'), first: ti.root ? cur.notes.find(n => n.name === ti.root)?.pc ?? null : cur.notes.some(n => n.pc === cur.chord.root.pc) ? cur.chord.root.pc : null, aims: few ? new Set(cur.aim.map(n => n.pc)) : null, ahead }));
     this.part('neck').classList.toggle('keys', o.inst === 'keys'); this.part('neck').classList.toggle('off', !!span && !this.mine(P, span));
-    this.say(N, P, span, cur);
+    this.say(N, P, span, cur); settle(this.part('neck'), () => this.render());
   }
   /** The round of a rung drawn before it plays (kept while nothing changes). */
   R0(N) {

@@ -28,6 +28,7 @@ import { Tone3000View } from './tone3000_view.js?v=1.14.0';
 import { clientId as tone3000Key } from './tone3000.js?v=1.14.0';
 import { SpectrumView } from './spectrum.js?v=1.14.0';
 import { keepOffline, offlinePanel } from './offline.js?v=1.14.0';
+import { menuDrawer } from './menu.js?v=1.14.0';
 
 export const VERSION = '1.14.0';
 const $ = id => document.getElementById(id);
@@ -119,6 +120,7 @@ let libraryKind = 'amps';
 let community = null;   // the Community page reads its list the first time it is shown
 let hideSpectrum = null;   // leaving the Editor closes the spectrum's audio
 let study = null;          // the Study page: what it plays or hears stops when it is left
+const menu = menuDrawer(); // tablets: the menu opens from a button that says the page's name
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
   if (!TITLES[view]) view = 'live';
@@ -137,7 +139,7 @@ function show(view, focus = false) {
     $('models-' + kind).hidden = libraryKind !== kind;
     $('models-tab-' + kind).setAttribute('aria-pressed', libraryKind === kind);
   }
-  $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view];
+  $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view]; menu.page(view);
   if (view === 'community') community?.shown();
   if (view !== 'live') hideSpectrum?.();
   study?.shown(view === 'study');

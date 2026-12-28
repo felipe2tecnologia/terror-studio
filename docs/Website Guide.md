@@ -900,6 +900,11 @@ next time you load the page.
 **Install on this device**, on the same page (or *Install app* / *Add to home screen* in the browser's menu), puts the
 site on the home screen, where it opens in the whole screen.
 
+On a tablet, and in a window under 700 px tall, the menu opens from the button at the top left, which says the page you
+are on, and the page takes the whole screen. On the Harmony page **Big neck** leaves only the bars and the neck, as large
+as the screen lets it, and **Show everything** brings the rest back; a screen too short for both starts with the big
+neck. In Training the ideas and rungs step aside while a round plays.
+
 Progressions, training and Looper sessions are saved on each device: a tablet does not show the ones made on the
 computer. A Looper session can be taken across as a file (**Save the session…**, then **↓**).
 

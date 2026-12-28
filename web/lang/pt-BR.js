@@ -1312,6 +1312,10 @@ export default {
     'Drums and a loop as long as the progression, on the Looper. While it plays, the bar\'s chord lights up here and on the neck.':
       'Bateria e um loop do tamanho da progressão, no Looper. Enquanto toca, o acorde do compasso acende aqui e no braço.',
     'Loop it': 'Tocar no looper',
+    'Big neck': 'Braço grande',
+    'Show everything': 'Mostrar tudo',
+    'Only the bars and the neck, as large as the screen lets it': 'Só os compassos e o braço, do maior tamanho que a tela deixa',
+    'The key, its chords and the progressions again': 'O tom, os acordes dele e as progressões de volta',
     'Tonic': 'Tônica',
     'Subdominant': 'Subdominante',
     'Dominant': 'Dominante',

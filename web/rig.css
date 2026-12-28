@@ -548,7 +548,7 @@
 /* A short window keeps its height for the tracks and the controller under the bar: the intro line goes. */
 @media (min-width: 901px) and (max-height: 800px) { #view-looper .heading p { display: none; } }
 @media (min-width: 901px) and (max-height: 760px) { #view-looper .lpring { width: min(100%, clamp(56px, 22cqh, 200px)) !important; } }   /* smaller rings: the sections and Play all stay inside */
-@media (min-width: 901px) {
+@media (min-width: 901px), (min-width: 761px) and (pointer: coarse) {
   /* Never shorter than the tracks need (measured 640px from 1024 to 2560px wide, in English and Portuguese): a
      shorter window scrolls the page instead of cutting the section buttons and Play all. */
   .main:has(#view-looper:not([hidden])) { height: max(100dvh, 655px); }   /* Terror Studio: its footer takes two lines (measured) */
@@ -1500,7 +1500,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
   .main:has(#view-harmony:not([hidden])) .footer { padding-top: 8px; }
   #view-harmony:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
   #view-harmony:not([hidden]) .hm { flex: 1; min-height: 0; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
-  #view-harmony .hmneck { display: grid; place-items: center; overflow: hidden; }
+  #view-harmony .hmneck { display: grid; place-items: center; overflow: hidden; --fit: 1; }   /* --fit: fit.js draws for this box */
   #view-harmony .hmneck svg { width: 100%; height: 100%; max-height: 100%; }
 }
 /* Up to 1366 px the top bar's buttons are narrower, so its controls stay on one line (Left-handed included). */
@@ -1745,7 +1745,7 @@ p.tmnone { margin: 0; font-size: 12px; }
 /* "What to play over it": the neck, the reason for the idea chosen, and the lists, all inside the window */
 .lpdialog.imp { max-width: 1240px; height: 100%; max-height: 860px; gap: 8px; }
 .imp .impwhere { font: 700 12.5px var(--head); color: var(--muted); } .imp .impwhere b { color: #fff; }
-.imp .impneck { flex: 1 1 0; min-height: 90px; height: auto; margin: 0; }
+.imp .impneck { --fit: 1; flex: 1 1 0; min-height: 90px; height: auto; margin: 0; }
 .imp .impneck svg { width: 100%; height: 100%; }
 .impwhy { flex: none; padding: 8px 12px; border-radius: 10px; background: #ffffff0a; border: 1px solid var(--rig-line); }
 .imptitle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; font: 700 13px var(--head); color: var(--muted); } .imptitle > b { font-size: 15px; font-weight: 800; color: #fff; }
@@ -1894,10 +1894,101 @@ p.tmnone { margin: 0; font-size: 12px; }
 .trndots i.ok { background: var(--f-chord) !important; } .trndots i.early { background: var(--f-guide) !important; } .trndots i.late { background: var(--f-pull) !important; } .trndots i.wrong { background: var(--f-avoid) !important; }
 .trnover { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font: 700 13px var(--head); color: var(--muted); } .trnover b { color: #fff; font-weight: 800; } .trnover .hmnow { font-size: 17px; padding: 3px 9px; }
 .trnkey { display: inline-flex; align-items: center; gap: 5px; } .trnkey i { width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 3px solid #fff; } .trnkey i.ahead { border: 2px dashed var(--f-rest); }
-.trn .impneck { flex: 1 1 0; min-height: 90px; height: auto; margin: 0; } .trn .impneck svg { width: 100%; height: 100%; } .trn .impneck.off svg { opacity: .4; }
+.trn .impneck { --fit: 1; flex: 1 1 0; min-height: 90px; height: auto; margin: 0; } .trn .impneck svg { width: 100%; height: 100%; } .trn .impneck.off svg { opacity: .4; }
 .hmdot.feel.rest2 circle { opacity: .72; }
 .trnfoot { flex: none; gap: 8px 12px; } .trnfoot .lpcheck { margin: 0; } .trntempo, .trndrums { display: inline-flex; align-items: center; gap: 6px; margin: 0; } .trntempo b { min-width: 28px; text-align: center; font: 900 16px var(--head); color: #fff; }
 @media (max-width: 1180px) { .trnsay p { font-size: 12px; } .trnideas button { font-size: 11px; padding-inline: 7px; gap: 5px; } .trnsteps button { padding: 0 6px; font-size: 11.5px; } .trnfoot { gap: 6px 8px; } .trnfoot .ctllabel { display: none; } }
 @media (max-width: 900px) { .lpdialog.trn { overflow-y: auto; } .trnideas, .trnsteps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .trnsay { grid-template-columns: 1fr; } .trn .impneck { flex: none; height: 200px; } }
 /* the Training button beside Listen: on narrow windows the three buttons give the bars their room back */
 @media (min-width: 761px) and (max-width: 1180px) { .hmprog { column-gap: 6px; } .hmprog > .hmlisten { padding: 0 8px; } .hmprog > .hmloop { padding: 0 10px; } .hmprog .hmstrip { gap: 3px; } .hmprog .hmbarbtn { padding-inline: 0; } .hmprog .hmbarbtn b { font-size: 12px; } }
+/* ---- Tablets and short windows. The browser leaves a 10 inch tablet some 630 px of height: with the menu, the title
+ * and the footer around the page, the neck was 100 px wide. Here the menu opens from a button in the top bar (menu.js),
+ * the bar is lower, the title and the footer go (the button says the page, About has the footer's words) and the work
+ * takes the room. A finger's device gets it at any height; a computer only under 700 px. ---- */
+.menubtn, .menuback, .hmbig { display: none; }
+@media (min-width: 761px) and (pointer: coarse), (min-width: 761px) and (max-height: 700px) {
+  .menubtn { flex: none; display: inline-flex; align-items: center; gap: 10px; height: 38px; padding: 0 14px 0 12px; border-radius: 10px; border: 1px solid var(--stroke2); background: var(--surface2); color: var(--txt); font: 800 16px var(--head); cursor: pointer; }
+  .menubtn > span { font-size: 19px; line-height: 1; } .menubtn b { font-weight: 800; white-space: nowrap; }
+  .menubtn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 60; width: 280px; height: auto; visibility: hidden; transform: translateX(-100%); transition: transform .18s ease-out, visibility 0s .18s; box-shadow: 0 0 60px #000c; }
+  .menuopen .sidebar { visibility: visible; transform: none; transition: transform .18s ease-out; }
+  .menuopen .menuback { display: block; position: fixed; inset: 0; z-index: 55; background: #000a; }
+  .sidebar .nav a { font-size: 15px; }
+  .topbar { min-height: 0; padding: 5px 14px; gap: 10px; justify-content: space-between; }
+  .topbar .breadcrumb { display: none; }
+  .topright { flex-wrap: nowrap; gap: 8px; } .topright .btn { height: 38px; min-height: 0; padding-block: 0; display: inline-flex; align-items: center; }
+  .footer, .main .footer { display: none; }
+  #view-about:not([hidden]) ~ .footer { display: block; }
+  :is(#view-harmony, #view-study, #view-looper, #view-controller) > .heading { display: none; }
+  .main:has(:is(#view-harmony, #view-study, #view-looper, #view-controller, #view-live):not([hidden])) .container { padding: 8px 12px 10px; }
+
+  /* Harmony: the neck first */
+  .main:has(#view-harmony:not([hidden])) { height: max(100dvh, 540px); } .main:has(#harmony.big):has(#view-harmony:not([hidden])) { height: max(100dvh, 340px); }
+  .main:has(#view-harmony:not([hidden])) .container { flex: 1; min-height: 0; max-width: none; display: flex; flex-direction: column; }
+  #view-harmony:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #view-harmony:not([hidden]) .hm { flex: 1; min-height: 0; gap: 7px; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
+  #view-harmony .hmneck { display: grid; place-items: center; overflow: hidden; --fit: 1; padding: 6px 8px; }
+  #view-harmony .hmneck svg { width: 100%; height: 100%; max-height: 100%; }
+  .hmprog { grid-template-columns: minmax(0, 1fr) repeat(4, auto); gap: 6px 8px; } .hmbig { display: inline-flex; align-items: center; }
+  .hmbar .hmkey .ctllabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hmlefty { margin: 0 !important; align-self: center; }
+  #view-harmony:not([hidden]) .hm.big { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .hm.big > :is(.hmbar, .hmfield, .hmnext), .hm.big :is(.hmprogs, .hmcomp) { display: none; }
+  .topright .btn, .status { white-space: nowrap; }
+  .hmdot text { font-size: 16px; } .hmdot.scale text, .hmdot.ghost text { font-size: 14px; } .hmfretno { font-size: 14.5px; }
+  .lpmodal { padding: 8px 10px; } .lpdialog { padding: 10px 12px; }
+  .lpdialog.trn, .lpdialog.imp { max-width: none; max-height: none; }
+  .trnmodal.playing :is(.trnideas, .trnsteps) { display: none; }
+  /* Study: like Harmony, it fits the window */
+  .main:has(#view-study:not([hidden])) { height: max(100dvh, 540px); }
+  /* The Editor and the Looper gave 48 px to the footer */
+  .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])), .main:has(#view-looper:not([hidden])) { height: max(100dvh, 590px) !important; }
+  .lpfeet2, .lptracks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .main:has(#view-presets:not([hidden])) { height: max(100dvh, 580px); } .main:has(#view-presets:not([hidden])) .container { padding: 8px 12px 10px; }
+  .main:has(#view-controller:not([hidden])) { height: max(100dvh, 620px); }
+}
+/* Wide enough, a chord's card says its degree beside its name and its function beside its mode: two lines, not four. */
+@media (min-width: 1101px) and (pointer: coarse) and (max-height: 860px), (min-width: 1101px) and (max-height: 700px) {
+  .hmchordbtn { grid-template-columns: auto auto; justify-content: center; align-items: baseline; column-gap: 7px; padding-block: 5px; }
+}
+@media (min-width: 761px) and (max-width: 900px) and (pointer: coarse) {
+  /* upright, the Looper's settings go under its tracks */
+  #view-looper:not([hidden]) .lp { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1.15fr) minmax(0, 1fr); } #view-looper .lpside { grid-column: 1; grid-row: 4; }
+  .hmprog { grid-template-columns: repeat(4, minmax(0, 1fr)); } .topright .skinpick { display: none; } .topright .btn { padding-inline: 9px; font-size: 12px; } .status { padding-inline: 9px; } #status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .hmprog .hmstrip { grid-column: 1 / -1; } }
+@media (min-width: 761px) and (pointer: coarse) and (max-height: 720px), (min-width: 761px) and (max-height: 520px) {
+  .sidebar { width: 460px; } .sidebar .nav { display: grid; grid-template-columns: 1fr 1fr; }
+}
+/* A finger's size: what is touched is 36 px or taller and what is read is 12 px or larger. */
+@media (min-width: 761px) and (pointer: coarse) {
+  .sidebar .nav a { padding-top: 9px; padding-bottom: 9px; }
+  .hmseg button { padding: 8px 11px; font-size: 13px; }
+  .hmkey select { height: 38px; font-size: 15px; }
+  .hmtool { min-width: 38px; height: 38px; font-size: 15px; } .hmshape .hmtool, .hmsavedpages .hmtool { min-width: 38px; height: 36px; }
+  .hmprogbtn { padding: 8px 13px; font-size: 13px; } .hmnextbtn { padding: 5px 12px 6px; } .hmnextbtn small, .hmbarbtn small, .hmchordbtn small, .hmdeg, .hmsavedbtn i { font-size: 12px; }
+  .hmchordbtn small.hmmode { font-size: 12px; } .hmfeel { padding: 8px 10px; } .hmfeel b { font-size: 15px; } .hmfeel small { font-size: 12px; }
+  #view-looper .lpring { width: min(100%, clamp(56px, 24cqh, 200px)); }
+  #view-looper .lpbtns { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; } #view-looper .lpbtns .btn:not(.lprec) { height: 32px; font-size: 14px; } #view-looper .lpbtns .lprec { height: 36px; font-size: 13px; }
+  .lpsection { min-width: 44px; padding: 7px 14px; } #view-looper .lptabs button { padding: 9px 6px; font-size: 12px; }
+  .trnsteps button { height: 32px; } .improw { height: 32px; } .improw small, .improw em, .implv { font-size: 12px; } .impfn p { font-size: 13px; }
+  .hmguide { font-size: 14px; } .hmavoid, .hmlive.dim, .hmhint { font-size: 12.5px; }
+}
+/* The big neck leaves room on a screen this tall: the row of what comes next, or the melody's, stays with it. */
+@media (min-width: 761px) and (pointer: coarse) and (min-height: 580px), (min-width: 761px) and (min-height: 580px) and (max-height: 700px) {
+  #view-harmony:not([hidden]) .hm.big { grid-template-rows: auto auto minmax(0, 1fr) auto; } .hm.big > .hmnext { display: flex; }
+}
+/* The low screen of a tablet's browser: every line the neck does not need gives it a few pixels. */
+@media (min-width: 761px) and (max-height: 700px) {
+  .hmguide { gap: 4px 12px; font-size: 13px; }
+  #live-empty { padding-block: 10px; } #live-empty .emptyicon { display: none; }
+  .lpdialog.trn { gap: 6px; padding: 7px 10px; } .trnideas button { height: 34px; padding-bottom: 4px; } .trnsteps section { padding: 4px 8px 6px; } .trnsteps h3 { margin-bottom: 3px; } .trnsteps button { height: 29px; }
+  .trnsay { min-height: 0; } .trnsay section { padding: 4px 11px 5px; } .trnsay p { margin-top: 1px; }
+}
+@media (min-width: 761px) and (max-height: 520px) {
+  .trnmodal:not(.playing) :is(.trnsay, .trnstrip) { display: none; }
+  .imp .impneck { min-height: 150px; } .impcols { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+}
+@media (min-width: 761px) and (max-width: 1100px) and (pointer: coarse) {
+  .hmbar .hmseg button { padding: 8px 6px; } .hmbar { gap: 6px 7px; } .hmkey select { min-width: 62px; } .hmhear span { display: none; }
+  .trnideas button, .trnsteps button, .trnsay p { font-size: 12px; }
+}
+@media (min-width: 761px) and (max-height: 620px) { #view-looper .lpring { width: min(100%, clamp(50px, 17cqh, 200px)) !important; } }

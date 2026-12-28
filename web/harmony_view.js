@@ -31,6 +31,7 @@ import { hearGuitar } from './guitar.js?v=1.14.0';
 import { COMPS, compOf, LEVELS, levelOf, slotsOf, wholeBars, totalBeats, slotAt, compHits, arrange, looperBars, keySignature, TPB, BAR } from './rhythm.js?v=1.14.0';
 import { scoreSvg } from './score.js?v=1.14.0';
 import { ImprovView } from './improv_view.js?v=1.14.0';
+import { neckWidth, keysHeight, mark, settle, onResize } from './fit.js?v=1.14.0';
 import { TrainView } from './train_view.js?v=1.14.0';
 
 const KEY = 'frost.harmony', MINE = 'mine', MAX_SEQ = 16, UNDO = 40;
@@ -115,6 +116,12 @@ export class HarmonyView {
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.o)); } catch { /* private mode */ } }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
+  /** The neck alone: as last chosen on this device; until then, only where the screen is too short for the rest. */
+  isBig() { return typeof this.o.big === 'boolean' ? this.o.big : !!globalThis.matchMedia?.('(max-height: 540px), (pointer: coarse) and (max-height: 620px)').matches; }
+  renderBig() {
+    const on = this.isBig(), b = this.q('big'), text = on ? 'Show everything' : 'Big neck'; this.root.classList.toggle('big', on);
+    if (b.textContent !== text) b.textContent = text; b.title = on ? 'The key, its chords and the progressions again' : 'Only the bars and the neck, as large as the screen lets it';
+  }
   build() {
     this.root.innerHTML = `
       <div class="hmbar">
@@ -136,6 +143,7 @@ export class HarmonyView {
         <button class="btn ghost small hmlisten" type="button" data-role="train" title="One idea at a time over this progression, from one chord alone to all of them, in jazz, blues, rock or modal">Training</button>
         <button class="btn ghost small hmlisten" type="button" data-role="listen" title="The progression once, piano and bass, at the Looper's tempo">Listen</button>
         <button class="btn primary small hmloop" type="button" data-role="loop" title="Drums and a loop as long as the progression, on the Looper. While it plays, the bar's chord lights up here and on the neck.">Loop it</button>
+        <button class="btn ghost small hmlisten hmbig" type="button" data-role="big"></button>
         <div class="hmsaved" data-role="saved" role="dialog" aria-label="Saved sequences" hidden>
           <form class="hmsaveform" data-role="saveform">
             <input type="text" data-role="savename" maxlength="${NAME_MAX}" placeholder="Name of My sequence" aria-label="Name of My sequence" autocomplete="off" spellcheck="false">
@@ -175,12 +183,12 @@ export class HarmonyView {
     document.addEventListener('pointerdown', e => { if (this.saved.open && !e.target.closest?.('[data-role="saved"], [data-saved]')) this.closeSaved(); });
     document.addEventListener('keydown', e => { if (this.saved.open && e.key === 'Escape') this.closeSaved(); });
     globalThis.addEventListener?.('resize', () => this.placeSaved());
-    // The score is laid out for its box, so it is drawn again when the box changes size (the first drawing can come
-    // before the page has its final layout, and the window can be resized).
-    if (globalThis.ResizeObserver) new ResizeObserver(() => {
-      const b = this.q('neck'), z = this.scoreSize;
-      if (this.score && z && (Math.abs(b.clientWidth - z[0]) > 2 || Math.abs(b.clientHeight - z[1]) > 2)) this.render();
-    }).observe(this.q('neck'));
+    // The neck, the keyboard and the score are drawn for their box (fit.js), so they are drawn again when the box
+    // changes size (the first drawing can come before the page has its final layout, and a tablet can be turned).
+    onResize(this.q('neck'), () => this.redraw());
+    // Tablets: the neck alone with the bars, or everything (rig.css shows the button only there).
+    this.q('big').onclick = () => { this.o.big = !this.isBig(); this.save(); this.renderBig(); };
+    globalThis.addEventListener?.('resize', () => this.renderBig()); this.renderBig();
   }
   changed() { this.stopListen(true); this.stopPractice(true); this.train.stop(true); this.save(); this.render(); }
   /** A key chosen elsewhere (the Study page's circle of fifths): shown here with its chords. */
@@ -522,7 +530,7 @@ export class HarmonyView {
     this.q('lefty').closest('label').hidden = o.inst === 'keys';
 
     this.renderNext(cur, mine);
-    this.renderNeck(chord, cur);
+    this.renderNeck(chord, cur); settle(this.q('neck'), () => this.redraw());
 
     // The chord shown: its arpeggio, its shape or its scale and, while the Looper plays it, the bar.
     const shape = cur.list[cur.k];
@@ -835,7 +843,7 @@ export class HarmonyView {
     }
     const total = totalBeats(slots) * TPB, nBars = Math.ceil(total / BAR), sl = mineBars ? slots[this.pick.i] : null;
     const sel = sl ? { start: sl.start * TPB, end: (sl.start + sl.beats) * TPB } : null;
-    const per = 4, w = box.clientWidth, h = box.clientHeight;
+    const per = 4, w = box.clientWidth, h = box.clientHeight; mark(box);
     const live = (this.playback || this.practice) && this.cursorTick != null;
     const focus = live ? this.cursorTick : sel ? sel.start : 0, sig = keySignature(o.tonic, o.field);
     // The layout that can still be read: the tablature and two lines when they fit with a space between the staff's
@@ -855,7 +863,6 @@ export class HarmonyView {
     const pages = Math.ceil(nBars / page);
     box.innerHTML = `<svg viewBox="0 0 ${s.W} ${s.H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(slash ? 'The chords\' rhythm' : 'The phrase written out')}">${s.svg}<line class="sccursor" data-role="cursor" style="display:none"/></svg>`
       + (pages > 1 ? `<span class="scpage" data-i18n-skip>${from + 1}–${Math.min(nBars, from + page)} / ${nBars}</span>` : '');
-    this.scoreSize = [box.clientWidth, box.clientHeight];
     if (live) this.placeCursor(box.querySelector('[data-role="cursor"]'), this.cursorTick);   // no frame without it
   }
   /** A click on the score picks the chord at that place. */
@@ -882,11 +889,13 @@ export class HarmonyView {
       }
     } else if (this.o.view === 'shapes') for (const m of [cur.voicing.bass, ...cur.voicing.notes]) { const p = info.get(((m % 12) + 12) % 12); if (p) marks.set(m, { role: p.role, label: label(p) }); }
     else for (let m = 36; m <= 83; m++) { const p = info.get(m % 12); if (p) marks.set(m, { role: p.role, label: label(p) }); }
-    const { svg, W, H } = pianoSvg({ from: 36, to: 83, marks, W: 1000, H: 190 });
+    const { svg, W, H } = pianoSvg({ from: 36, to: 83, marks, W: 1000, H: keysHeight(this.q('neck')) });
     const box = this.q('neck');
     box.classList.remove('pickable'); box.classList.add('keys');
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`${chord.name} on the keyboard`)}" style="--c:${chord.color}">${svg}</svg>`;
   }
+  /** The neck alone, for the size its box ended with (fit.js). */
+  redraw() { if (this.current) this.renderNeck(this.current.chord, this.current); }
   /** Frets 0 to 15, high string on top, the nut on the left (on the right for a left-handed player); six strings, or a
    *  bass's four. Shapes view: the chosen shape strong (× on a muted string), the other shapes faint (on the bass, the
    *  arpeggio over the whole neck); Scale view: the arpeggio over the chord's scale. */
@@ -895,7 +904,7 @@ export class HarmonyView {
     this.score = null; this.q('neck').classList.remove('score');
     if (this.o.inst === 'keys') { this.renderKeys(chord, cur); return; }
     const bass = this.o.inst === 'bass', tuning = bass ? BASS_TUNING : TUNING, L = tuning.length - 1;
-    const W = 1000, OPEN = 46, TOP = 20, GAP = bass ? 52 : 36, fw = (W - OPEN - 8) / FRETS, H = TOP + L * GAP + 44;
+    const OPEN = 46, TOP = 20, GAP = bass ? 52 : 36, H = TOP + L * GAP + 44, W = neckWidth(this.q('neck'), H), fw = (W - OPEN - 8) / FRETS;
     this.geo = { W, OPEN, TOP, GAP, fw, L };
     const X = x => this.o.lefty ? W - x : x, cx = f => X(f ? OPEN + (f - 0.5) * fw : OPEN / 2), y = s => TOP + (L - s) * GAP;
     const mid = TOP + L / 2 * GAP, parts = [], label = p => (this.o.show === 'name' ? p.name : p.iv);

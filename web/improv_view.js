@@ -8,6 +8,7 @@ import { arpeggioLine } from './melody.js?v=1.14.0';
 import { shapes, nearestShape, vary, chordOf, TUNING, BASS_TUNING } from './harmony.js?v=1.14.0';
 import { voicing, chordEvents } from './keys.js?v=1.14.0';
 import { pianoSvg } from './piano.js?v=1.14.0';
+import { neckWidth, keysHeight, settle, onResize } from './fit.js?v=1.14.0';
 
 const mod = (n, m) => ((n % m) + m) % m;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -21,15 +22,15 @@ const move = st => (st === 0 ? '=' : `${st < 0 ? '↓' : '↑'}${{ 1: '½', 2: '
  * keys marked on the keyboard (MIDI); aims: Set of pitch classes to land on, big and ringed, with the others small;
  * ahead: [{ pc, name }], where the next chord's notes to land on are, as dashed rings.
  */
-export function neckSvg(o, base, notes, { first = null, strong = null, only = null, aims = null, ahead = [] } = {}) {
+export function neckSvg(o, base, notes, { box = null, first = null, strong = null, only = null, aims = null, ahead = [] } = {}) {
   const text = n => (o.show === 'name' ? n.name : n.iv), bass = o.inst === 'bass', tuning = bass ? BASS_TUNING : TUNING, L = tuning.length - 1, kinds = new Map(notes.map(n => [n.pc, n]));
   if (o.inst === 'keys') {
     const as = { rest: 'root', chord: 'chord', guide: 'chord', color: 'tension', pull: 'tension', avoid: 'scale' }, marks = new Map();
     for (const m of only || Array.from({ length: 36 }, (_, i) => 48 + i)) { const n = kinds.get(mod(m, 12)); if (n) marks.set(m, { role: aims ? (aims.has(n.pc) ? 'root' : 'scale') : as[n.kind], label: text(n) }); }
-    const { svg, W, H } = pianoSvg({ from: 36, to: 83, marks, W: 1000, H: 190 });
+    const { svg, W, H } = pianoSvg({ from: 36, to: 83, marks, W: 1000, H: keysHeight(box) });
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${esc(`${base.name} on the keyboard`)}" style="--c:${base.color}">${svg}</svg>`;
   }
-  const W = 1000, OPEN = 46, TOP = 18, GAP = bass ? 50 : 34, fw = (W - OPEN - 8) / FRETS, H = TOP + L * GAP + 40;
+  const OPEN = 46, TOP = 18, GAP = bass ? 50 : 34, H = TOP + L * GAP + 40, W = neckWidth(box, H), fw = (W - OPEN - 8) / FRETS;
   const X = x => (o.lefty ? W - x : x), cx = f => X(f ? OPEN + (f - 0.5) * fw : OPEN / 2), cy = s => TOP + (L - s) * GAP, p = [];
   p.push(`<rect x="${Math.min(X(OPEN), X(W - 8))}" y="${TOP - 12}" width="${W - OPEN - 8}" height="${L * GAP + 24}" rx="6" class="hmwood"/>`);
   for (let f = 1; f <= FRETS; f++) p.push(`<line x1="${X(OPEN + f * fw)}" x2="${X(OPEN + f * fw)}" y1="${TOP - 12}" y2="${TOP + L * GAP + 12}" class="hmfret"/><text x="${cx(f)}" y="${H - 6}" class="hmfretno${MARKS.includes(f) ? ' mark' : ''}">${f}</text>`);
@@ -116,14 +117,16 @@ export class ImprovView {
         <section><h3>Arpeggios</h3>${list.arp.map(x => row('arp', x, `<b data-i18n-skip>${esc(x.name)}</b>`, x.id === 'own' ? x.notes.map(n => n.iv).join(' ') : `= ${x.sound}`, x.id === 'own' ? '<em>the chord</em>' : '')).join('')}
           <p class="impkey">${[1, 2, 3].map(l => `<i class="implv lv${l}">${LEVEL_NAMES[l]}</i>`).join(' ')}</p></section>
       </div>`;
+    const box = this.box.querySelector('.impneck'), draw = () => { box.innerHTML = this.neck(N, box); };   // drawn again for the box it got
+    draw(); settle(box, draw); onResize(box, draw);
     if (key) this.box.querySelector(key)?.focus();
   }
   /** The idea on the neck, the idea's own root ringed; an inversion as a shape, with the chord's notes faint around it. */
-  neck({ h, cur, base, k, on }) {
-    const o = h.o; if (k !== 'inv') return neckSvg(o, base, on.notes, { first: on.notes[0].pc });
+  neck({ h, cur, base, k, on }, box = null) {
+    const o = h.o; if (k !== 'inv') return neckSvg(o, base, on.notes, { box, first: on.notes[0].pc });
     const v = voicing(on.chord.tones.map(t => t.pc), on.bass.pc); let shape = null;
     if (o.inst !== 'bass') { const all = shapes(on.chord); shape = all[nearestShape(all, cur.list?.[cur.k]?.frets)] || null; }
-    return neckSvg(o, base, arpeggiosFor(base)[0].notes, { first: on.bass.pc, only: [v.bass, ...v.notes], strong: shape && new Set(shape.notes.map(n => `${n.string}.${n.fret}`)) });
+    return neckSvg(o, base, arpeggiosFor(base)[0].notes, { box, first: on.bass.pc, only: [v.bass, ...v.notes], strong: shape && new Set(shape.notes.map(n => `${n.string}.${n.fret}`)) });
   }
   /** The idea chosen, over the chord: the chord, then the scale or the arpeggio going up; an inversion is played as it is
    *  and then as an arpeggio from its bass, into the next chord when there is one. */

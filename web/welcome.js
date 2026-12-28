@@ -2,6 +2,7 @@
 // through every page of the site, opening each one, down to how to install and update the firmware. The tour opens
 // again from Tutorial in the menu. Nothing here touches the pedal.
 import { Tour } from './tour.js?v=1.14.0';
+import { inMenu } from './menu.js?v=1.14.0';
 
 const SEEN = 'terror.welcome';
 const $ = s => document.querySelector(s);
@@ -13,7 +14,7 @@ export function siteSteps(go) {
   return [
     { target: () => null, title: 'A tour of Terror Studio',
       text: 'In a few steps you see every page and what it is for. Use Next and Back (or the arrow keys) and close it at any time with ✕ or Esc. The tour never changes anything on your pedal.' },
-    { target: () => $('.sidebar'), title: 'The pages',
+    { target: () => inMenu('.sidebar'), title: 'The pages',
       text: 'This menu has every page of the studio. Below it are the Firmware page, the credits and Tutorial, which opens this tour again.' },
     { target: () => $('.topright'), title: 'Connect the GP-5',
       text: 'Plug the GP-5 into the computer with a USB data cable and choose Connect GP-5 (Chrome, Edge or Opera on a computer). The light beside it says what is connected. With the original Valeton firmware, install Terror Studio first: the Firmware page shows how.' },
@@ -41,7 +42,7 @@ export function siteSteps(go) {
       'Got a newer .bin from a Terror Studio or Frost release? Drop it here: the page checks what it is and tells you before anything is installed. Valeton\'s official firmware also goes here, to go back to stock.'),
     page('firmware', '#view-firmware .help', 'If an install stops halfway',
       'It can always be repeated: unplug the pedal, hold the footswitch and the PARA knob, plug it back in (update mode) and install again. The factory loader is never overwritten.'),
-    { target: () => $('#site-tour'), title: 'That is it',
+    { target: () => inMenu('#site-tour'), title: 'That is it',
       text: 'The site updates itself: reloading the page brings the newest version, and new firmware arrives on the Firmware page. Credits and licences are on About & credits. To see this tour again, choose Tutorial here. Have fun playing!' },
   ];
 }
