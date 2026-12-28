@@ -5,6 +5,10 @@
 
 const mod = (n, m) => ((n % m) + m) % m;
 export const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+/** Half steps added to every note made here, for a device that plays the sound at another speed (audio_speed.js). */
+let tuning = 0;
+export const retune = by => { tuning = Number.isFinite(by) ? by : 0; };
+export const tunedBy = () => tuning;
 const NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 /** "C4", "F#3": a MIDI note's name with its octave (middle C is C4). */
 export const midiName = m => `${NAMES[mod(m, 12)]}${Math.floor(m / 12) - 1}`;
@@ -27,7 +31,7 @@ export const VOICE_KINDS = Object.keys(KINDS);
 /** One note: next() gives its samples one by one and null once it has died away or been released. */
 export class Voice {
   constructor(midi, rate, { kind = 'keys', gain = 1 } = {}) {
-    const k = KINDS[kind] || KINDS.keys, f0 = hz(midi);
+    const k = KINDS[kind] || KINDS.keys, f0 = hz(midi + tuning);
     this.rate = rate; this.n = 0; this.rel = -1; this.relLen = 1;
     this.attack = Math.max(1, Math.round(k.attack * rate));
     // Higher notes die away sooner, as on a real piano; partials past 5 kHz are left out (no harsh top).

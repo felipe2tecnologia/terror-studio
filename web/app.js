@@ -29,6 +29,8 @@ import { clientId as tone3000Key } from './tone3000.js?v=1.14.0';
 import { SpectrumView } from './spectrum.js?v=1.14.0';
 import { keepOffline, offlinePanel } from './offline.js?v=1.14.0';
 import { menuDrawer } from './menu.js?v=1.14.0';
+import { SoundCheck } from './audio_speed.js?v=1.14.0';
+import { onAndroid } from './guitar_input.js?v=1.14.0';
 
 export const VERSION = '1.14.0';
 const $ = id => document.getElementById(id);
@@ -249,6 +251,7 @@ const looper = new LooperView($('looper'), {
 const sound = new Sound({ looper: () => (looper.ctx ? { ctx: looper.ctx, stream: looper.stream } : null) });
 const harmony = new HarmonyView($('harmony'), { loop: chart => looper.loopChart(chart), loopStatus: () => looper.chartStatus(), loopStop: () => looper.stopLoop(),
   loopResume: () => looper.resumeLoop(), loopChanged: (was, chart) => looper.chartChanged(was, chart), sound, tempo: () => looper.tempo?.bpm });
+if (onAndroid()) new SoundCheck($('sound-check'), $('sound-dialog'), { ctx: () => looper.ctx || sound.own, tune: by => looper.tune(by), play: events => sound.play(events), toast: (text, kind) => toast(text, kind) });
 study = new StudyView($('study'), {
   sound, toast: (text, kind) => toast(text, kind), tempo: () => looper.tempo?.bpm, loop: chart => looper.loopChart(chart), chart: () => (harmony.bars().length ? harmony.chart() : null),
   openHarmony: (tonic, field) => { harmony.setKey(tonic, field); go('harmony'); },

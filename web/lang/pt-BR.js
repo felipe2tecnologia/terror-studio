@@ -2406,9 +2406,24 @@ export default {
     'It came out': 'Saiu',
     'Not yet': 'Ainda não',
     'Next rung →': 'Próximo degrau →',
+    // the sound on this device (audio_speed.js)
+    "Tune the sound": "Afinar som",
+    "Is the sound in tune on this device?": "O som está afinado neste aparelho?",
+    "Sound on this device": "Som neste aparelho",
+    "Compare this A with your open 5th string, tuned by the pedal. If they do not match, adjust until they do.": "Compare este Lá com a sua 5ª corda solta, afinada pela pedaleira. Se não baterem, ajuste até ficarem iguais.",
+    "Listen to A": "Ouvir o Lá",
+    "Automatic": "Automático",
+    "Half steps added to the notes": "Semitons somados às notas",
+    "Not measured yet. Press Listen to A and wait for the note to end.": "Ainda não medido. Toque em Ouvir o Lá e espere a nota acabar.",
+    "Measured: this device plays the sound at the right speed.": "Medido: este aparelho toca o som na velocidade certa.",
+    "This device now plays the sound at the right speed: no correction.": "Agora este aparelho toca o som na velocidade certa: sem correção.",
   },
 
   patterns: {
+    // the sound on this device
+    "Measured: this device plays the sound at {}% of its speed, {} half steps low.": "Medido: este aparelho toca o som a {0}% da velocidade, {1} semitom abaixo.",
+    "Measured: this device plays the sound at {}% of its speed, {} half steps high.": "Medido: este aparelho toca o som a {0}% da velocidade, {1} semitom acima.",
+    "This device plays the sound at {}% of its speed. The notes were corrected: they are now heard in the key on the screen.": "Este aparelho toca o som a {0}% da velocidade. As notas foram corrigidas: agora soam no tom da tela.",
     // drum lessons
     '{} lessons': '{0} aulas',
     '{} learned': '{0} aprendidas',

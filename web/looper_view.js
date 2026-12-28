@@ -467,7 +467,7 @@ export class LooperView {
       const inLabel = this.q('in').selectedOptions[0]?.textContent || '', outLabel = this.q('out').selectedOptions[0]?.textContent || '';
       this.warn = onAndroid() ? (/usb/i.test(inLabel) ? '' : 'Choose the USB input: it is the GP-5.')
         : GP5.test(inLabel) && GP5.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
-      this.send({ cmd: 'tempo', ...this.tempo });
+      this.send({ cmd: 'tempo', ...this.tempo }); this.tune();
       this.sendLatency(); setTimeout(() => this.sendLatency(), 1000);   // Chrome reports the output latency once it runs
       this.render();
       if (this.jamWanted) this.applyJam();
@@ -574,15 +574,16 @@ export class LooperView {
   /** The Harmony page now shows `chart` where it showed the progression `was` (its id): another key, chord or comping.
    *  If `was` is what plays here, the sound follows, so the page never shows one key while another is heard: the same
    *  bars and beat change only their chords, where they are; otherwise it starts again from bar 1. What was recorded
-   *  over the old chords would clash with new ones, so there they stay and a message says so. */
+   *  over the old chords would clash with new ones, so there they stay and a message says so. Stopped, the chords change
+   *  too: the Looper's own page can start them again. */
   chartChanged(was, chart) {
     if (this.chartWanted?.id === was) { this.chartWanted = { ...chart, section: this.chartWanted.section }; return; }
     const c = this.chart, s = this.state;
-    if (c?.id !== was || !this.chartStatus()?.playing || s.section !== c.section) return;
+    const st = this.chartStatus(), on = !!st?.playing; if (c?.id !== was || !st || s.section !== c.section) return;
     if (s.tracks.some(k => k.layers || ['count', 'arm', 'rec', 'dub'].includes(k.state))) {
-      this.hooks.toast?.('The Looper goes on with the chords from before, because you recorded over them. Stop it, then press Loop it to hear these.', 'bad'); return;
+      if (on) this.hooks.toast?.('The Looper goes on with the chords from before, because you recorded over them. Stop it, then press Loop it to hear these.', 'bad'); return;
     }
-    if (c.beat !== chart.beat || c.bars.length !== chart.bars.length) { this.loopChart(chart); return; }
+    if (c.beat !== chart.beat || c.bars.length !== chart.bars.length) { if (on) this.loopChart(chart); return; }
     this.sendChords(chart.bars); this.chart = { ...c, id: chart.id, bars: chart.bars }; this.render();
   }
   /** The progression from the Harmony page on the Looper: { id, playing } (playing: its section is heard now), or
@@ -686,6 +687,8 @@ export class LooperView {
     this.send({ cmd: 'latency', in: inS * rate, out: outS * rate }); this.render();
   }
   send(m) { this.node?.port.postMessage(m); }
+  /** Half steps added to the chords, for a device that plays the sound at another speed (audio_speed.js). */
+  tune(by = this.tuneBy || 0) { this.tuneBy = by; if (by || this.tuned) this.send({ cmd: 'tune', v: by }); this.tuned = !!by; }
 
   // ---- the GP-5: its light and screen show the looper in Loop mode; a footswitch action can be run on it (the tuner)
   ledValue() {

@@ -979,6 +979,13 @@ neck. In Training the ideas and rungs step aside while a round plays.
 Progressions, training and Looper sessions are saved on each device: a tablet does not show the ones made on the
 computer. A Looper session can be taken across as a file (**Save the session…**, then **↓**).
 
+**♪ Tune the sound**, in the header on Android only, is for a device that plays the page's sound at the wrong speed, so the
+chords come out lower than the screen says. While the page plays, it compares the clock of the sound with the clock of the
+device; at the speed of a 44.1 kHz output fed at 48 kHz (91.9%, about one and a half half steps low), or the opposite, it
+corrects the notes by itself after some ten seconds, says so and remembers it. The button shows what was measured, plays an
+A to compare with the open 5th string and lets you add half steps by ear (**Automatic** undoes that). Only the notes the
+page makes are corrected: the tempo, the drums and what you recorded keep the speed of the device.
+
 On Android use Chrome. It lists the GP-5 as a USB input, without its name, and the site takes that one. The site has not
 been tried with a GP-5 on an Android device yet. An iPad cannot connect: its browsers have no Web MIDI.
 

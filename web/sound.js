@@ -2,7 +2,7 @@
 // the Looper's audio when it is on (the GP-5's outputs), else on an audio context of our own on the output chosen on
 // the Looper page; that one closes itself after two minutes unused. In: the guitar from the GP-5 by USB (the Looper's
 // input when its audio is on, else the input chosen on the Looper page), for the tuner-like checks of the Study page.
-import { render, chordEvents } from './keys.js?v=1.14.0';
+import { render, chordEvents, tunedBy } from './keys.js?v=1.14.0';
 import { KIT } from './looper_view.js?v=1.14.0';
 import { KIT_GAIN } from './looper_engine.js?v=1.14.0';
 import { openGuitar } from './guitar_input.js?v=1.14.0';
@@ -31,7 +31,7 @@ export class Sound {
   /** While held (a running exercise), our context is not closed for being idle. Returns the release function. */
   hold() { this.holds++; let done = false; return () => { if (!done) { done = true; this.holds--; this.touch(); } }; }
   buffer(ctx, events, seconds) {
-    const key = `${ctx.sampleRate}|${seconds}|${JSON.stringify(events)}`;
+    const key = `${ctx.sampleRate}|${tunedBy()}|${seconds}|${JSON.stringify(events)}`;
     let buf = this.cache.get(key);
     if (!buf) {
       const data = render(events, ctx.sampleRate, seconds);

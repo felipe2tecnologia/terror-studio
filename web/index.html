@@ -62,6 +62,7 @@
     <div class="breadcrumb" id="breadcrumb">STUDIO / LIVE EDITOR</div>
     <div class="topright">
       <button class="studiosearch" id="studio-search" type="button" title="Search presets (Ctrl+K)"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+      <button class="btn ghost" id="sound-check" title="Is the sound in tune on this device?" aria-label="Tune the sound" hidden>♪ <span>Tune the sound</span></button>
       <select class="skinpick" id="skin" aria-label="Skin"><option value="terror">Skin · Terror</option><option value="frost">Skin · Frost</option><option value="vintage">Skin · Vintage</option><option value="noir">Skin · Noir</option><option value="color">Skin · Color</option><option value="colordark">Skin · Color Dark</option></select>
       <label class="lang"><span class="langicon" aria-hidden="true">🌐</span><select data-lang-select aria-label="Language"><option value="en">English</option></select></label>
       <div class="status" id="status" data-kind="off" role="status" aria-live="polite"><span class="dot"></span><b class="statusdev">GP-5</b><span id="status-text">Not connected</span></div>
@@ -388,6 +389,14 @@
     <div id="confirm-selects" class="confirm-selects" hidden></div>
     <div class="actions end"><button class="btn ghost" value="cancel" id="confirm-cancel">Cancel</button><button class="btn primary" value="ok" id="confirm-ok">OK</button></div>
   </form>
+</dialog>
+<dialog id="sound-dialog" class="snd" aria-labelledby="sound-title">
+  <h2 id="sound-title">Sound on this device</h2>
+  <p data-role="say"></p>
+  <p>Compare this A with your open 5th string, tuned by the pedal. If they do not match, adjust until they do.</p>
+  <div class="sndrow"><button type="button" class="btn primary" data-act="listen">Listen to A</button><button type="button" class="btn ghost" data-act="auto" data-role="auto">Automatic</button></div>
+  <div class="sndrow" role="group" aria-label="Half steps added to the notes"><button type="button" class="btn ghost" data-by="-1">−1</button><button type="button" class="btn ghost" data-by="-0.1">−0.1</button><output data-role="by" data-i18n-skip></output><button type="button" class="btn ghost" data-by="0.1">+0.1</button><button type="button" class="btn ghost" data-by="1">+1</button></div>
+  <div class="sndfoot"><span data-role="tech" data-i18n-skip></span><button type="button" class="btn ghost" data-act="close">Close</button></div>
 </dialog>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <div class="limitpopup" id="limit-popup" role="alert" hidden>

@@ -2,6 +2,7 @@
 // exact block it arrives in. The page sends commands and presses; this posts the state about 20 times a second, and
 // answers export, save, restore, the section editor's cuts and its waveforms with the data.
 import { LoopEngine, LoopController } from './looper_engine.js?v=1.14.0';
+import { retune } from './keys.js?v=1.14.0';
 
 class LooperProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -20,6 +21,7 @@ class LooperProcessor extends AudioWorkletProcessor {
         case 'latency': e.setLatency(m.in, m.out); break;
         case 'tempo': e.setTempo(m); break;
         case 'tap': e.tap(); break;
+        case 'tune': retune(m.v); break;
         case 'kit': e.setKit(m.pieces); break;
         case 'press': result = this.ctl.press(m.sw); break;
         case 'release': this.ctl.release(m.sw); break;

@@ -466,7 +466,7 @@ LoopEngine.prototype.limit = realLimit;
   t = make([{ layers: 1, state: 'play' }, none]); t.v.chartChanged('bm', chart('cm', 36));
   assert.deepEqual([t.sent.length, t.said.length, t.v.chart.id], [0, 1, 'bm'], 'under a recording the chords stay, and it says so');
   t = make([none, none]); t.v.chartChanged('other', chart('cm', 36)); assert.equal(t.sent.length, 0, 'a progression that is not the one shown is left alone');
-  t = make([none, none], { state: { section: 0, next: -1, count: 0, drum: { play: false }, tracks: [none], sections: [{}] } }); t.v.chartChanged('bm', chart('cm', 36)); assert.equal(t.sent.length, 0, 'stopped: Loop it sends the new one');
+  t = make([none, none], { state: { section: 0, next: -1, count: 0, drum: { play: false }, tracks: [none], sections: [{}] } }); t.v.chartChanged('bm', chart('cm', 36)); assert.ok(t.sent.length > 0, 'stopped: the chords change too, so the Looper page starts them in the new key');
   t = make([none, none], { chart: null, chartWanted: { ...chart('bm', 35), section: -1 } }); t.v.chartChanged('bm', chart('cm', 36)); assert.equal(t.v.chartWanted.id, 'cm', 'changed while the audio was starting'); assert.equal(t.v.chartWanted.section, -1);
 }
 
