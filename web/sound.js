@@ -81,6 +81,11 @@ export class Sound {
     })).catch(() => { this.drums = null; return null; });
     return this.drums;
   }
+  /** One stroke on the kit, now: piece p (PIECES order), for a pad tapped on the screen. */
+  async strike(p, gain = 1) {
+    const ctx = await this.ctx(), kit = await this.kit(ctx); if (!kit) return;
+    const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = kit[p]; g.gain.value = 0.5 * this.volume * KIT_GAIN[p] * gain; src.connect(g); g.connect(ctx.destination); src.start();
+  }
   /** Music laid out in time (rhythm.js arrange): chunks [{ at (s), events }] played at their time, onMark(i) as each
    *  mark [{ at, i }] passes, onEnd() after `length` s. hits: drums [{ at (s), p (PIECES), gain }], in time order;
    *  clicks: a metronome [{ at (s), accent }]. Returns { stop(), ctx, t0 } (ctx and t0 once it has started: the audio

@@ -773,7 +773,7 @@ coming back to a passage on another day.
 
 ## Study
 
-**Study** is for practice. It has three tabs; the page remembers the one you
+**Study** is for practice. It has four tabs; the page remembers the one you
 were on.
 
 ### Timing
@@ -825,6 +825,41 @@ and a bar at its average. **Results** shows, per piece and in total:
 - **Score**: from 0 to 100.
 
 **History** keeps the score and tempo of the last 100 runs, in this browser.
+
+### Drums
+
+Learn to play, one beat after another: from kick and snare alone to rock, pop,
+fills, blues and an easy funk, twelve lessons in all. It works on the computer
+and on an Android tablet with the kit's USB cable in it.
+
+- **The kit**: choose **Connect the drums** once and let the site use MIDI.
+  **My pads** asks for each pad in turn and learns which is which; use it if a
+  pad lights the wrong name. Without a kit, tap the names beside the tape, or
+  use the keys F (hi-hat), J (snare), space (kick), K (toms) and D (cymbals).
+- **The tape** has a lane for each piece, with the hand or foot that plays it.
+  Hit each stroke as it reaches the white line. It turns green when right,
+  orange when too far from its time and red when missed or hit on another pad;
+  a white mark shows where you hit. **Bar** shows the bar standing still, with
+  the line going through it.
+- **The steps** take the beat apart: the hi-hat, then with the snare, then with
+  the kick, then **All together** and **With the band** (piano and bass, no
+  click). The page plays the pieces that are not yours yet, unless you turn off
+  **Play the rest for me**. **Listen** plays the beat for you first.
+- **A round** is one bar of count and 8 bars (12 in the blues lessons). Four
+  strokes on the snare start it, and with **Rounds in a row** the next one
+  starts by itself after five seconds, so the sticks stay in your hands. It
+  stops when nothing is played.
+- **The grade** weighs every piece the same, and the weakest one more. 80%
+  passes. In All together and With the band the tempo then goes up, until the
+  lesson's own. Below that you play it again, then slower, or only the two
+  beats where it trips (**Hard spot**).
+- **What went wrong** is said in one line: the piece and its place in the bar, a
+  pad hit instead of another, strokes too many, speeding up or slowing down, or
+  a foot that comes after the hands.
+- The delay of the kit and of the device is found while you play and taken off:
+  nothing to calibrate.
+- A lesson learned asks to be played again on later days, further apart each
+  time (**today** beside its name). Everything is kept in this browser.
 
 ### Ear
 

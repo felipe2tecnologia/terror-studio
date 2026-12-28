@@ -8,10 +8,10 @@
 // how many notes there are and where each one falls; a hit colours its note (on time, early, late), a note let pass
 // is marked missed, and at the end the whole run is drawn at once.
 import { SUBDIVS, PIECES, pieceOf, nearestGrid, verdict, byPiece, stats, median, clickOn, runNotes, noteStates } from './timing.js?v=1.14.0';
+import { NOT_DRUMS, DRUMS } from './kit_input.js?v=1.14.0';
 
 const KEY = 'frost.study.timing', HIST = 'frost.study.timing.history', MAX_HIST = 100;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const NOT_DRUMS = /GP-5|Open FW|OpenGP5|Chocolate|M-VAVE|FootCtrl/i, DRUMS = /DDRUM|TDX|drum|Tama|Mapex|Alesis|Roland|Yamaha|EFNOTE/i;
 export const PIECE_NAMES = { kick: 'Kick', snare: 'Snare', hihat: 'Hi-hat', tom: 'Toms', cymbal: 'Cymbals', other: 'Other pads', guitar: 'Guitar' };
 const PIECE_COLORS = { kick: '#ff5a5f', snare: '#3fc7ff', hihat: '#ffcf3f', tom: '#b18cff', cymbal: '#3fe08a', other: '#8fa5c0', guitar: '#ff9a3c' };
 // the guitar's sensitivity, from the least to the most sensitive: the floor and the rise (dB) the note finder asks for

@@ -1901,6 +1901,49 @@ p.tmnone { margin: 0; font-size: 12px; }
 @media (max-width: 900px) { .lpdialog.trn { overflow-y: auto; } .trnideas, .trnsteps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .trnsay { grid-template-columns: 1fr; } .trn .impneck { flex: none; height: 200px; } }
 /* the Training button beside Listen: on narrow windows the three buttons give the bars their room back */
 @media (min-width: 761px) and (max-width: 1180px) { .hmprog { column-gap: 6px; } .hmprog > .hmlisten { padding: 0 8px; } .hmprog > .hmloop { padding: 0 10px; } .hmprog .hmstrip { gap: 3px; } .hmprog .hmbarbtn { padding-inline: 0; } .hmprog .hmbarbtn b { font-size: 12px; } }
+/* Study, "Drums": the lanes' names are pads and stand beside their lanes; the tape is a canvas */
+.st-drums:not([hidden]) { display: grid; gap: 10px; grid-template-rows: auto minmax(0, 1fr); }
+.drbar { align-items: center; } .drbar .ctlgap { flex: 1; } .drbar .lpcheck { white-space: nowrap; }
+.drheard { display: inline-flex; align-items: center; gap: 7px; font: 800 14px var(--head); color: var(--txt); } .drheard i { width: 14px; height: 14px; border-radius: 50%; }
+.drmain { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) 236px; min-height: 0; }
+.drleft, .drright { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; padding: 12px; border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 30%, var(--rig-floor), var(--rig-bg) 75%); }
+.drhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; } .drhead > div:first-child { min-width: 0; } .drhead .hmseg { flex: none; } .drhead h3 { margin: 0; font: 900 21px/1.15 var(--head); color: var(--txt); } .drhead p { margin: 3px 0 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.drsteps { display: flex; gap: 6px; flex-wrap: wrap; }
+.drsteps button { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px 0 8px; border-radius: 17px; border: 1px solid var(--stroke2); background: #0006; color: var(--muted); font: 800 13px var(--head); }
+.drsteps i, .drlist i { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: #ffffff1a; font: 800 12px var(--head); color: var(--txt); font-style: normal; }
+.drsteps button[aria-pressed="true"] { color: var(--txt); background: var(--surface3); border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.drsteps .ok i, .drlist .ok i { background: #3cf0b4; color: #06281d; }
+.drstage { flex: 1; min-height: 150px; display: grid; grid-template: minmax(0, 1fr) / 118px minmax(0, 1fr); overflow: hidden; border-radius: 10px; background: #00000045; box-shadow: inset 0 0 0 1px #ffffff12; }
+.drstage canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.drpads { display: grid; grid-auto-rows: minmax(0, 1fr); padding-top: 26px; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+.drpads button { all: unset; box-sizing: border-box; cursor: pointer; margin: 2px 0 2px 2px; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 10px; border-radius: 8px 0 0 8px; border-left: 5px solid var(--c); background: #ffffff12; color: var(--txt); overflow: hidden; }
+.drpads button { container-type: size; } .drpads b { font: 900 16px/1.15 var(--head); } @container (max-height: 33px) { .drpads small { display: none; } } .drpads small { font: 700 12px/1.2 var(--head); color: var(--muted); }
+.drpads .off { opacity: .5; } .drpads .hit { background: var(--c); color: #0b1320; opacity: 1; } .drpads .hit small { color: #0b1320; }
+.drfoot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 66px; }
+.drsay { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.drsay > div { min-width: 0; } .drsay strong { font: 900 17px/1.2 var(--head); color: var(--txt); } .drsay p { margin: 2px 0 0; font-size: 14px; line-height: 1.35; color: var(--muted); } .drsay p b { color: var(--txt); }
+.drsay .drtip { color: #ffcf3f; }
+.drpct { flex: none; font: 900 40px/1 var(--head); color: #ff9a3c; } .drpct.ok { color: #3cf0b4; } .drpct small { font-size: .5em; }
+.dracts { flex: none; display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.st-drums.playing :is(.drbar, .drhead p) { display: none; } .st-drums.playing:not([hidden]) { grid-template-rows: minmax(0, 1fr); } .st-drums.playing .drhead { align-items: center; }
+/* how long until the next round starts by itself */
+.drsay.waiting::after { content: ""; position: absolute; left: 0; right: 0; bottom: -7px; height: 3px; border-radius: 2px; background: var(--blue); transform-origin: left; animation: drpause var(--pause) linear forwards; }
+@keyframes drpause { to { transform: scaleX(0); } }
+.drgo { flex: none; display: flex; align-items: center; gap: 8px; } .drgo .btn { height: 46px; min-height: 0; padding-block: 0; } .drgo .primary { min-width: 116px; font-size: 16px; } .drgo .stop { background: #ff5a5f; border-color: #ff5a5f; color: #fff; }
+.drbpm { display: flex; align-items: center; gap: 6px; } .drbpm .btn { width: 42px; padding: 0; font-size: 20px; } .drbpm span { display: grid; justify-items: center; min-width: 44px; } .drbpm b { font: 900 24px/1 var(--head); color: var(--txt); } .drbpm small { font: 700 12px var(--head); color: var(--muted); }
+.drtoday { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 700 12px var(--head); color: var(--muted); } .drtoday b { font: 900 15px var(--head); color: var(--txt); }
+.drlist { flex: 1; min-height: 0; display: grid; gap: 4px; grid-auto-rows: minmax(0, 46px); }
+.drlist button { all: unset; box-sizing: border-box; cursor: pointer; position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; padding: 0 9px; min-height: 0; border-radius: 8px; background: #ffffff0d; color: var(--muted); font: 700 13px/1.15 var(--head); }
+.drlist button::after { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--far); background: #3cf0b4; }
+.drlist button[aria-pressed="true"] { color: var(--txt); background: var(--surface3); box-shadow: inset 0 0 0 1px var(--blue); } .drlist small { margin-left: auto; color: #ffcf3f; font: 800 12px var(--head); }
+.drlist .due { box-shadow: inset 0 0 0 1px #ffcf3f80; }
+:is(.drsteps, .drpads, .drlist) button:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+/* the lessons take the whole height of the page's right side, up to the tabs' line */
+@media (min-width: 901px) { .st:has(> .st-drums:not([hidden])) { position: relative; } .drright { position: absolute; top: 0; right: 0; bottom: 0; width: 236px; box-sizing: border-box; } .drmain { grid-template-columns: minmax(0, 1fr); } .drmain, .drbar { margin-right: 248px; } }
+@media (min-width: 901px) and (max-width: 1180px) { .drright { width: 210px; } .drmain, .drbar { margin-right: 222px; } .drbar .tmin select { max-width: 130px; } .drheard:has(i) { display: none; } .drgo { gap: 6px; } .drgo .btn { padding-inline: 12px; } .drgo .primary { min-width: 96px; } .drbpm { gap: 3px; } .drbpm .btn { width: 38px; padding: 0; } }
+@media (min-width: 761px) and (max-width: 900px) { .drstage { min-height: clamp(260px, calc(100dvh - 620px), 620px) !important; } }
+@media (max-width: 900px) { .drmain { grid-template-columns: minmax(0, 1fr); } .drlist { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); grid-auto-rows: 42px; } .drstage { min-height: 260px; } }
+@media (max-width: 620px) { .drfoot { flex-direction: column; align-items: stretch; } .drgo { justify-content: space-between; } .drstage { grid-template-columns: 92px minmax(0, 1fr); } }
 /* ---- Tablets and short windows. The browser leaves a 10 inch tablet some 630 px of height: with the menu, the title
  * and the footer around the page, the neck was 100 px wide. Here the menu opens from a button in the top bar (menu.js),
  * the bar is lower, the title and the footer go (the button says the page, About has the footer's words) and the work
@@ -1962,6 +2005,7 @@ p.tmnone { margin: 0; font-size: 12px; }
 @media (min-width: 761px) and (pointer: coarse) {
   .sidebar .nav a { padding-top: 9px; padding-bottom: 9px; }
   .hmseg button { padding: 8px 11px; font-size: 13px; }
+  .drbar .lpcheck { min-height: 38px; display: inline-flex; align-items: center; font-size: 14px; } .drbar .lpcheck input { width: 20px; height: 20px; } .drsteps button { min-height: 38px; }
   .hmkey select { height: 38px; font-size: 15px; }
   .hmtool { min-width: 38px; height: 38px; font-size: 15px; } .hmshape .hmtool, .hmsavedpages .hmtool { min-width: 38px; height: 36px; }
   .hmprogbtn { padding: 8px 13px; font-size: 13px; } .hmnextbtn { padding: 5px 12px 6px; } .hmnextbtn small, .hmbarbtn small, .hmchordbtn small, .hmdeg, .hmsavedbtn i { font-size: 12px; }

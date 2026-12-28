@@ -18,6 +18,8 @@ does not provide a supported Web MIDI connection.
 | sw.js, offline.js, app.webmanifest | The published site kept on the device, to open without internet; tools/prepare_pages.mjs writes the list of files |
 | fit.js | The neck and the keyboard drawn to fill their box, whatever the screen |
 | menu.js | The menu behind a button on tablets and short windows (rig.css, "Tablets and short windows") |
+| groove.js, drums_view.js | The drum lessons of the Study page: the beats, the grading and what comes next; the screen |
+| kit_input.js | The electronic drum kit over MIDI |
 | guitar_input.js | Which audio input is the guitar, on a computer and on Android |
 | sim.js | Demo pedal; no real device writes |
 | effects.json | Generated effect/control catalog |

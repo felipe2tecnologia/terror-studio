@@ -1,13 +1,14 @@
-// Study page: practice for the player, in three tabs. Timing (the drum kit over MIDI or the guitar against a click),
-// Ear (intervals, chords, degrees, notes played back) and the circle of fifths (theory and how to use it). Each tab is
+// Study page: practice for the player, in four tabs. Timing (the drum kit over MIDI or the guitar against a click),
+// Drums (learning to play, one beat after another), Ear (intervals, chords, degrees, notes played back) and the circle of fifths (theory and how to use it). Each tab is
 // built the first time it is shown; leaving the page or the tab stops what it was playing or listening to.
 import { TimingView } from './timing_view.js?v=1.14.0';
+import { DrumsView } from './drums_view.js?v=1.14.0';
 import { EarView } from './ear_view.js?v=1.14.0';
 import { CircleView } from './circle_view.js?v=1.14.0';
 
 const KEY = 'frost.study.tab';
-const TABS = [['timing', 'Timing'], ['ear', 'Ear'], ['circle', 'Circle of fifths']];
-const VIEWS = { timing: TimingView, ear: EarView, circle: CircleView };
+const TABS = [['timing', 'Timing'], ['drums', 'Drums'], ['ear', 'Ear'], ['circle', 'Circle of fifths']];
+const VIEWS = { timing: TimingView, drums: DrumsView, ear: EarView, circle: CircleView };
 
 export class StudyView {
   /** hooks: sound, toast(text, kind), tempo(), loop(chart), openHarmony(tonic, field). */
