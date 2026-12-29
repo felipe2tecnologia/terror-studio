@@ -17,7 +17,8 @@ does not provide a supported Web MIDI connection.
 | firmware.js, flasher/ | Image recognition and USB firmware installation |
 | sw.js, offline.js, app.webmanifest | The published site kept on the device, to open without internet; tools/prepare_pages.mjs writes the list of files |
 | fit.js | The neck and the keyboard drawn to fill their box, whatever the screen |
-| places.js | The five places of the menu, which page belongs to each, the lessons and the cards of each instrument |
+| start.js, start_view.js, start.css | Home: five things to do, one step at a time; the progressions, the boxes, the notes to land on and the grooves; the screen |
+| places.js | The places of the menu, which page belongs to each, the lessons and the cards of each instrument |
 | frame.js, frame.css | What stays around every page: the menu, the instrument, the Loop button, the lights of what is connected; the layout of the pages |
 | learn_view.js | The cards of Learn |
 | study_view.js | The lessons that are not on the neck: Timing, Drums, Ear, Circle of fifths |

@@ -8,6 +8,7 @@ import { arpeggioLine } from './melody.js?v=1.14.0';
 import { shapes, nearestShape, vary, chordOf, TUNING, BASS_TUNING } from './harmony.js?v=1.14.0';
 import { voicing, chordEvents } from './keys.js?v=1.14.0';
 import { pianoSvg } from './piano.js?v=1.14.0';
+import { degreeName } from './melody.js?v=1.14.0';
 import { neckWidth, keysHeight, settle, onResize } from './fit.js?v=1.14.0';
 import { lessonBack } from './frame.js?v=1.14.0';
 
@@ -24,7 +25,7 @@ const move = st => (st === 0 ? '=' : `${st < 0 ? '↓' : '↑'}${{ 1: '½', 2: '
  * ahead: [{ pc, name }], where the next chord's notes to land on are, as dashed rings.
  */
 export function neckSvg(o, base, notes, { box = null, first = null, strong = null, only = null, aims = null, ahead = [] } = {}) {
-  const text = n => (o.show === 'name' ? n.name : n.iv), bass = o.inst === 'bass', tuning = bass ? BASS_TUNING : TUNING, L = tuning.length - 1, kinds = new Map(notes.map(n => [n.pc, n]));
+  const text = n => (o.show === 'name' ? n.name : degreeName(n.iv)), bass = o.inst === 'bass', tuning = bass ? BASS_TUNING : TUNING, L = tuning.length - 1, kinds = new Map(notes.map(n => [n.pc, n]));
   if (o.inst === 'keys') {
     const as = { rest: 'root', chord: 'chord', guide: 'chord', color: 'tension', pull: 'tension', avoid: 'scale' }, marks = new Map();
     for (const m of only || Array.from({ length: 36 }, (_, i) => 48 + i)) { const n = kinds.get(mod(m, 12)); if (n) marks.set(m, { role: aims ? (aims.has(n.pc) ? 'root' : 'scale') : as[n.kind], label: text(n) }); }

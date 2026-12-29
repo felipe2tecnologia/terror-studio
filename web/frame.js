@@ -1,4 +1,4 @@
-// What stays around every page: the menu with the five places, the instrument (chosen once, for Learn and Compose), the
+// What stays around every page of the full site (Home hides it: start.css): the menu with the places, the instrument (chosen once, for Learn and Compose), the
 // Loop button and what is connected. app.js says where the page is and passes on what the buttons do; the places and the
 // lessons are in places.js, the look in frame.css.
 import { PLACES, INSTRUMENTS, LESSONS } from './places.js?v=1.14.0';

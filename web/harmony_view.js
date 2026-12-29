@@ -608,7 +608,7 @@ export class HarmonyView {
     const live = playing ? `<span class="hmlive"><span>${esc(`Bar ${playing.bar} of ${playing.of}`)}</span> · <span>next</span> <b data-i18n-skip>${esc(bars[playing.bar % bars.length].chord.name)}</b></span>`
       : this.now && lesson ? '<span class="hmlive dim">The Looper is playing the progression you sent before.</span>'
       : melody ? `<span class="hmlegend${arp ? ' arp' : ''}">${FEEL_NAMES.map(([k, t]) => `<i class="${k}"></i><span>${t}</span>`).join('')}</span>`
-      : regions ? this.regions.legend()
+      : regions ? this.regions.legend(chord.color)
       : '';
     const guide = this.q('guide');
     guide.innerHTML = facts + live;
@@ -882,7 +882,7 @@ export class HarmonyView {
       const a = superArpeggio(cur.base, this.o.arp), notes = new Map((a?.notes || []).map(n => [n.pc, n])), home = cur.base.root.pc;
       g.tuning.forEach((open, s) => { for (let f = 0; f <= FRETS; f++) {
         const pc = mod(open + f, 12), n = notes.get(pc), x = g.cx(f), y = g.y(s);
-        if (n) parts.push(`<g class="hmdot feel ${n.kind}${pc === a.notes[0].pc ? ' arproot' : ''}${aim === pc ? ' aim' : ''}"><circle cx="${x}" cy="${y}" r="${pc === a.notes[0].pc ? 16 : 14.5}"/><text x="${x}" y="${y}">${esc(this.o.show === 'name' ? n.name : n.iv)}</text></g>`);
+        if (n) parts.push(`<g class="hmdot feel ${n.kind}${pc === a.notes[0].pc ? ' arproot' : ''}${aim === pc ? ' aim' : ''}"><circle cx="${x}" cy="${y}" r="${pc === a.notes[0].pc ? 16 : 14.5}"/><text x="${x}" y="${y}">${esc(lab(n.name, n.iv))}</text></g>`);
         else if (pc === home) parts.push(`<g class="hmdot ghost root"><circle cx="${x}" cy="${y}" r="10"/></g>`);
       } });
       return;
@@ -952,7 +952,7 @@ export class HarmonyView {
       const arp = this.o.mview === 'arp' ? new Map((superArpeggio(cur.base, this.o.arp)?.notes || []).map(n => [n.pc, n])) : null;
       for (let m = 48; m <= 83; m++) {
         const n = arp?.get(m % 12), f = feel.get(m % 12);
-        if (n) marks.set(m, { role: as[n.kind], label: this.o.show === 'name' ? n.name : n.iv });
+        if (n) marks.set(m, { role: as[n.kind], label: this.o.show === 'name' ? n.name : degreeName(n.iv) });
         else if (!arp && f) marks.set(m, { role: as[f.kind], label: this.o.show === 'name' ? f.note.name : f.deg });
       }
     } else if (this.tab === 'regions') for (const [m, x] of this.regions.marks(cur)) marks.set(m, x);

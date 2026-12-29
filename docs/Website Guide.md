@@ -59,10 +59,31 @@ stream phone audio.
 
 <p align="center"><img src="../assets/docs/website-frost-detected.webp" alt="Frost detected on your GP-5, with Connect GP-5 as the main blue button and no install prompt" width="760"><br><sub>Frost confirmed: Connect GP-5 becomes the main action (simulated identity for documentation)</sub></p>
 
+## Home: one thing at a time
+
+The site opens on **Home**, with five things to do. Each one is a page of its own with a single instruction on top, the
+drawing in the middle and few buttons below. **‹ Home** goes back, and **Full site** opens the page of the full site about
+the same thing.
+
+- **Improvise**, in four steps: listen to the progression; the first box of the pentatonic; land on the target note of each
+  chord (its 3rd or, when the pentatonic does not have it, its root); the second box. The band goes round for about ten
+  minutes and the bar playing lights up. Touch a chord to start from it. **Progression** offers Pop, a 12-bar blues, Rock,
+  II–V–I and the one you made in Compose, in any key.
+- **Drums**, in three steps: the hi-hat, then the kick, then the snare, on a grid that follows the sound. **Groove** changes
+  the beat.
+- **Looper**: one round button records the base, closes the loop and records each layer over it; **Stop**, **Undo the
+  layer** and **Clear** are below. It is the same looper as in Play, on the track selected there.
+- **Compose**: the seven chords of the key, with degree and function; touch them to build up to eight bars, hear them, and
+  take them to Improvise.
+- **Tones**: the presets saved on the GP-5; touch one to load it.
+
+Improvise, Drums and Compose need neither the GP-5 nor the microphone. Looper and Tones need the pedal on the USB cable.
+
 ## Find your way around
 
-The menu has five places, on the left or, on a phone and on an upright tablet, at the bottom:
+The menu of the full site has six places, on the left or, on a phone and on an upright tablet, at the bottom:
 
+- **Home**: the page above.
 - **Learn**: the lessons of the instrument chosen at the top, one card each. A card opens its lesson over the whole
   screen, and the button with the arrow and the lesson's name goes back to the cards.
   - Guitar and bass: Regions of the neck, What to play over the chord, Phrases, Progression training, Ear, Circle of
@@ -748,7 +769,7 @@ coming back to a passage on another day.
   changes heard without the chords.
 - **Arpeggios**: the arpeggios of *other* chords that can be played over the chord
   shown. Choose one to hear it over the chord and see it on the neck, each note
-  named by what it becomes over the chord (3, 9, 13…) and in the colour of what it
+  named by what it becomes over the chord (3, 2, 6…) and in the colour of what it
   feels like; the arpeggio's own root has a white ring, and the chord's root is
   faint when the arpeggio leaves it out. The line under the neck says what the two
   make together: C#m7(b5) over A7 sounds like A7(9), the blues classic.
@@ -797,6 +818,9 @@ coming back to a passage on another day.
   were right, how many on time, and how early or late they came on average.
 
 ### Regions
+
+On the neck of every lesson the notes of a scale are its degrees, 1 to 7, so the same note has the same number everywhere.
+In the name of a chord they are the 9 (2), the 11 (4) and the 13 (6).
 
 **Regions of the neck**, in Learn, shows one region of the neck at a time: a box of the pentatonic, two notes a string,
 under one hand. **‹** and **›**, or a click on the neck, change the region. When the chord changes (the Looper, **Listen**

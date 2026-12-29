@@ -8,6 +8,7 @@ import { isBlue, dayOf } from './train.js?v=1.14.0';
 import { voicing, chordEvents, midiName } from './keys.js?v=1.14.0';
 import { hearGuitar } from './guitar.js?v=1.14.0';
 import { translate } from './i18n.js?v=1.14.0';
+import { degreeName } from './melody.js?v=1.14.0';
 
 const KEY = 'frost.harmony.regions', EACH = 0.27, LEAD = 0.7, LATE_MS = 260;
 const mod = (n, m) => ((n % m) + m) % m;
@@ -63,7 +64,7 @@ export class RegionsView {
   /** The region on the neck: the hand's area, the pentatonic strong, the notes added in white, the arpeggio ringed, the
    *  rest of the pentatonic faint, and an arrow along the string where the hand can slide out. */
   dots(parts, cur, g) {
-    const N = this.now(cur), { r } = N, o = this.host.o, two = STEPS[N.step]?.two && N.other, name = n => esc(o.show === 'name' ? n.name : n.iv), heard = this.ear ? this.heardOf(N) : new Set(), lit = this.ear && this.last && performance.now() - this.last.t < 1500 ? this.last.midi : null;
+    const N = this.now(cur), { r } = N, o = this.host.o, two = STEPS[N.step]?.two && N.other, name = n => esc(o.show === 'name' ? n.name : degreeName(n.iv)), heard = this.ear ? this.heardOf(N) : new Set(), lit = this.ear && this.last && performance.now() - this.last.t < 1500 ? this.last.midi : null;
     const area = (x, cls) => { const a = g.X(x.lo ? g.OPEN + (x.lo - 1) * g.fw : 4), b = g.X(g.OPEN + x.hi * g.fw); return `<rect x="${Math.min(a, b)}" y="${g.TOP - 14}" width="${Math.abs(b - a)}" height="${g.L * g.GAP + 28}" rx="10" class="hmspan ${cls}"/>`; };
     parts.push('<defs><marker id="rgarrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L8,4 L0,8 z" class="hmarrowhead"/></marker></defs>', area(r, 'rgarea'), two ? area(N.other, 'rgother') : '');
     const here = placed([...N.shown.keys()], r, N.open), seen = new Set(here.map(p => `${p.string}.${p.fret}`)), side = [];
@@ -80,14 +81,14 @@ export class RegionsView {
     }
   }
   /** On the keyboard there is no hand's region: the same layers in every octave. */
-  marks(cur) { const N = this.now(cur), out = new Map(); for (let m = 48; m <= 83; m++) { const n = N.shown.get(m % 12); if (n && !n.gone) out.set(m, { role: n.arp ? 'root' : n.add ? 'tension' : 'chord', label: this.host.o.show === 'name' ? n.name : n.iv }); } return out; }
+  marks(cur) { const N = this.now(cur), out = new Map(); for (let m = 48; m <= 83; m++) { const n = N.shown.get(m % 12); if (n && !n.gone) out.set(m, { role: n.arp ? 'root' : n.add ? 'tension' : 'chord', label: this.host.o.show === 'name' ? n.name : degreeName(n.iv) }); } return out; }
   facts(cur) {
     const N = this.now(cur), s = STEPS[N.step], root = N.pent.root, L = this.last;
     const heard = this.ear && L && performance.now() - L.t < 4000 ? `<span class="hmfact rgheard ${L.kind}"><span>You played</span> <b data-i18n-skip>${esc(L.name)}${L.iv ? ` (${esc(L.iv)})` : ''}</b> <span>${{ arp: 'a note of the chord', in: 'in the scale', out: 'outside: slide a fret' }[L.kind]}</span></span>` : '';
     const what = `<span class="hmfact"><b data-i18n-skip>${esc(root)}</b> <b>${esc(N.pent.name)}</b>${this.host.o.inst === 'keys' ? '' : ` · <span>drawing</span> <b data-i18n-skip>${N.r.shape}/5</b>`}</span>`;
     return what + (heard || `<span class="hmmodetext">${s ? `<b>${esc(s.name)}</b> · <span>${esc(s.text)}</span>` : `<span>${esc((N.scale || N.arp || N.pent).text)}</span>`}</span>`);
   }
-  legend() { return '<span class="hmlegend rglegend"><i class="pent"></i><span>pentatonic</span><i class="add"></i><span>added</span><i class="arp"></i><span>arpeggio</span></span>'; }
+  legend(color) { return `<span class="hmlegend rglegend" style="--c:${color}"><i class="pent"></i><span>pentatonic</span><i class="add"></i><span>added</span><i class="arp"></i><span>arpeggio</span></span>`; }
   /** A list just opened is not drawn again under the finger while the Looper goes on. */
   get holding() { return this.on && (this.hold || 0) > performance.now(); }
   // ---- what is pressed
@@ -153,7 +154,7 @@ export class RegionsView {
     const N = this.now(), pc = mod(midi, 12), n = N.shown.get(pc), w = this.was, own = N.chord.tones.some(t => t.pc === pc), day = dayOf();
     const late = !own && w?.before && performance.now() - w.t < LATE_MS && w.before.tones.includes(pc);   // the end of the bar before, heard now
     const k = n || N.chord.scale.notes.find(x => x.pc === pc);        // a note of the chord's scale is never called wrong, shown or not
-    this.last = { midi, t: performance.now(), name: k ? k.name : midiName(midi).replace(/-?\d+$/, ''), iv: k ? k.iv : '', kind: own || late ? 'arp' : k ? 'in' : 'out' };
+    this.last = { midi, t: performance.now(), name: k ? k.name : midiName(midi).replace(/-?\d+$/, ''), iv: k ? degreeName(k.iv) : '', kind: own || late ? 'arp' : k ? 'in' : 'out' };
     const s = STEPS[N.step], key = doneKey(N.pent, N.r, N.step), finish = () => {
       if (this.done[key] === undefined) h.hooks.toast?.(`Step ${N.step + 1} done on this drawing.`, 'ok');
       this.done[key] = day; try { localStorage.setItem(KEY, JSON.stringify(this.done)); } catch { /* private */ }

@@ -10,7 +10,8 @@ for (const [route, view, place] of [['looper', 'looper', 'play'], ['harmony', 'h
 }
 assert.deepEqual(placeOf('study'), { view: 'learn', place: 'learn', lesson: null, kind: null });          // the old Study page: its lessons are the cards
 assert.deepEqual([placeOf('models/amps').view, placeOf('models/amps').kind], ['models', 'amps']);        // the library keeps its sides
-for (const r of ['', 'nothing', undefined]) assert.equal(placeOf(r).view, 'live');
+for (const r of ['', undefined, 'start']) assert.deepEqual([placeOf(r).view, placeOf(r).place, placeOf(r).task], ['start', 'start', null]);
+assert.equal(placeOf('nothing').view, 'live');
 assert.deepEqual([placeOf('learn/nothing').view, placeOf('learn/nothing').lesson], ['learn', null]);
 
 // Every lesson opens in a page that exists, and is on the cards of an instrument; every card opens a lesson or says it is not there yet.

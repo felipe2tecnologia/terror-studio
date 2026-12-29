@@ -24,6 +24,7 @@ import { detectFrost } from './onboarding.js?v=1.14.0';
 import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.0';
 import { CommunityView } from './community_view.js?v=1.14.0';
 import { startWelcome } from './welcome.js?v=1.14.0';
+import { StartView } from './start_view.js?v=1.14.0';
 import { Tone3000View } from './tone3000_view.js?v=1.14.0';
 import { clientId as tone3000Key } from './tone3000.js?v=1.14.0';
 import { SpectrumView } from './spectrum.js?v=1.14.0';
@@ -123,7 +124,7 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 let libraryKind = 'amps';
 let community = null;   // the Community page reads its list the first time it is shown
 let hideSpectrum = null;   // leaving the Editor closes the spectrum's audio
-let study = null, harmony = null;   // the pages that have the lessons: what they play or hear stops when they are left
+let study = null, harmony = null, start = null;   // the pages that play or hear something: it stops when they are left
 let here = placeOf(''), before = '';   // where the page is (places.js) and the address it came from
 const frame = new Frame({
   inst: inst => { if (here.lesson && !hasLesson(inst, here.lesson)) go('learn'); else enterPlace(); },
@@ -160,6 +161,7 @@ function enterPlace() {
   if (here.view === 'learn') learn.render(frame.inst);
   if (here.view === 'harmony') harmony?.enter(here.lesson || 'compose', frame.neck); else harmony?.leave();
   study?.enter(here.view === 'study' ? here.lesson : null, frame.inst);
+  if (here.view === 'start') start?.enter(here.task); else start?.leave();
   if (here.view === 'looper' && study) looper.render();   // (the first page is shown before the looper is made)
 }
 const go = view => { if (location.hash !== '#' + view) location.hash = view; else show(view); };
@@ -290,6 +292,18 @@ controller = new ControllerView($('controller'), {
     return ok ? { on: group?.[24] ? group[24] - 1 : 0, off: group?.[25] ? group[25] - 1 : 0 } : null;
   },
 });
+// The first page: the band and the drums on the site's sound, the Looper's engine and the presets of the pedal, one task at a time.
+start = new StartView($('start'), {
+  sound, go: route => go(route), ask: (title, text, ok) => ask(title, text, ok),
+  looper: {
+    view: () => ({ state: looper.state, on: !!looper.ctx, asleep: !!looper.asleep, tempo: looper.tempo }), now: () => looper.loopNow(), stop: () => looper.stopLoop(), send: m => looper.send(m),
+    wake: () => { if (looper.asleep || !looper.ctx) looper.toggleAudio(); }, bpm: v => { looper.tempo.bpm = v; looper.saveTempo(); },
+  },
+  tones: {
+    view: () => ({ on: !!state.store && ['frost', 'demo'].includes(state.mode), connecting: state.mode === 'connecting', busy: !!state.op, current: state.current ?? -1, list: Object.keys(state.presets).map(Number).filter(i => i < PRESETS).sort((a, b) => a - b).map(i => ({ i, name: state.presets[i]?.name || '' })) }),
+    load: i => loadPreset(i), connect: () => connect(),
+  },
+});
 // ---------- the top of the page: the Loop button and what is connected ----------
 /** Playing: it stops. Stopped: what is on the Looper plays again (the same progression, or the recorded tracks); with
  *  nothing there, the progression of Compose goes to it. */
@@ -304,7 +318,7 @@ function loopButton() {
 }
 function paintTop() {
   if (!harmony) return;
-  const now = looper.loopNow(); frame.loop({ on: now.on, chord: now.chord || harmony.loopChord(), bpm: now.bpm }); paintDevices();
+  start?.paint(); const now = looper.loopNow(); frame.loop({ on: now.on, chord: now.chord || harmony.loopChord(), bpm: now.bpm }); paintDevices();
 }
 const kit = new KitInput({ onHit() { /* only to know that it is there */ }, onChange: () => paintDevices() });
 function paintDevices() {
@@ -417,7 +431,7 @@ async function demo(open = true) {
 }
 $('connect').onclick = connect;
 $('disconnect').onclick = () => { if (state.op || isBusy()) { toast('Wait until the running operation finishes.', 'bad'); return; } byHand = true; disconnect(); showStatus(); };
-addEventListener('frost:status', () => paintDevices());
+addEventListener('frost:status', () => { paintDevices(); start?.paint(); });
 document.querySelector('[data-connect]').onclick = connect;
 $('demo').onclick = () => demo();
 
@@ -936,6 +950,7 @@ function presetStep(dir) {
   return dir > 0 ? (used.find(i => i > from) ?? used[0]) : ([...used].reverse().find(i => i < from) ?? used[used.length - 1]);
 }
 function renderPresetNav() {
+  start?.paint();
   const nav = $('preset-nav'), on = !!state.store && live.attached, cur = state.current, p = cur != null ? state.presets[cur] : null;
   nav.hidden = !on; if (!on) { renderDirty(); studioTitle(); return; }
   const known = cur != null && cur < PRESETS;

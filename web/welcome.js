@@ -13,8 +13,10 @@ export function siteSteps(go) {
   return [
     { target: () => null, title: 'A tour of Terror Studio',
       text: 'In a few steps you see every page and what it is for. Use Next and Back (or the arrow keys) and close it at any time with ✕ or Esc. The tour never changes anything on your pedal.' },
-    { target: () => $('.rail'), title: 'Five places',
-      text: 'Learn has the lessons, Play is the looper, Compose makes the chords, Tones is your pedal, and Devices is where everything is connected and set up.' },
+    page('start', '.smpcards', 'Home',
+      'Five things to do, one step at a time: improvise, drums, looper, compose and tones. Full site opens everything else, and Home in the menu brings you back here.'),
+    { enter: () => go('learn'), target: () => shown('.rail'), title: 'The full site',
+      text: 'Home is the simple page. Learn has the lessons, Play is the looper, Compose makes the chords, Tones is your pedal, and Devices is where everything is connected and set up.' },
     page('learn', '#learn', 'Learn',
       'Choose the instrument at the top: the cards are its lessons. Each one takes the whole screen, and the button with the arrow brings you back here.'),
     page('looper', '#looper .lpstage', 'Play',

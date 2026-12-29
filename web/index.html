@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="color-ui.css?v=1.14.0">
 <link rel="stylesheet" href="color-dark.css?v=1.14.0">
 <link rel="stylesheet" href="frame.css?v=1.14.0">
+<link rel="stylesheet" href="start.css?v=1.14.0">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -49,8 +50,11 @@
   <main class="container" id="content" tabindex="-1">
     <div id="notice" class="banner bad" role="alert" hidden><div><strong id="notice-title">Something went wrong</strong><span id="notice-text"></span><div class="actions" id="notice-firmware" hidden><a class="btn primary small" href="#firmware">Open Firmware</a></div></div><button class="btn ghost small" id="notice-close">Dismiss</button></div>
 
+    <!-- Home: five things to do, one at a time (start_view.js) -->
+    <section id="view-start" class="view fit" aria-label="Home" hidden><div id="start"></div></section>
+
     <!-- Live editor -->
-    <section id="view-live" class="view" aria-labelledby="h-live">
+    <section id="view-live" class="view" aria-labelledby="h-live" hidden>
       <div class="heading editor-heading">
         <h1 id="h-live" class="sr">Editor</h1>
         <div class="studiotitle" id="studio-preset-title" aria-hidden="true"><span class="stnum" id="studio-title-num"></span><span class="stname" id="studio-title-name"></span></div>

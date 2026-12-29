@@ -1,10 +1,14 @@
-// The five places of the site, and what is in each: Learn, Play, Compose, Tones and Devices. Every page keeps the address
+// The places of the site, and what is in each: Home (five things to do, one at a time: start.js), then the full site, which is
+// Learn, Play, Compose, Tones and Devices. Every page keeps the address
 // it had (#looper, #harmony, #models/amps …); the lessons of Learn have their own (#learn/regions). No DOM here.
 import { libraryRoute } from './model_library.js?v=1.14.0';
+import { taskOf } from './start.js?v=1.14.0';
 
 export const INSTRUMENTS = [['guitar', 'Guitar'], ['bass', 'Bass'], ['keys', 'Keys'], ['drums', 'Drums']];
 /** The places in the menu: the address each one opens, its pages, and the pages chosen at the top of it. */
 export const PLACES = [
+  { id: 'start', name: 'Home', home: 'start', views: ['start'],
+    icon: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-6h4v6"/>' },
   { id: 'learn', name: 'Learn', home: 'learn', views: ['learn', 'study'],
     icon: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M7 9.5V15c3 2.6 7 2.6 10 0V9.5"/><path d="M21 7v6"/>' },
   { id: 'play', name: 'Play', home: 'looper', views: ['looper'],
@@ -46,9 +50,11 @@ export const CARDS = {
 export const hasLesson = (inst, id) => (CARDS[inst] || []).some(c => c[0] && c[0] === id);
 
 /** An address -> { view, place, lesson, kind }: the page it opens, the place it belongs to, the lesson (or null) and the
- *  library's side. An address nobody knows opens the Editor; the old Study page is the cards. */
+ *  library's side; on Home also task, the one opened (or null). No address is Home; one nobody knows opens the Editor; the
+ *  old Study page is the cards. */
 export function placeOf(route) {
-  const [first, id] = String(route || '').split('/');
+  const [first, id] = String(route || 'start').split('/');
+  if (first === 'start') return { view: 'start', place: 'start', lesson: null, kind: null, task: taskOf(id)?.id || null };
   if (first === 'learn' || first === 'study') { const l = first === 'learn' && LESSONS[id]; return { view: l ? l.view : 'learn', place: 'learn', lesson: l ? id : null, kind: null }; }
   const lib = libraryRoute(route), place = PLACES.find(p => p.views.includes(lib.view));
   return place ? { view: lib.view, place: place.id, lesson: null, kind: lib.kind } : { view: 'live', place: 'tones', lesson: null, kind: null };

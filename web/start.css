@@ -1,0 +1,90 @@
+/* Home (start_view.js): five things to do and, in each, one step at a time. The menu and the bar of the full site are
+ * hidden here: one instruction on top, the drawing in the middle, few and big buttons below. Colours come from the skin;
+ * the neck and the drum grid are dark in every one, as in Learn. ---- */
+:root[data-place="start"] :is(.rail, .top) { display: none; } :root[data-place="start"] .main.main { padding-bottom: 0; }
+.smp { --gold: #ffcf3f; --ink: #1a1003; --mark: var(--gold); flex: 1; min-height: 0; box-sizing: border-box; width: 100%; max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; color: var(--txt); font-size: 17px; line-height: 1.35; }
+:root[data-skin="color"]:not([data-palette="dark"]) .smp { --mark: #7a5a00; }   /* gold is not read on white */
+.smp [hidden] { display: none !important; } .smppush { flex: 1; }
+.smp :is(h1, h2, p) { margin: 0; }
+.smp button, .smphome, .smpfull, .smpdlg button { box-sizing: border-box; min-height: 52px; padding: 8px 20px; border-radius: 14px; border: 1px solid var(--stroke2); background: var(--surface2); color: var(--txt); font: 700 17px/1.2 var(--head); cursor: pointer; touch-action: manipulation; }
+.smp button:hover:not(:disabled), .smphome:hover, .smpdlg button:hover { background: var(--surface3); } .smp button:disabled { opacity: .4; cursor: default; }
+.smp :is(button, a):focus-visible, .smpdlg button:focus-visible { outline: 3px solid var(--ice); outline-offset: 2px; }
+.smphead { flex: none; display: flex; align-items: center; gap: 14px; } .smphead h1 { font: 800 22px/1.1 var(--head); letter-spacing: 0; } .smphead img { display: block; }
+.smphome, .smpfull { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; white-space: nowrap; }
+.smp .smpfull { background: none; border-color: transparent; color: var(--muted); font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; padding-inline: 8px; } .smp .smpfull:hover { color: var(--txt); }
+.smp .smpstop { border-color: var(--ok); } .smpstop b { color: var(--ok); }
+
+/* the five cards */
+.smpask { flex: none; font: 800 32px/1.2 var(--head); text-align: center; padding: 2px 0; }
+.smpcards { flex: 1; min-height: 0; display: grid; gap: 14px; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: 1.15fr 1fr; }
+.smpcard { grid-column: span 2; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 14px; border-radius: 22px; border: 1px solid var(--stroke2); background: var(--surface); color: var(--txt); text-align: center; text-decoration: none; }
+.smpcard:nth-child(-n+2) { grid-column: span 3; } .smpcard:hover { border-color: var(--blue); }
+.smpcard:first-child { border-color: var(--blue); background: linear-gradient(160deg, color-mix(in srgb, var(--blue) 42%, var(--surface)), var(--surface2)); }
+.smpcard b { font: 800 25px/1.2 var(--head); } .smpcard span { color: color-mix(in srgb, var(--txt) 78%, var(--muted)); }
+.smpcard svg { width: 64px; height: 64px; stroke: var(--mark); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* a step */
+.smpsay { flex: none; display: flex; align-items: center; gap: 18px; } .smpn { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: var(--gold); color: var(--ink); font: 800 28px var(--head); }
+.smpsay h2 { font: 800 27px/1.2 var(--head); letter-spacing: 0; } .smpsay small { display: block; margin-top: 3px; font: 500 17px/1.35 var(--head); color: color-mix(in srgb, var(--txt) 72%, var(--muted)); }
+.smpstage { flex: 1; min-height: 0; min-width: 0; box-sizing: border-box; position: relative; display: flex; overflow: hidden; border: 1px solid var(--stroke2); border-radius: 20px; background: #12090c; }
+.smpfoot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.smp .smpgo { min-height: 62px; padding: 8px 34px; font-size: 22px; background: var(--blue); border-color: var(--blue); color: #fff; } .smp .smpgo:hover:not(:disabled) { background: color-mix(in srgb, var(--blue) 86%, #fff); }
+:root:not([data-skin="terror"]) .smp .smpgo { color: #0b0b0c; } :root[data-skin="color"]:not([data-palette="dark"]) .smp .smpgo { color: #fff; }
+.smpside { margin-left: auto; display: flex; gap: 12px; } .smp .smpnext { border-color: var(--mark); }
+.smpbpm { display: flex; align-items: center; gap: 6px; } .smp .smpbpm button { min-width: 52px; padding: 6px; font-size: 24px; } .smpbpm > b { min-width: 88px; text-align: center; font: 700 18px var(--head); }
+
+/* the chords, one per bar */
+.smpstrip { flex: none; display: flex; gap: 10px; }
+.smp .smpchord { flex: 1 1 0; min-width: 0; box-sizing: border-box; min-height: 0; padding: 7px 4px; border-radius: 14px; border: 2px solid var(--stroke); background: var(--surface); color: var(--txt); text-align: center; display: grid; justify-items: center; align-content: center; }
+.smpchord b { font: 800 25px/1.2 var(--head); } .smpchord small { font: 600 15px/1.25 var(--head); color: var(--muted); } .smpchord em { font: 700 15px/1.25 var(--head); color: var(--mark); white-space: nowrap; } .smpchord i { font-style: normal; }
+.smp .smpchord.look { border-color: var(--stroke2); } .smp .smpchord.on { background: var(--gold); border-color: var(--gold); } .smpchord.on :is(b, small, em) { color: var(--ink); }
+.smpchord.empty b { color: var(--muted); }
+.smpstrip.some { gap: 6px; } .some .smpchord b { font-size: 20px; } .some .smpchord :is(small, em) { font-size: 13px; } .smpstrip.many { gap: 5px; } .many .smpchord b { font-size: 19px; } .many .smpchord :is(small, em) { font-size: 14px; }
+
+/* the neck */
+.smpneck svg { width: 100%; height: 100%; } .smpneck .fret { stroke: #6b4a52; stroke-width: 3; } .smpneck .string { stroke: #a8959a; } .smpneck .side { fill: #c3aab1; font: 600 16px var(--head); text-anchor: middle; dominant-baseline: central; }
+.smpnote circle { fill: var(--gold); } .smpnote text { fill: var(--ink); font: 800 19px var(--head); text-anchor: middle; dominant-baseline: central; }
+.smpnote.tonic circle { fill: #e4283d; } .smpnote.tonic text { fill: #fff; } .smpnote.goal circle { fill: #fff; stroke: var(--gold); stroke-width: 6; } .smpnote.dim { opacity: .16; }
+@media (prefers-reduced-motion: no-preference) { .smpnote.goal circle { animation: smpgoal .6s infinite alternate; } } @keyframes smpgoal { to { stroke-width: 10; } }
+.smplegend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; font-size: 16px; color: color-mix(in srgb, var(--txt) 72%, var(--muted)); } .smplegend i { width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%; background: var(--gold); } .smplegend > span { display: inline-flex; align-items: center; gap: 8px; } .smplegend .tonic { background: #e4283d; } .smplegend .goal { background: #fff; border: 3px solid var(--gold); }
+
+/* the drums */
+.smpgrid { display: grid; grid-template-columns: 140px repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto repeat(3, minmax(40px, 1fr)); gap: 8px; padding: 14px 16px 16px; } .smpgrid.c16 { gap: 8px 4px; }
+.smpcount { text-align: center; font: 800 21px var(--head); color: #c3aab1; } .smprow { display: flex; align-items: center; font: 800 21px var(--head); color: #f6eef0; }
+.smpcell { box-sizing: border-box; border-radius: 12px; border: 1px solid #3a2027; } .smpgrid.c16 .smpcell { border-radius: 8px; } .smpcell.hit { background: var(--gold); border-color: var(--gold); } .smpcell.now { outline: 4px solid #fff; outline-offset: -2px; } .smpgrid .off { opacity: .2; }
+
+/* the looper: one button */
+.smpround { container-type: size; } .smp .smpball { margin: auto; width: min(300px, 86cqh, 78cqw); height: auto; aspect-ratio: 1; padding: 10px; border-radius: 50%; border: 10px solid #3a2027; background: #1d1115; color: #f6eef0; font: 800 clamp(20px, 11cqh, 30px)/1.15 var(--head); display: grid; place-content: center; justify-items: center; gap: 6px; }
+.smp .smpball:hover:not(:disabled) { background: #2a171d; } .smpball small { font: 700 17px var(--head); opacity: .85; }
+.smp .smpball:is([data-at="off"], [data-at="asleep"], [data-at="empty"], [data-at="base"], [data-at="layer"]), .smp .smpball:is([data-at="off"], [data-at="asleep"], [data-at="empty"], [data-at="base"], [data-at="layer"]):hover { background: #d3233a; border-color: #ff7d8b; } .smp .smpball:is([data-at="play"], [data-at="stop"]), .smp .smpball:is([data-at="play"], [data-at="stop"]):hover { background: #14432a; border-color: #3fe08a; }
+.smp .smpball:is([data-at="count"], [data-at="arm"]) { border-color: var(--gold); } .smp .smpball[data-at="count"] { font-size: 34cqh; } .smp .smpball[data-at="stop"] { border-color: #2f7a50; }
+.smpfoot > button > b { font-weight: 700; }
+
+/* the chords of the key, and the presets */
+.smppal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; padding: 14px; } .smp .smppal button { min-height: 88px; padding: 6px 2px; background: #1d1115; border-color: #4a2831; color: #f6eef0; display: grid; align-content: center; justify-items: center; gap: 3px; } .smp .smppal button:hover:not(:disabled) { border-color: var(--gold); }
+.smppal b { font: 800 24px/1.2 var(--head); } .smppal small { font: 600 15px/1.25 var(--head); color: #c3aab1; }
+.smptones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(56px, 1fr); gap: 12px; padding: 14px; } .smp .smptones > button:not(.smpgo) { min-height: 0; background: #1d1115; border-color: #4a2831; color: #f6eef0; display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.smptones b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 20px var(--head); } .smptones small { font: 600 15px var(--head); opacity: .7; } .smp .smptones > button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--ink); } .smptones > button:disabled { opacity: .6; }
+.smptones.off { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; place-content: center; justify-items: center; gap: 18px; } .smptones p { color: #c3aab1; text-align: center; } .smptones p a { display: inline-flex; align-items: center; min-height: 44px; color: #f6eef0; font-weight: 700; }
+.smpfoot:empty { display: none; }
+
+/* the dialogs */
+.smpdlg { box-sizing: border-box; width: min(620px, 94vw); max-height: 96dvh; margin: auto; padding: 18px 20px 20px; border-radius: 20px; border: 1px solid var(--stroke2); background: var(--surface); color: var(--txt); } .smpdlg::backdrop { background: #000a; }
+.smpdlg h2 { margin: 0 0 10px; font: 800 20px var(--head); letter-spacing: 0; } .smpdlg h2:not(:first-child) { margin-top: 16px; }
+.smplist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .smplist button { text-align: left; display: grid; gap: 2px; } .smplist small { font: 600 14px/1.3 var(--head); color: var(--muted); }
+.smpkeys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; } .smpfields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; } .smpkeys button { padding: 6px 2px; }
+.smpdlg button[aria-pressed="true"] { border-color: var(--gold, #ffcf3f); box-shadow: inset 0 0 0 1px #ffcf3f; } .smpdlg .smpclose { width: 100%; margin-top: 14px; }
+
+@media (min-width: 761px) { .main:has(#view-start:not([hidden])) { --floor: 560px; } }
+@media (min-width: 761px) and (max-height: 680px) {
+  .smp { gap: 10px; } .smpcard svg { width: 54px; height: 54px; } .smp .smpgo { min-height: 56px; } .smpn { width: 52px; height: 52px; font-size: 25px; } .smpsay h2 { font-size: 25px; } .smpsay small { font-size: 16px; }
+}
+@media (max-width: 1000px) { .smpstrip:is(.some, .many) { flex-wrap: wrap; } .smpstrip:is(.some, .many) .smpchord { flex: 1 1 22%; } .smppal { grid-template-columns: repeat(4, minmax(0, 1fr)); } .smptones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .smp { gap: 12px; } .smphead { flex-wrap: wrap; gap: 8px 10px; } .smphead h1 { font-size: 19px; } .smpask { font-size: 25px; } .smpcards { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .smpcard, .smpcard:nth-child(-n+2) { grid-column: auto; min-height: 116px; } .smpcard svg { width: 42px; height: 42px; }
+  .smpsay { gap: 12px; } .smpn { width: 44px; height: 44px; font-size: 21px; } .smpsay h2 { font-size: 21px; } .smpsay small { font-size: 16px; } .smpstage { flex: none; min-height: 260px; } .smpneck { min-height: 0; } .smpneck svg { height: auto; }
+  .smpstrip { flex-wrap: wrap; gap: 6px; } .smp .smpchord { flex: 1 1 22%; } .smpchord b { font-size: 20px; } .smpchord em { font-size: 13px; white-space: normal; }
+  .smpgrid { grid-template-columns: 66px repeat(var(--n), minmax(0, 1fr)); gap: 4px; padding: 8px; } .smpgrid.c16 { gap: 4px 2px; } .smprow { font-size: 14px; } .smpcount { font-size: 15px; } .c16 .smpcount { font-size: 12px; } .smpcell { border-radius: 6px; }
+  .smp .smpball { width: 230px; font-size: 25px; } .smp .smpball[data-at="count"] { font-size: 80px; } .smpround { container-type: normal; } .smppal { grid-template-columns: repeat(3, minmax(0, 1fr)); } .smppal b { font-size: 20px; } .smppal small { font-size: 14px; } .smptones { grid-template-columns: repeat(2, minmax(0, 1fr)); } .smptones b { font-size: 15px; white-space: normal; } .smp .smptones > button:not(.smpgo) { padding: 6px 8px; gap: 7px; }
+  .smpfoot .smppush { display: none; } .smpfoot > button, .smpside > button { flex: 1 1 auto; } .smpside { flex: 1 1 100%; } .smp .smpgo { flex: 1 1 100%; } .smpbpm { flex: 1 1 100%; justify-content: center; } .smplist { grid-template-columns: minmax(0, 1fr); }
+}

@@ -33,19 +33,19 @@ export const SCALES = {
 // ---- which ones over which chord. at: the scale's root above the chord's, [semitones, letters]
 const R = (id, scale, lv, text, at = [0, 0]) => ({ id, scale, lv, text, at });
 const PENT_SAFE = 'The major scale without its 4th and its 7th, the two notes that make half steps: nothing clashes. The safest start.';
-const FROM_3RD = R('pent3', 'minPent', 1, 'The minor pentatonic from the 3rd: the shape you already know, and over this chord it becomes 3, 5, 13, 7 and 9.', [4, 2]);
+const FROM_3RD = R('pent3', 'minPent', 1, 'The minor pentatonic from the 3rd: the shape you already know, and over this chord it becomes 3, 5, 6, 7 and 2.', [4, 2]);
 const MIN_PENT = R('minpent', 'minPent', 1, 'The scale without the two notes that can clash: five notes, all safe. Where every solo starts.');
-const MIN_PENT5 = R('pent5', 'minPent', 2, 'The minor pentatonic from the 5th: 5, b7, 1, 9 and 11. The same shape seven frets up, more open and modern.', [7, 4]);
+const MIN_PENT5 = R('pent5', 'minPent', 2, 'The minor pentatonic from the 5th: 5, b7, 1, 2 and 4. The same shape seven frets up, more open and modern.', [7, 4]);
 const BLUES = R('blues', 'blues', 2, 'The minor pentatonic plus the b5, the other blue note: slide through it into the 5th.');
 const MELODIC = R('mel', 'melMin', 3, 'The minor with the major 6th and 7th: elegant, for a minor chord where the song rests.');
-const HALF_WHOLE = R('hw', 'halfWhole', 3, 'Half step, whole step, over and over: b9 and #9 for the tension, but with the natural 13. Its shapes repeat every three frets.');
+const HALF_WHOLE = R('hw', 'halfWhole', 3, 'Half step, whole step, over and over: b2 and #2 (b9 and #9) for the tension, but with the natural 6 (13). Its shapes repeat every three frets.');
 const WHOLE = R('whole', 'whole', 3, 'Only whole steps: the chord becomes a 7(#5) and floats, with no home. A few notes are enough.');
-const ALTERED = R('altered', 'altered', 3, 'The melodic minor a half step up, started from this root: b9, #9, #11 and b13, every tension at once. Use it right before the chord resolves and land on a note of the next one.');
+const ALTERED = R('altered', 'altered', 3, 'The melodic minor a half step up, started from this root: b2, #2, #4 and b6 (b9, #9, #11 and b13), every tension at once. Use it right before the chord resolves and land on a note of the next one.');
 const MODE_WHY = {
   Ionian: 'The scale of the key started on this chord: every note is at home. Its 4th is a half step above the 3rd: pass through it.',
   Lydian: 'The scale of the key started on this chord: its 4th is raised, so no note clashes and you can rest on any of them.',
   Mixolydian: 'Major with a b7, the same as the chord: the scale made for it. Its 4th is a half step above the 3rd: pass through it.',
-  'Phrygian dominant': 'The harmonic minor of the key started on the V: it has the major 3rd of the chord together with the b9 and the b13.',
+  'Phrygian dominant': 'The harmonic minor of the key started on the V: it has the major 3rd of the chord together with the b2 and the b6 (b9 and b13).',
   Dorian: 'Minor with a major 6th: no note clashes with the chord, so it is the freest of the minors.',
   Aeolian: 'The natural minor: all the notes of the key. Its b6 is a half step above the 5th: pass through it.',
   Phrygian: 'The scale of the key started on this chord: its b2 and b6 are a half step above notes of the chord. Dark: pass through them.',
@@ -56,20 +56,20 @@ const LISTS = {
     R('majblues', 'majBlues', 2, 'The major pentatonic with the b3 as a passing note into the 3rd: country, soul and gospel.'),
     R('lydian', 'Lydian', 2, 'It raises the 4th, so it stops clashing: brighter, it floats. One note outside the key.')],
   Lydian: () => [R('majpent', 'majPent', 1, PENT_SAFE), FROM_3RD, 'mode',
-    R('pent9', 'majPent', 2, 'The major pentatonic a whole step up: 9, 3, #11, 13 and 7, all the Lydian colour in a simple shape.', [2, 1])],
-  Mixolydian: c => [R('majpent', 'majPent', 1, 'The sweet side: the chord with the 9 and the 13 and no clash. In the blues, the major voice.'), 'mode',
+    R('pent9', 'majPent', 2, 'The major pentatonic a whole step up: 2, 3, #4, 6 and 7, all the Lydian colour in a simple shape.', [2, 1])],
+  Mixolydian: c => [R('majpent', 'majPent', 1, 'The sweet side: the chord with the 2 and the 6 (9 and 13) and no clash. In the blues, the major voice.'), 'mode',
     R('minpent', 'minPent', 2, 'The minor over a major chord: its b3 rubs against the 3rd, and that rub is the blues.'), BLUES,
     R('majblues', 'majBlues', 2, 'The major pentatonic with the b3 as a passing note into the 3rd: country, soul and gospel.'),
-    R('pent5', 'minPent', 2, 'The minor pentatonic from the 5th: 5, b7, 1, 9 and 11. Suspended, it softens the chord.', [7, 4]),
+    R('pent5', 'minPent', 2, 'The minor pentatonic from the 5th: 5, b7, 1, 2 and 4. Suspended, it softens the chord.', [7, 4]),
     ...(c.resolves ? [ALTERED] : [R('lyddom', 'lydDom', 2, 'The Mixolydian with the 4th raised, so nothing clashes: for a dominant that is not going to resolve.')]), HALF_WHOLE, WHOLE],
   'Phrygian dominant': () => ['mode', R('keypent', 'minPent', 2, 'The minor pentatonic of the key itself: it leans over this chord and is right again when the tonic comes.', [5, 3]),
-    R('mixb6', 'mixB6', 2, 'The Mixolydian with a b13 (the melodic minor of the key, from its 5th): a softer pull into the minor.'), ALTERED, HALF_WHOLE, WHOLE],
-  Dorian: () => [MIN_PENT, 'mode', MIN_PENT5, R('pent9', 'minPent', 2, 'The minor pentatonic a whole step up: 9, 11, 5, 13 and 1. The Dorian colour without the 3rd.', [2, 1]), BLUES, MELODIC],
+    R('mixb6', 'mixB6', 2, 'The Mixolydian with a b6, the b13 (the melodic minor of the key, from its 5th): a softer pull into the minor.'), ALTERED, HALF_WHOLE, WHOLE],
+  Dorian: () => [MIN_PENT, 'mode', MIN_PENT5, R('pent9', 'minPent', 2, 'The minor pentatonic a whole step up: 2, 4, 5, 6 and 1. The Dorian colour without the 3rd.', [2, 1]), BLUES, MELODIC],
   Aeolian: () => [MIN_PENT, 'mode', MIN_PENT5, BLUES, R('dorian', 'Dorian', 2, 'It raises the 6th, so it stops clashing: a brighter minor. One note outside the key.'),
     R('harm', 'harmMin', 3, 'The natural minor with the leading note: it points to home. Strong when the V7 comes before or after.'), MELODIC],
-  Phrygian: () => [MIN_PENT, 'mode', BLUES, R('aeolian', 'Aeolian', 2, 'It raises the 2nd: the natural 9 is softer. For when the song stays on this chord.')],
-  Locrian: c => [R('pent4', 'minPent', 1, 'The minor pentatonic from the 4th: it leaves out the b9, the note that clashes here.', [5, 3]), 'mode',
-    R('loc2', 'locrian2', 2, 'The Locrian with the 2nd raised: the natural 9 does not clash and sounds like jazz.'),
+  Phrygian: () => [MIN_PENT, 'mode', BLUES, R('aeolian', 'Aeolian', 2, 'It raises the 2nd: the natural 2 (9) is softer. For when the song stays on this chord.')],
+  Locrian: c => [R('pent4', 'minPent', 1, 'The minor pentatonic from the 4th: it leaves out the b2 (b9), the note that clashes here.', [5, 3]), 'mode',
+    R('loc2', 'locrian2', 2, 'The Locrian with the 2nd raised: the natural 2 (9) does not clash and sounds like jazz.'),
     ...(c.minorTwo ? [R('harm', 'harmMin', 2, 'The harmonic minor of the key: keep it over this chord and over the V, and only change the note you land on.', [10, 6])] : [])],
 };
 const MIN_THIRD = { 0: '1', 1: 'b9', 2: '9', 3: 'b3', 4: '3', 5: '11', 6: 'b5', 7: '5', 8: 'b13', 9: '13', 10: 'b7', 11: '7' };
